@@ -196,9 +196,10 @@ benchmark. Use a physical device plus native profilers for frame-rate review.
 ## Documentation
 
 - `docs/INSTALL.md` — Codex / Claude / Grok / generic install
-- `docs/CAPABILITIES.md` — Android/iOS capability matrix and roadmap
+- `docs/CAPABILITIES.md` — Android/iOS capability matrix, full CLI surface, roadmap
 - `docs/ARCHITECTURE.md` — routing, CLI control plane, evidence, security
 - `docs/USAGE.md` — ready-to-use prompts and workflows
+- `SECURITY.md` — the enforced security model (MITM, consent, redaction)
 - `AGENTS.md` — short operating contract for any consuming agent
 
 ## Repository policy
