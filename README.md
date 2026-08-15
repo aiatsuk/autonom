@@ -20,7 +20,12 @@ find/tap/gestures, screenshots and recordings, logs and crashes, deep links,
 permissions, location, media and container files, consent-gated HTTP(S) capture
 and mocking, a per-session journal of every action, and **Flow v1** —
 repeatable flow files with exact selectors, polling assertions, and failure
-classes ([`docs/FLOW.md`](docs/FLOW.md)). Domain packs for Flutter, native
+classes ([`docs/FLOW.md`](docs/FLOW.md)), plus Maestro import/export,
+session→flow compilation (`flow create --from-session`), evidence reports
+(HTML/JUnit), an observed application atlas, local PR proof
+(`autonom proof --base`), live session watch (`session outputs`,
+`logs follow`, `network requests follow`), and an `autonom metrics` family
+(memory, CPU, frames, traces). Domain packs for Flutter, native
 Kotlin/Jetpack Compose, and iOS.  
 
 ## Why Autonom
@@ -202,7 +207,7 @@ benchmark. Use a physical device plus native profilers for frame-rate review.
 - `docs/CAPABILITIES.md` — Android/iOS capability matrix, full CLI surface, environment overrides
 - `docs/ARCHITECTURE.md` — routing, CLI control plane, evidence, security
 - `docs/COMPATIBILITY.md` — the frozen CLI contract (error codes, response keys, exit codes)
-- `docs/FLOW.md` — Flow v1: the strict flow language (`flow check|fmt|list`; `run` next)
+- `docs/FLOW.md` — Flow v1: the strict flow language, runner, recording, reports, atlas, proof
 - `docs/USAGE.md` — ready-to-use prompts and workflows
 - `CHANGELOG.md` — release history
 - `SECURITY.md` — the enforced security model (MITM, consent, redaction)
