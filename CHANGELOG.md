@@ -7,6 +7,8 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-10-12
+
 ### Added
 - **Ticket pre-test (`autonom pretest`).**
   `pretest start --ticket FILE|- --base REF` starts one pre-test per session
