@@ -7,7 +7,7 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
-## [0.36.0] - 2026-10-12
+## [0.36.0] - 2026-10-13
 
 ### Added
 - **Ticket pre-test (`autonom pretest`).**
