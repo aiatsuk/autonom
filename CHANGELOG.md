@@ -9,6 +9,11 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ### Added
 
+- **`autonom host info`** prints this machine's host identity as JSON:
+  `host_id` (`h_` + 26 base32 characters, minted once per state base into
+  `<state base>/host.json`, 0600, and never overwritten), `name`,
+  `autonom_version`, `platform` and `capabilities`. READONLY. A damaged file
+  is refused with `host_identity_invalid` (exit 2) and left as it is.
 - **Canvas screenshots of the iOS Simulator come through the companion.** The
   Capture button asks the running iOS device daemon's companion for the
   picture, so no `simctl` process starts; the reply says `source: companion`, or
