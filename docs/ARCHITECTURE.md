@@ -50,7 +50,7 @@ overridable by `AUTONOM_HOME`:
 | Root | Default | Holds |
 | --- | --- | --- |
 | Session store | `~/.autonom/sessions/<id>/` | `session.json`, `journal.ndjson`, shots, trees, logs, network flows, recordings, crashes, pulled files |
-| Machine state | `$XDG_STATE_HOME/autonom`, else `~/.local/state/autonom` | mock registry, process registry, mitmproxy confdir (CA key, mode `0700`), `simulator-state/<target>.json` and `simulator-prefs/<udid>.json` pin snapshots, `control/<platform>__<target>.json` control leases (see [Control lease](#control-lease)), `android-helper/` builds and device records (see [Android on-device helper](#android-on-device-helper)) |
+| Machine state | `$XDG_STATE_HOME/autonom`, else `~/.local/state/autonom` | mock registry, process registry, mitmproxy confdir (CA key, mode `0700`), `simulator-state/<target>.json` and `simulator-prefs/<udid>.json` pin snapshots, `simulator-slim/<UDID>.json` (what `simulator slim restore` puts back), `control/<platform>__<target>.json` control leases (see [Control lease](#control-lease)), `android-helper/` builds and device records (see [Android on-device helper](#android-on-device-helper)) |
 | Per-app knowledge | `~/.autonom/apps/<package>/` | `mobile-memory` overlays and flow runbooks |
 
 The consequence that matters: a session started in one directory is found from
@@ -87,6 +87,11 @@ scripts/autonom_lib/
   emulator.py                 AVD discovery, emulator boot (registered harness-owned) and kill
   simulator.py                `simulator` controls: action whitelist, read-back, pin snapshots
   ios_prefs.py                the shut-down simulator's preference store (`keyboard pin`)
+  ios_slim.py                 simulator slimming rules: presets, profiles, the launchd override
+                              store, the read-back parser, the state file
+  ios_slim_catalog.py         the services that may be switched off by category, those a feature
+                              needs, those that always stay on: data from our own measurements
+  simulator_slim.py           `simulator slim`: apply/restore with read-back, live enable/disable
   device_state.py             deep links, permissions, location, media, crashes, files, recording
   screenshot.py / logs.py     per-platform dispatch; shots carry provenance metadata in the PNG
                               (an Android agent JPEG keeps it in the shots index instead)
@@ -186,7 +191,7 @@ Two rules carry the design.
 | `note add\|list`, `journal` | the run's own record: what was done, what was concluded |
 | `logs tail`, `crash list\|show` | textual evidence |
 | `open`, `permissions`, `location`, `media`, `file` | drive device state |
-| `simulator *` | battery, network, push, telephony, biometric, appearance, text size, clipboard, status-bar/keyboard/animation pins; `verified` only after a read-back |
+| `simulator *` | battery, network, push, telephony, biometric, appearance, text size, clipboard, status-bar/keyboard/animation pins, iOS background-service slimming (`slim`); `verified` only after a read-back |
 | `network *` | consent-gated HTTP(S) capture, mock, HAR |
 | `atlas update\|show\|coverage\|paths\|export\|diff` | the observed application graph, evidence-linked |
 | `proof --base` | run the covering flow suite for a diff; pass/fail/not_covered/blocked/inconclusive |
@@ -460,6 +465,169 @@ pin merges only keys not yet recorded, so the snapshot always describes the
 device before the **first** pin, and `clear`/`reset` restores exactly that
 and deletes the section. `keyboard pin` keeps its own per-UDID snapshot under
 `simulator-prefs/` with the same merge rule.
+
+### Simulator slimming
+
+`simulator slim` switches iOS Simulator background services off. A simulator
+loads several hundred launchd services, and an app under test uses few of
+them. On an iPhone 17 simulator with iOS 27.3, three minutes after a boot and
+with no app open, all its processes together took about 1700 MB; with the
+`optimized` preset about 535 MB, with `minimal` about 450 MB. The first boot
+of a new simulator takes more.
+
+- **Catalog.** `ios_slim_catalog.py` is data from our own measurements on
+  simulators made for the purpose. The services of the runtime were listed
+  with Apple's tools, the memory of each was measured, and they were switched
+  off area by area and all together. In each run a script checked a test app
+  and the usual tools: install, launch, touch, typing, screenshots, links,
+  web pages, push, media, permissions. The catalog holds categories (areas
+  that may be switched off, each service in exactly one) and features
+  (feature id -> the services it needs). `simulator slim presets` prints
+  both, and `measured_on` names the runtime. Other runtimes and device types
+  were not measured.
+- **Services that need each other.** Some services misbehave when only
+  another one is off. `PAIRS` in the catalog lists the three we found: with
+  `searchd` on and `suggestd` off every notification banner came ten seconds
+  late, `ScreenTimeAgent` without `dmd` used a whole processor core, and
+  `passd` without `financed` hung. Both services of a pair share a category,
+  and a feature that needs the first lists the second as well. A single
+  feature id or label can still split a pair (`disable ids=finance-kit`
+  switches only `financed` off). The change is made then, and the reply has
+  the warning `slim_pair_split`, which names the other service.
+- **Protected services.** Six services stay on whatever the settings say,
+  because the simulator or an Apple app failed without them. Without
+  `com.apple.geod` maps stay empty and two processes retry without pause;
+  without `com.apple.navd` the Maps app and its widget do; without
+  `com.apple.translationd` Messages does, and every app that uses the
+  Translation framework; without `com.apple.sleepd` the Home Screen process
+  does. Without `com.apple.nanoregistryd` `simctl bootstatus` never reports
+  the end of the boot, and without `com.apple.managedconfiguration.profiled`
+  the first boot of a new or erased simulator reports a failed data
+  migration. `presets` lists them under `protected` with the reason.
+- **Everything else is left alone.** A service that is in no category was not
+  tried and is never written, enabled or disabled. The one exception is a
+  service that the state file records (see "Earlier versions" below).
+- **Settings.** A preset (`stock`, `optimized`, `minimal`) plus `need`
+  (features), `enable`/`disable` (categories) and `keep` (labels), also as a
+  profile file (`autonom.slim-profile/v1`). Keeping wins over disabling.
+  `com.apple.assetsd` (photo import), `com.apple.swcd` (universal links) and
+  `com.apple.apsd` (push) stay on in `optimized` and `minimal`. An id that the
+  catalog does not have is `slim_profile_invalid`, which names it.
+- **Store.** The overrides of a simulator are one flat XML plist at
+  `/private/var/tmp/com.apple.CoreSimulator.SimDevice.<UDID>/disabled.plist`:
+  label -> `true` (disabled) or `false` (explicitly enabled). Other software
+  may keep entries there, so a write merges and leaves every other entry as it
+  was (temp file, then rename). launchd reads the file when the simulator
+  boots, so `apply` and `restore` need a shut-down simulator or
+  `reboot=true`. `simctl erase` does not remove the file. The lowest version
+  Autonom accepts is iOS 18.5 (`slim_unsupported_runtime` below it); this is
+  a limit we set, the measurements were made on iOS 27.3.
+  `AUTONOM_SIMDEVICE_TMP_ROOT` moves the directory for tests.
+- **Why a written store is not yet a result.** Apple does not describe this
+  file; what we know comes from trying it on iOS 27.3. launchd reads it once,
+  while the simulator boots, and then works from its own memory. An edit made
+  by hand in a booted simulator had no effect, and the next `launchctl enable`
+  or `disable` wrote launchd's own list over it. A damaged file raised no
+  complaint: the simulator booted with every service on. The file therefore
+  shows what was asked for, not what is off. After a reboot of its own Autonom
+  asks launchd (`launchctl print-disabled system`, inside the simulator) and
+  reports `verified: true` only when the answer matches. Overrides that are
+  missing are set one by one with `launchctl disable`/`enable`, the simulator
+  is rebooted once more and read again; still missing is `slim_not_persisted`,
+  which marks the state file, if there still is one, `status: "not_persisted"`
+  (a successful apply writes `"applied"`). A simulator left shut down answers
+  `verified: false` with `verification: "store_written"`; when something else
+  booted it during the write, the command fails with
+  `simulator_must_be_shutdown`, because it may run with the earlier services.
+  A boot that fails or times out after the store write keeps its error code
+  and adds `store_written`, `store`, `state_file`, `simulator_state` and a hint
+  with the ways out: boot again, `restore` when there is a record, and
+  `restore --value all=true` when a `restore` failed and its record is gone. A
+  shutdown that does not finish, and a store or state file that cannot be
+  written after it, are undone the same way: the simulator is booted again
+  before the error is reported. On a booted simulator whose launchd is as
+  asked already, `apply` and `--slim` still compare the store, because the
+  next boot follows it, and bring it in line without a reboot (`store_updated`
+  in the reply of `apply`).
+- **Live changes.** `enable` and `disable` work on a booted simulator without
+  a reboot, one service after the other. `disable` calls `launchctl disable`
+  and `bootout`; `enable` calls `launchctl enable` and then `bootstrap` with
+  the job file of the service, which is found by the label inside it, in the
+  folders this simulator's launchd loads from. If `bootstrap` fails and the
+  service is not among the loaded ones afterwards, the reply lists it under
+  `not_started`; its override is lifted, so shutting the simulator down and
+  booting it starts it, and the warning gives both commands. A service that
+  has no job file comes from a bundle inside a framework. `enable` makes no
+  `bootstrap` call for it and lists it under `on_demand`: it is back after the
+  next boot. The store gets the same entries, so the next boot agrees. The
+  state file is written before launchd is asked for anything, with the entries
+  the services will get (`pending`), and settled at the end. So `restore` can
+  undo what was carried out when launchd no longer answers, when Ctrl-C or a
+  kill ends the command, and when launchd carries a call out after its caller
+  has gone. If the state file cannot be written, no service is switched. An
+  error that comes later says what was switched (`live_changed`,
+  `live_recorded`, `live_enabled` / `live_disabled`). After Ctrl-C the answer
+  is the plain `interrupted` error, and `simulator slim show` tells what is
+  off.
+- **One command at a time.** `apply`, `enable`, `disable`, `restore` and
+  `--slim` hold a lock on `<UDID>.lock` next to the state file (`flock`, which
+  the system drops when the process ends). A second command waits up to 30 s,
+  then fails with `backend_failed` and has changed nothing.
+- **State file.** `simulator-slim/<UDID>.json` (mode `0600`) in the machine
+  state folder (`$AUTONOM_HOME`, else `$XDG_STATE_HOME/autonom`, else
+  `~/.local/state/autonom`) records the profile applied, its `status`, and for
+  every label a command flipped in either direction (`apply`, live `enable`
+  and `disable`) the entry the store held before (`previous`, null for none)
+  and the entry Autonom wrote (`written`). `restore` puts the previous value
+  back, or removes the entry when there was none, and deletes the file; an
+  entry that no longer holds what Autonom wrote is someone else's and is
+  listed in `skipped_changed` instead. A file that is there and unreadable is
+  not read as absent: every action that needs it fails naming it (`apply`,
+  `--slim`, `enable`, `disable`, `restore` without `all=true`, `verify`
+  without settings), and `show` reports `readable: false`. `apply` and
+  `restore` write the store first and the state file second; if the state file
+  cannot be written, the store is put back. Slimming is not undone by `session
+  stop`.
+- **Earlier versions.** A state file can name services and ids that the
+  present catalog does not have. Such a simulator is not changed by itself:
+  until `apply` runs again, `verify` reports the difference between the old
+  and the new catalog (exit 1, with a `note`), `show` can say `partial`, and
+  `--slim` refuses the booted simulator. The record decides then: `restore`
+  puts back every recorded entry; `apply` puts back a recorded service that
+  the catalog no longer lists, reads it back after the boot and drops it from
+  the record; `enable` and `disable` keep the record. `verify` compares such
+  services too, `show` lists them under `outside_catalog` and shows a stored
+  profile as it is. An entry someone else changed since is left alone here as
+  well. No setting switches a protected service, and its label is refused
+  (`slim_profile_invalid`). When a feature id passed to `enable` or `disable`
+  contains one that is off, both add the warning `slim_protected_off`, and
+  `enable` names it in `still_disabled`. `restore` with `all=true` switches it
+  on, also without a usable record.
+- **App analysis.** `simulator slim suggest` is the deterministic half of
+  "what does this app need": `ios_app_scan.py` reads the `Info.plist` of the
+  app and its extensions, the entitlements (`codesign`, else the XML plist a
+  simulator build keeps in its executable) and the frameworks the binaries
+  link (`otool -L` on the main executable, every `*.dylib` next to it, where
+  a Debug build keeps the app's code, and the embedded frameworks) or ship;
+  `SUGGEST_RULES` in `ios_slim.py` (data) maps that evidence to feature ids
+  with a reason each. Every source is optional: a missing tool is a
+  `limitations` line. The other half is the agent reading the project
+  (`ios-project-setup` skill).
+- **Slim at boot.** `devices boot --slim` and `session start --slim` run the
+  same apply, boot and read-back for a shut-down simulator; a booted one is
+  never rebooted behind the caller's back (`simulator_must_be_shutdown`
+  unless it already matches). The Canvas boot job is unchanged.
+- **Whole-simulator memory.** `metrics simulator`
+  (`metrics/simulator_tree.py`) finds the simulator's `launchd_sim` with
+  `pgrep -f <udid>/data/var/run/launchd_bootstrap` (among the hits, the one
+  whose command is `launchd_sim`; else the first, with a limitation), walks
+  the process tree
+  from one `ps`, and sums the physical footprint from one `top -l 1`.
+- **Guard.** Verbs that need a service read the store file (never the
+  device): a failed `media add` with `com.apple.assetsd` off, or with
+  `com.apple.contactsd` off for a contact card, is
+  `simulator_service_disabled`; `open <http url>` and `push send` warn. A
+  store that cannot be read means "unknown" and changes nothing.
 
 ### Control lease
 

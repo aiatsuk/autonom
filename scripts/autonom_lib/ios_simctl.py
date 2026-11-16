@@ -20,7 +20,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, NamedTuple, Sequence
 
 from . import errors
 
@@ -137,6 +137,20 @@ def list_devices(xcrun: str, *, available_only: bool = True) -> list[Simulator]:
             "Check that 'xcrun simctl list devices available --json' works.",
         ) from exc
     return parse_devices(payload)
+
+
+def booted_udids(xcrun: str, *, timeout: float = 15) -> list[str]:
+    """The UDIDs of the booted simulators; empty when the list cannot be
+    read. Never raises (doctor asks, and doctor only reports)."""
+    try:
+        completed = run_simctl(xcrun, ["list", "devices", "--json"], timeout=timeout,
+                               check=False)
+        if completed.returncode != 0:
+            return []
+        return sorted(simulator.udid for simulator in parse_devices(
+            json.loads(completed.stdout)) if simulator.state == "Booted")
+    except Exception:  # noqa: BLE001 - a missing or broken xcrun is not doctor's failure
+        return []
 
 
 def find_simulator(xcrun: str, udid: str) -> Simulator | None:
@@ -1349,3 +1363,247 @@ def xcode_info(developer: str | None = None) -> dict[str, Any]:
     elif shared.is_dir():
         info["simulatorkit_path"] = str(shared)
     return info
+
+
+# --- launchd inside a simulator (`simulator slim`) ---------------------------------
+#
+# Every simulator runs a launchd of its own, `launchd_sim`. `launchctl` talks to
+# it when it is started inside the simulator with `simctl spawn`. Measured on
+# iOS 27.3 with Xcode 27.3:
+#
+# - A service lives in one of two domains. A job file that says
+#   `LimitLoadToSessionType = System` puts it in `system` (seven services do);
+#   all others are in the domain of the Mac user, for which `user/foreground` is
+#   an accepted name. Stopping or loading a service through the wrong domain does
+#   not work: `bootout user/foreground/<system service>` answers "No such process"
+#   while the service keeps running, `bootstrap` answers 134.
+# - The list of disable overrides is one list. Both domains print it, and either
+#   can change any label in it.
+# - 64 means launchctl does not know the domain it was given. A simulator with
+#   watchOS 27.3 answers that for the domain of the user: it has only `system`.
+# - While a simulator goes up or down, launchctl is refused with exit code 124
+#   ("Domain is tearing down"), 89 ("Operation canceled") or 143 (the call was
+#   terminated). That passes within seconds. 149 means the simulator is off, and
+#   waiting does not help.
+# - A service from an `.xpc` bundle has no job file: it can be stopped, but only a
+#   boot brings it back.
+
+LAUNCHD_SYSTEM = "system"
+LAUNCHD_USER = "user/foreground"
+LAUNCHCTL_TIMEOUT = 60  # seconds; a call takes 0.2 s, but far longer after a first boot
+# Shortly after a boot launchd may refuse a call that it answers later. These are the
+# seconds to wait before the same call is made again; they add up to 21.5.
+LAUNCHD_SETTLE_PAUSES: tuple[float, ...] = (0.5, 1, 2, 3, 5, 10)
+
+_SETTLING_CODES = frozenset({89, 124, 143})
+_SETTLING_TEXT = re.compile(r"code=124\b|tearing down", re.IGNORECASE)
+_UNKNOWN_DOMAIN = 64
+_BOOTOUT_NOT_LOADED = 3
+_BOOTSTRAP_ALREADY_LOADED = 37
+# One line of the services block of `launchctl print <domain>`: pid, last exit
+# status, label.
+_SERVICE_LINE = re.compile(r"^\s*(?:\d+|-)\s+\S+\s+(\S.*?)\s*$")
+
+# Where a runtime keeps job files, for a device whose own list cannot be read.
+_JOB_FOLDERS = (
+    "System/Library/LaunchDaemons",
+    "System/Library/LaunchAngels",
+    "Developer/Library/LaunchDaemons",
+    "System/Library/LaunchAgents",
+)
+
+
+@dataclass(frozen=True)
+class LaunchdJob:
+    """The job file of a service, and the domain it has to be loaded into."""
+
+    path: Path
+    domain: str
+
+
+def _launchctl(xcrun: str, udid: str, *args: str) -> tuple[int | None, str, str]:
+    """(exit code, stdout, stderr) of one launchctl call inside the simulator.
+    A call that ran out of time has no exit code."""
+    try:
+        completed = run_simctl(xcrun, ["spawn", udid, "launchctl", *args],
+                               timeout=LAUNCHCTL_TIMEOUT, check=False)
+    except subprocess.TimeoutExpired:
+        return None, "", f"launchctl {args[0]} timed out after {LAUNCHCTL_TIMEOUT} s"
+    return completed.returncode, completed.stdout or "", completed.stderr or ""
+
+
+def _launchctl_read(xcrun: str, udid: str, *args: str) -> tuple[int | None, str, str]:
+    """`_launchctl` for a call that changes nothing: tried again while launchd is
+    settling, until the pauses are used up."""
+    for pause in (*LAUNCHD_SETTLE_PAUSES, None):
+        code, out, err = _launchctl(xcrun, udid, *args)
+        settling = code in _SETTLING_CODES or (code and _SETTLING_TEXT.search(out + err))
+        if not settling or pause is None:
+            break
+        time.sleep(pause)
+    return code, out, err
+
+
+def launchd_overrides(xcrun: str, udid: str) -> str:
+    """The override list of a booted simulator, as `launchctl print-disabled`
+    prints it. Raises `backend_failed` when launchd does not answer."""
+    code, out, err = _launchctl_read(xcrun, udid, "print-disabled", LAUNCHD_SYSTEM)
+    if code != 0:
+        raise errors.AutonomError(
+            errors.BACKEND_FAILED,
+            f"could not read the disabled services of simulator {udid}: "
+            + (err.strip() or out.strip() or f"launchctl print-disabled exited with {code}"),
+            "Check with 'autonom devices' that the simulator is booted, wait a few seconds "
+            "and retry.",
+            target_id=udid,
+        )
+    return out
+
+
+def launchd_override(xcrun: str, udid: str, label: str, *, disabled: bool,
+                     domain: str = LAUNCHD_USER) -> bool:
+    """Set (``disabled=True``) or lift the override of one label in a booted
+    simulator. It starts and stops nothing. True when launchctl accepted it."""
+    verb = "disable" if disabled else "enable"
+    return _launchctl(xcrun, udid, verb, f"{domain}/{label}")[0] == 0
+
+
+def launchd_stop(xcrun: str, udid: str, label: str, *, domain: str = LAUNCHD_USER) -> bool:
+    """Stop a service and unload it. A service that is not loaded counts as
+    stopped."""
+    code = _launchctl(xcrun, udid, "bootout", f"{domain}/{label}")[0]
+    return code in (0, _BOOTOUT_NOT_LOADED)
+
+
+def launchd_load(xcrun: str, udid: str, job: LaunchdJob) -> bool:
+    """Load a service from its job file. A service that is loaded already counts
+    as loaded."""
+    code = _launchctl(xcrun, udid, "bootstrap", job.domain, str(job.path))[0]
+    return code in (0, _BOOTSTRAP_ALREADY_LOADED)
+
+
+def _service_labels(text: str) -> list[str]:
+    """The labels in the services block of `launchctl print <domain>`."""
+    labels: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        if not inside:
+            inside = line.strip() == "services = {"
+        elif line.strip() == "}":
+            break
+        else:
+            match = _SERVICE_LINE.match(line)
+            if match:
+                labels.append(match.group(1))
+    return labels
+
+
+class LaunchdServices(NamedTuple):
+    """The loaded services of a booted simulator."""
+
+    domains: dict[str, str]    # label to domain
+    user_domain: bool = True   # False when launchctl does not know `LAUNCHD_USER`
+
+
+def launchd_services(xcrun: str, udid: str) -> LaunchdServices:
+    """Every loaded service. A domain that cannot be read contributes nothing."""
+    domains: dict[str, str] = {}
+    user_domain = True
+    for domain in (LAUNCHD_USER, LAUNCHD_SYSTEM):
+        code, out, _err = _launchctl_read(xcrun, udid, "print", domain)
+        if code == 0:
+            domains.update(dict.fromkeys(_service_labels(out), domain))
+        elif code == _UNKNOWN_DOMAIN and domain == LAUNCHD_USER:
+            user_domain = False
+    return LaunchdServices(domains, user_domain)
+
+
+def runtime_root_folder(xcrun: str, runtime_identifier: str | None) -> Path | None:
+    """The folder on the Mac that holds the files of a simulator runtime. None
+    when simctl does not know the runtime or does not say."""
+    if not runtime_identifier:
+        return None
+    try:
+        completed = run_simctl(xcrun, ["list", "runtimes", "--json"], check=False)
+        runtimes = json.loads(completed.stdout or "").get("runtimes") or []
+    except (subprocess.TimeoutExpired, ValueError, AttributeError):
+        return None
+    for runtime in runtimes:
+        if isinstance(runtime, dict) and runtime.get("identifier") == runtime_identifier:
+            if runtime.get("runtimeRoot"):
+                return Path(runtime["runtimeRoot"])
+            if runtime.get("bundlePath"):  # Xcode versions that name only the bundle
+                return Path(runtime["bundlePath"]) / "Contents/Resources/RuntimeRoot"
+    return None
+
+
+def _job_folders(xcrun: str, udid: str) -> list[Path]:
+    """The folders this simulator's launchd loads job files from.
+
+    CoreSimulator writes them into the device's data folder at boot, and they
+    differ by kind of device: an iPhone does not load the runtime's
+    `LaunchAgents`. Without that file, every folder a runtime is known to have.
+    """
+    try:
+        payload = json.loads(run_simctl(xcrun, ["list", "devices", "--json"],
+                                        check=False).stdout or "")
+        runtime, device = next(
+            (runtime, entry) for runtime, entries in payload["devices"].items()
+            for entry in entries if entry.get("udid") == udid)
+    except (subprocess.TimeoutExpired, StopIteration, ValueError, KeyError,
+            AttributeError, TypeError):
+        return []
+    if device.get("dataPath"):
+        try:
+            with (Path(device["dataPath"]) / "var/run/launchd_bootstrap.plist").open("rb") as file:
+                paths = plistlib.load(file)["Bootstrap"]["Paths"]
+            return [Path(path) for path in paths]
+        except Exception:  # noqa: BLE001 - plistlib lets many exceptions through; use the default
+            pass
+    root = runtime_root_folder(xcrun, runtime)
+    return [root / folder for folder in _JOB_FOLDERS] if root else []
+
+
+def launchd_jobs(xcrun: str, udid: str) -> dict[str, LaunchdJob]:
+    """The job file of every service this simulator can load, by label.
+
+    The label is read from the file, because a dozen files are named differently.
+    A file that cannot be read goes by its name. Where two files share a label,
+    the one named after the label wins, then the first one found.
+    """
+    jobs: dict[str, LaunchdJob] = {}
+    for folder in _job_folders(xcrun, udid):
+        try:
+            files = sorted(folder.glob("*.plist"))
+        except OSError:
+            continue
+        for path in files:
+            try:
+                with path.open("rb") as file:
+                    content = plistlib.load(file)
+            except Exception:  # noqa: BLE001 - one damaged job file must not hide the others
+                content = None
+            content = content if isinstance(content, dict) else {}
+            label = content.get("Label")
+            if not isinstance(label, str) or not label:
+                label = path.stem
+            if label in jobs and (path.stem != label or jobs[label].path.stem == label):
+                continue
+            system = content.get("LimitLoadToSessionType") == "System"
+            jobs[label] = LaunchdJob(path, LAUNCHD_SYSTEM if system else LAUNCHD_USER)
+    return jobs
+
+
+def device_runtime_identifier(xcrun: str, udid: str) -> str | None:
+    """The runtime identifier (`com.apple.CoreSimulator.SimRuntime.iOS-27-2`)
+    the device list files this simulator under."""
+    completed = run_simctl(xcrun, ["list", "devices", "--json"], timeout=60)
+    try:
+        payload = json.loads(completed.stdout)
+    except json.JSONDecodeError:
+        return None
+    for runtime_identifier, entries in (payload.get("devices") or {}).items():
+        for entry in entries or []:
+            if isinstance(entry, dict) and entry.get("udid") == udid:
+                return runtime_identifier
+    return None

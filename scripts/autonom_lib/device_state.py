@@ -499,7 +499,26 @@ def add_media(target: Target, path: Path) -> dict[str, Any]:
             "Pass an existing image or video path.",
         )
     if target.platform == IOS:
-        ios_simctl.add_media(target.tool, target.target_id, path)
+        try:
+            ios_simctl.add_media(target.tool, target.target_id, path)
+        except errors.AutonomError as exc:
+            from . import ios_slim  # noqa: PLC0415 - only a failed import pays for it
+
+            # A slimmed simulator refuses an import whose service is off (photos and
+            # videos with PHPhotosErrorDomain 3301): name the real cause.
+            service, what = ios_slim.SERVICE_PHOTOS, "photo library"
+            if path.suffix.lower() == ".vcf":
+                service, what = min(ios_slim.feature_labels("contacts")), "contacts"
+            if (exc.code == errors.INSTALL_PATH_NOT_FOUND
+                    or ios_slim.service_disabled(target.target_id, service) is not True):
+                raise
+            raise errors.AutonomError(
+                errors.SIMULATOR_SERVICE_DISABLED,
+                f"media add failed and {service} (the {what} "
+                "service) is switched off on this simulator by simulator slim",
+                hint=f"Switch it back on with '{ios_slim.enable_command(service)}', then retry.",
+                service=service, target_id=target.target_id,
+                backend_error=exc.message) from exc
         return {"added": str(path)}
     remote = f"/sdcard/Pictures/{path.name}"
     adb_mod.run_adb(target.tool, ["push", str(path), remote],

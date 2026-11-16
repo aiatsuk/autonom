@@ -221,7 +221,7 @@ Nothing lands in the project directory.
 | --- | --- |
 | `~/.autonom/sessions/<id>/` | one run: `session.json`, `journal.ndjson`, shots, trees, logs, network flows, recordings, crashes, pulled files |
 | `~/.autonom/apps/<package>/` | per-app knowledge and flow runbooks (`mobile-memory`) |
-| `~/.local/state/autonom/` | mock registry, process registry, the mitmproxy CA (mode `0700`), and the snapshots `simulator … pin` takes so `clear`/`reset` can restore the device (`simulator-state/`, `simulator-prefs/`) — `$XDG_STATE_HOME/autonom` when that is set |
+| `~/.local/state/autonom/` | mock registry, process registry, the mitmproxy CA (mode `0700`), and the snapshots `simulator … pin` takes so `clear`/`reset` can restore the device (`simulator-state/`, `simulator-prefs/`), and what `simulator slim restore` puts back (`simulator-slim/`; without it a slimmed simulator stays slim until `restore --value all=true`) — `$XDG_STATE_HOME/autonom` when that is set |
 | `~/.local/state/autonom/android-helper/` | the Android helper's build cache (`builds/<id>/classes.dex`, a `builds/<id>.failed` note for a build that failed, `build.lock`, `tool-versions.json`) and one record per device (`devices/<serial>.json` and its locks, mode `0700`). Deleting it costs one rebuild |
 
 Set `AUTONOM_HOME` to move all of it under one root. Session artifacts can hold

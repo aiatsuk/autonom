@@ -238,6 +238,124 @@ that `ui tap` reports backend axe and that the tree still comes from idb.
 Select iOS controls with --desc, not --text.
 ```
 
+## Slim an iOS Simulator to save memory
+
+```text
+Show me what Autonom can switch off on this simulator, then apply the
+optimized preset but keep iCloud working, reboot it, and tell me whether
+the read-back matched. When we are done, put the simulator back as it was.
+```
+
+```bash
+autonom simulator slim presets                      # presets, categories, features
+autonom --udid <UDID> simulator slim show           # stock | slim | partial, per category
+autonom --udid <UDID> simulator slim apply --value preset=optimized \
+        --value need=icloud --value reboot=true   # write, boot, read back
+# or, with other settings:
+autonom --udid <UDID> simulator slim apply --value preset=minimal \
+        --value enable=search --value reboot=true
+autonom --udid <UDID> simulator slim apply --value profile=./slim-profile.json \
+        --value reboot=true
+autonom --udid <UDID> simulator slim verify         # ok, missing, extra (exit 1 on drift)
+autonom --udid <UDID> simulator slim enable --value ids=health,com.apple.cloudd   # live
+autonom --udid <UDID> simulator slim disable --value ids=search                   # live
+autonom --udid <UDID> simulator slim restore --value reboot=true
+```
+
+`apply` and `restore` need a shut-down simulator, or `reboot=true`. Photo
+import, universal links and push stay on in `optimized` and `minimal`.
+iOS 18.5 is the lowest version Autonom accepts for slimming. A slimmed
+simulator stays slim until `restore`, also after `simctl erase`. What is safe
+to switch off was tried on iOS 27.3 with an iPhone 17 (`measured_on` in
+`presets`); on another runtime or an iPad, check your app on the slimmed
+simulator first.
+
+- **What stops working.** `presets` says it for each category in `summary`;
+  `optimized: true` marks what the default preset switches off. Name what the
+  app uses in `need`. Some effects surprise even simple apps. In `minimal` the
+  share sheet opens blank (`need=share-sheet`) and contact cards cannot be
+  imported (`need=contacts`). The document picker shows an error in place of
+  the recent documents in `optimized` and is nearly empty in `minimal`
+  (`need=document-picker`). Both presets switch the wallpaper off, so the Home
+  Screen can be black (`enable=wallpaper` keeps it). With
+  `need=core-spotlight` or `need=document-picker` the first notification
+  banner after a boot is about 10 seconds late, because a search service
+  starts only then; the later ones are not. Send one push before a test that
+  waits for a banner.
+- **Which field takes which id.** Live `simulator slim enable --value ids=...`
+  takes category ids, feature ids and labels. When it fixed something, write
+  the same id into the profile: a category id in `enable`, a feature id in
+  `need`, a single label in `keep`. `presets` lists the category and feature
+  ids. An unknown id, such as one from an earlier version, is refused with
+  `slim_profile_invalid`, which names it; `suggest` writes a new profile. With
+  live `disable`, use category ids: a feature id or a label can switch off a
+  service that another one needs and that stays on. The reply then has the
+  warning `slim_pair_split`, which names both.
+- **Always on.** The services under `protected` in `presets` are never
+  switched off, because the simulator or an Apple app breaks without them;
+  each comes with the reason.
+- **Restore.** The state file records the entry every label had before
+  Autonom changed it, in either direction, and the entry Autonom wrote.
+  `restore` puts the old value back, or removes the entry when there was
+  none. An entry that no longer holds what Autonom wrote was changed by
+  someone else: it is left alone and listed in `skipped_changed`. Live
+  `enable` and `disable` write the record before they switch anything, so
+  `restore` works after Ctrl-C or a killed process too. With
+  `--value all=true` it also switches on every other service of the catalog
+  that is off, whoever switched it off. A service that was off before Autonom
+  changed it goes back to off.
+- **A state file that cannot be used.** `apply`, `--slim`, `enable`,
+  `disable`, `restore` and `verify` stop with `backend_failed`, which names
+  the file, also when the simulator already matches. `presets`, `suggest`,
+  `show` (`state_file: {exists: true, readable: false}`), `verify` with
+  settings and `restore` with `--value all=true` still work; the last one
+  removes the file.
+- **Simulators slimmed by an earlier version** keep their services as they
+  are until you change them. Until you apply again, `verify` reports the
+  difference between the old and the new catalog (exit 1), and `--slim`
+  refuses a booted simulator. Run `simulator slim apply` with your settings
+  and `reboot=true` once; it also puts back what the present catalog no
+  longer lists. `restore` works as for any other.
+- **Status.** `show` gives the state file's `status`: `applied`, or
+  `not_persisted` when the runtime did not keep the overrides after a reboot
+  (`slim_not_persisted`). The file stays so `restore` can undo the write. When
+  the record was gone already, as after `restore`, the error names `restore
+  --value all=true` instead.
+- **A boot that fails after the write.** When `apply` or `restore` with
+  `reboot=true`, `devices boot --slim` or `session start --slim` cannot boot
+  the simulator after the store was written, the error keeps its code and
+  adds `store_written`, `store`, `state_file` and `simulator_state`. Retry
+  `autonom devices boot --udid <UDID>` and run `simulator slim verify`, or,
+  when `state_file` is not null, undo with `autonom simulator slim restore`.
+- **Two commands at once.** Only one command at a time changes the services
+  of a simulator. A second one waits up to 30 seconds and then fails with
+  `backend_failed`, with nothing changed.
+
+Build a profile for one app, boot slimmed, and measure the whole simulator:
+
+```bash
+autonom simulator slim suggest --value app=build/ios/iphonesimulator/Runner.app \
+        --value write=.autonom/slim-profile.json    # need, evidence, profile, next
+autonom --udid <UDID> simulator slim suggest --value app=com.example.app   # installed app
+autonom devices boot --udid <UDID> --slim .autonom/slim-profile.json   # or a preset
+# or, with a session:
+autonom session start --platform ios --udid <UDID> --slim .autonom/slim-profile.json
+autonom --udid <UDID> metrics simulator             # processes, footprint_bytes, top 5
+```
+
+`suggest` only reads: what the binary scan cannot see (the share sheet, the
+document picker, features reached at runtime or in web views) is the agent's
+part, see the `ios-project-setup` skill.
+
+Measured on an iPhone 17 simulator with iOS 27.3, three minutes after a boot
+and with no app open: stock about 1700 MB, `optimized` about 535 MB, `minimal`
+about 450 MB. The first boot of a new simulator takes more, so compare later
+boots. A MB is 2^20 bytes here. `measured_mb` in `presets` is what each area
+held on a stock simulator; use it to compare areas, not to add up what a
+preset saves. When `media add` fails for a photo, a video or a contact card
+because its service is off, the error names the service and the command that
+switches it on (`simulator_service_disabled`).
+
 ## Watch and drive the Simulator at 60 fps in the browser
 
 ```text

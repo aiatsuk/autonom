@@ -289,6 +289,52 @@ python3 <autonom-root>/scripts/autonom.py control release --serial emulator-5584
   lease expires within 30 s). Do not retry in a loop: poll `control status`
   and continue once it reads `free`.
 
+## Slim simulators
+
+A stock iOS Simulator loads several hundred background services, and the app
+under test uses few of them. Slim it when several simulators must fit on one
+Mac, or when the host is short of memory; leave it stock when the task is
+about a system feature you would switch off.
+
+```bash
+autonom devices boot --udid <UDID> --slim minimal        # write, boot, read back
+# or, with a session and a profile:
+autonom session start --platform ios --udid <UDID> --slim .autonom/slim-profile.json
+autonom --udid <UDID> simulator slim show                # stock | slim | partial
+autonom --udid <UDID> metrics simulator                  # processes, footprint_bytes
+autonom --udid <UDID> simulator slim restore --value reboot=true   # as it was
+```
+
+| Preset | What is off | Measured |
+| --- | --- | --- |
+| `stock` | nothing | about 1700 MB |
+| `optimized` | widgets and Live Activities, Siri, App Intents, Spotlight, iCloud, Wallet, health, home, calls, alarms, games, the wallpaper and other background work; purchases, website links, push, photos, contacts, calendars, sharing and files stay on | about 535 MB |
+| `minimal` | every service in the catalog but photo import, universal links and push | about 450 MB |
+
+Measured on an iPhone 17 with iOS 27.3, three minutes after a boot, no app
+open; the first boot of a new simulator takes more. `simulator slim presets`
+lists the categories with what stops working without each, the feature ids for
+`need`, and the services that are never switched off. With `minimal` the share
+sheet opens blank and contact cards cannot be imported, unless `need` names
+`share-sheet` and `contacts`. In both presets the document picker needs
+`document-picker`. What is safe to switch off was tried on iOS 27.3 with an
+iPhone 17 (`measured_on` in `presets`); on another runtime or an iPad, check
+your app on the slimmed simulator first.
+
+Photo import (`media add`), universal links and push always stay on in
+`optimized` and `minimal`; custom-scheme deep links need no service. `--slim`
+needs a shut-down simulator; iOS 18.5 is the lowest version Autonom accepts.
+Slimming stays until `restore` (`session stop` does not undo it). `restore`
+puts back exactly what Autonom changed; an entry someone else changed since is
+left alone and listed in `skipped_changed`. A boot that fails after the write
+says so (`store_written`, `state_file`, `simulator_state`): retry `autonom
+devices boot`, or `autonom simulator slim restore`. A simulator slimmed by an
+earlier version reports drift in `verify` and is refused by `--slim` while
+booted: run `simulator slim apply` with your settings and `reboot=true` once.
+What `simulator slim enable` fixed goes into the profile as a category id in
+`enable`, a feature id in `need`, a label in `keep`. For what one app needs,
+see "Build a slim profile for this app" in `ios-project-setup`.
+
 ## Related skills
 
 - `mobile-screen` — UI tree, find, tap, screenshot

@@ -26,11 +26,44 @@ State keys used by the simulator controls (all optional):
 ``privacy_help``     the text ``help privacy`` prints (default: Xcode 27.0's)
 ``simctl_hang``      ``{argv prefix: seconds}``: sleep that long first (a wedged
                      simctl, for timeout paths)
+
+launchd overrides (``simulator slim``), per device under ``launchd[<udid>]``:
+
+``launchd``          ``{udid: {"disabled": {label: bool}, "loaded": [label],
+                     "system": [label]}}``: what ``launchctl print-disabled`` prints and
+                     ``disable`` / ``enable`` / ``bootstrap`` change. ``system`` names the
+                     loaded services of the ``system`` domain; every other one is in the
+                     user's, as in iOS 27.3. A boot loads ``disabled`` from
+                     the store file ``$AUTONOM_SIMDEVICE_TMP_ROOT/
+                     com.apple.CoreSimulator.SimDevice.<udid>/disabled.plist`` (never
+                     from the real ``/private/var/tmp``: without the variable nothing
+                     is read)
+``slim_store_ignored`` a boot does not read the store file (overrides set with
+                     ``launchctl disable`` still survive the reboot)
+``slim_store_unwritten`` ``disable``/``enable`` leave the store file alone. Normally they
+                     write it, as launchd does: all its overrides, without the numbers
+                     and dictionaries that something else may have put there
+``slim_overrides_lost`` a boot forgets every override (a runtime that keeps none)
+``launchctl_ignored`` ``disable``/``enable`` exit 0 and change nothing
+``launchd_bootout_gone`` labels whose ``bootout`` exits 3 (not loaded)
+``print_disabled_style`` ``legacy`` prints ``=> true``/``=> false``
+``runtime_root``     the ``runtimeRoot`` ``list runtimes -j`` reports for every runtime
+``simctl_runtimes``  the whole ``list runtimes -j`` payload instead
+
+A single label's failure is ``simctl_fail`` with the full argv prefix, e.g.
+``{"simctl spawn <udid> launchctl disable user/foreground/com.apple.x": [1, "boom"]}``.
+
+launchctl's domains, as seen on iOS 27.3: ``user/foreground`` (also ``user/<uid>``) and
+``system`` share one list of overrides. A user service answers in ``system`` too, with a
+warning. A system service is not found in the user's domain (3, 113) and its job file is
+refused there (134). A job that is loaded already answers 37, a disabled one 119, a
+missing file 2.
 """
 from __future__ import annotations
 
 import json
 import os
+import plistlib
 import sys
 import time
 from pathlib import Path
@@ -140,6 +173,186 @@ def openstep(fields: dict) -> str:
     return "{\n" + "\n".join(body) + "\n}\n"
 
 
+def launchd_of(state: dict, udid: str) -> dict:
+    launchd = state.setdefault("launchd", {}).setdefault(udid, {})
+    launchd.setdefault("disabled", {})
+    launchd.setdefault("loaded", [])
+    launchd.setdefault("system", [])
+    return launchd
+
+
+def store_file(udid: str) -> Path | None:
+    root = os.environ.get("AUTONOM_SIMDEVICE_TMP_ROOT")
+    return Path(root) / f"com.apple.CoreSimulator.SimDevice.{udid}" / "disabled.plist" \
+        if root else None
+
+
+def write_store(state: dict, udid: str) -> None:
+    """launchd's own copy of its overrides, written on every change."""
+    store = store_file(udid)
+    if store is None or state.get("slim_store_ignored") or state.get("slim_store_unwritten"):
+        return
+    kept = {}
+    if store.exists():
+        try:
+            kept = {label: value for label, value in plistlib.loads(store.read_bytes()).items()
+                    if isinstance(value, str)}
+        except Exception:  # noqa: BLE001 - launchd replaces a file it cannot read
+            pass
+    store.parent.mkdir(parents=True, exist_ok=True)
+    store.write_bytes(plistlib.dumps({**kept, **launchd_of(state, udid)["disabled"]}))
+
+
+def boot_launchd(state: dict, udid: str) -> None:
+    """What launchd_sim does when a simulator boots: read the override store."""
+    launchd = launchd_of(state, udid)
+    launchd["loaded"] = []
+    if state.get("slim_overrides_lost"):
+        launchd["disabled"] = {}
+        return
+    store = store_file(udid)
+    if state.get("slim_store_ignored") or store is None:
+        return
+    try:
+        entries = plistlib.loads(store.read_bytes())
+    except Exception:  # noqa: BLE001 - a missing or damaged file is a boot without overrides
+        entries = {}
+    launchd["disabled"] = {label: value for label, value in entries.items()
+                           if isinstance(value, bool)}
+
+
+def device_state(state: dict, udid: str) -> str:
+    devices = state.get("simctl_devices", DEFAULT_DEVICES)
+    for entries in devices["devices"].values():
+        for entry in entries:
+            if entry["udid"] == udid:
+                return entry.get("state", "Shutdown")
+    return "Unknown"
+
+
+USER_DOMAINS = ("user/foreground", f"user/{os.getuid()}")
+
+
+def split_service(target: str) -> tuple[str, str] | None:
+    """(`system` or `user`, label) of a service target, None for a bad one."""
+    for domain in USER_DOMAINS:
+        if target.startswith(domain + "/"):
+            return "user", target[len(domain) + 1:]
+    head, slash, label = target.partition("/")
+    return ("system", label) if head == "system" and slash and label else None
+
+
+def print_domain(launchd: dict, domain: str, state: dict) -> None:
+    in_system = set(launchd["system"])
+    labels = [label for label in launchd["loaded"] if (label in in_system) == (domain == "system")]
+    if domain == "user":
+        labels += [f"UIKitApplication:{bundle}[5a06][rb-legacy]"
+                   for bundle in state.get("running", [])]
+    sys.stdout.write(f"{domain} = {{\n\ttype = {domain}\n\n\tservices = {{\n")
+    for label in labels:
+        sys.stdout.write(f"\t\t       0      - \t{label}\n")
+    sys.stdout.write("\t}\n\n\tdisabled services = {\n")
+    for label, value in sorted(launchd["disabled"].items()):
+        sys.stdout.write(f'\t\t"{label}" => {"disabled" if value else "enabled"}\n')
+    sys.stdout.write("\t}\n}\n")
+
+
+def bootstrap(state: dict, launchd: dict, target: str, path: str) -> int:
+    domain = "user" if target in USER_DOMAINS else target
+    if domain not in ("system", "user"):
+        sys.stderr.write("Unrecognized target specifier.\n")
+        return 64
+    if not Path(path).exists():
+        sys.stderr.write(f"{path}: No such file or directory\n"
+                         "Bootstrap failed: 2: No such file or directory\n")
+        return 2
+    label, system = Path(path).name.removesuffix(".plist"), False
+    try:
+        job = plistlib.loads(Path(path).read_bytes())
+        label = job.get("Label") or label
+        system = job.get("LimitLoadToSessionType") == "System"
+    except Exception:  # noqa: BLE001 - tests write job files that are only named
+        pass
+    if system and domain == "user":
+        sys.stderr.write("Bootstrap failed: 134: Service cannot load in requested session\n")
+        return 134
+    if launchd["disabled"].get(label):
+        sys.stderr.write("Bootstrap failed: 119: Service is disabled\n")
+        return 119
+    if label in launchd["loaded"]:
+        sys.stderr.write("Bootstrap failed: 37: Operation already in progress\n")
+        return 37
+    launchd["loaded"].append(label)
+    if system:
+        launchd["system"].append(label)
+    write_state(state)
+    return 0
+
+
+def launchctl(state: dict, udid: str, args: list[str]) -> int | None:
+    """`simctl spawn <udid> launchctl <args>` for the override verbs and `print`;
+    None for anything else (`list` is answered by the caller)."""
+    verb = args[0] if args else ""
+    if verb not in ("print", "print-disabled", "disable", "enable", "bootout", "bootstrap"):
+        return None
+    if device_state(state, udid) != "Booted":
+        sys.stderr.write("Unable to lookup in current state: "
+                         f"{device_state(state, udid)}\n")
+        return 149
+    launchd = launchd_of(state, udid)
+    disabled = launchd["disabled"]
+    if verb == "print-disabled":
+        if not disabled and state.get("print_disabled_style") != "legacy":
+            sys.stdout.write("\tdisabled services = (no disabled services)\n")
+            return 0
+        legacy = state.get("print_disabled_style") == "legacy"
+        words = {True: "true" if legacy else "disabled",
+                 False: "false" if legacy else "enabled"}
+        sys.stdout.write("\tdisabled services = {\n")
+        for label in sorted(disabled):
+            sys.stdout.write(f'\t\t"{label}" => {words[bool(disabled[label])]}\n')
+        sys.stdout.write("\t}\n")
+        return 0
+    if verb == "bootstrap":
+        return bootstrap(state, launchd, args[1], args[2])
+    if state.get("launchd_one_domain") and args[1].startswith("user"):
+        sys.stderr.write("Unrecognized target specifier.\n")
+        return 64
+    if verb == "print" and (args[1] == "system" or args[1] in USER_DOMAINS):
+        print_domain(launchd, "system" if args[1] == "system" else "user", state)
+        return 0
+    service = split_service(args[1])
+    if service is None:
+        sys.stderr.write("Unrecognized target specifier.\n")
+        return 64
+    domain, label = service
+    if verb in ("disable", "enable"):
+        if not state.get("launchctl_ignored"):
+            disabled[label] = verb == "disable"
+            write_store(state, udid)
+            write_state(state)
+        return 0
+    in_system = label in launchd["system"]
+    found = label in launchd["loaded"] and not (in_system and domain == "user")
+    if verb == "print":
+        if not found:
+            sys.stderr.write(f'Bad request.\nCould not find service "{label}" in domain\n')
+            return 113
+        sys.stdout.write(f"{'system' if in_system else 'user/0'}/{label} = {{\n}}\n")
+        return 0
+    if label in state.get("launchd_bootout_gone", []) or not found:
+        sys.stderr.write("Boot-out failed: 3: No such process\n")
+        return 3
+    if domain == "system" and not in_system:
+        sys.stderr.write(f"Warning: Please switch to user/foreground/{label} service "
+                         "identifier (rdar://78126471)\n")
+    launchd["loaded"].remove(label)
+    if in_system:
+        launchd["system"].remove(label)
+    write_state(state)
+    return 0
+
+
 def load_state() -> dict:
     path = os.environ.get("AUTONOM_FAKE_STATE")
     if not path or not Path(path).exists():
@@ -208,9 +421,24 @@ def main(argv: list[str]) -> int:
         for entries in devices["devices"].values():
             for entry in entries:
                 if entry["udid"] == args[1]:
+                    if entry.get("state") != "Booted":
+                        boot_launchd(state, args[1])
                     entry["state"] = "Booted"
         write_state(state)
         return 0
+
+    if args[:2] == ["list", "runtimes"]:
+        devices = state.get("simctl_devices", DEFAULT_DEVICES)
+        root = state.get("runtime_root", "/nonexistent/RuntimeRoot")
+        sys.stdout.write(json.dumps(state.get("simctl_runtimes", {"runtimes": [
+            {"identifier": identifier, "runtimeRoot": root, "isAvailable": True}
+            for identifier in devices["devices"]]})))
+        return 0
+
+    if args[:1] == ["spawn"] and args[2:3] == ["launchctl"]:
+        code = launchctl(state, args[1], args[3:])
+        if code is not None:
+            return code
 
     if args[:1] == ["shutdown"]:
         # Mirror the real state machine so a shutdown-write-boot sequence can
@@ -352,6 +580,8 @@ def main(argv: list[str]) -> int:
         sys.stdout.write("PID\tStatus\tLabel\n")
         for bundle in bundles:
             sys.stdout.write(f"{pid}\t0\tUIKitApplication:{bundle}[0xd5f][77]\n")
+        for label in ((state.get("launchd") or {}).get(args[1]) or {}).get("loaded", []):
+            sys.stdout.write(f"-\t0\t{label}\n")
         return 0
 
     if args[:1] == ["spawn"] and "log" in args:
