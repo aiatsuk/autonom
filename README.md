@@ -13,7 +13,8 @@ node schema is identical on both, so one skill body drives either platform.
 
 Skills are portable `SKILL.md` packages. The **CLI control plane** — installed
 as `autonom` — is the stable JSON API. Helpers stay dependency-light. No MCP
-server is required (optional MCP wrapper is planned).
+server is required; `autonom mcp serve` is an optional one that serves the
+agent loop as tools from one long-lived process.
 
 **Shipped:** Android emulator + iOS Simulator sessions, UI trees, semantic
 find/tap/gestures, screenshots and recordings, logs and crashes, deep links,
@@ -69,6 +70,8 @@ autonom session start --platform ios --target <UDID> \
 
 # Same verbs on either platform
 autonom ui wait --settled --timeout-ms 5000  # until two consecutive trees match
+autonom ui wait --text "Welcome"             # until such a node is on screen (--gone: until none is)
+autonom ui tap --text "Orders" --until gone:text=Loading --shot "orders"   # tap, wait, screenshot: one call
 autonom ui tree
 autonom ui tree --format outline --interactable   # one line per actionable node
 autonom ui find --desc "Log In" --mode exact
@@ -199,7 +202,9 @@ The setup skill downloads the matching GitHub Release, checks its SHA-256,
 and installs the CLI without cloning the repository. Python 3.11+ is required.
 It returns an absolute executable path for Desktop environments where
 `~/.local/bin` is not on PATH. Device SDKs remain a separate setup step.
-The plugin contains skills only; no MCP server is required.
+The plugin contains the skills and declares one optional MCP server
+(`autonom mcp serve`, started by the host when `autonom` is on its PATH); the
+skills work without it.
 
 For updates, refresh the marketplace and reinstall the plugin, then run setup
 in a new session. The default source follows the repository's default branch.
