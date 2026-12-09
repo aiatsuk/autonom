@@ -8,6 +8,7 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -20,8 +21,11 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Autonom's on-device helper, protocol 1.
@@ -571,21 +575,32 @@ public final class Main {
 
     /**
      * The screen now: XML of the active window (read with window tracking
-     * off, as `uiautomator dump` reads it), every window, the display.
+     * off, as `uiautomator dump` reads it), then the app's popup windows
+     * drawn above it (read with tracking on, the only way to reach another
+     * window's content), every window, the display.
      */
     private JSONObject snapshot() throws HelperError, JSONException, IOException {
         automation.clearCache();
         Automation.DisplayInfo display = Automation.display();
-        String xml;
+        TreeXml.Writer xml = new TreeXml.Writer(display);
+        AccessibilityNodeInfo root;
         automation.pauseWindowTracking();
         try {
-            xml = TreeXml.hierarchy(automation.activeRoot(), display);
+            root = automation.activeRoot();
+            xml.root(root);
         } finally {
             automation.resumeWindowTracking();
         }
+        List<AccessibilityWindowInfo> windows = automation.windows();
+        Set<Integer> inTree = new HashSet<>();
+        inTree.add(root.getWindowId());
+        for (TreeXml.Popup popup : TreeXml.popups(windows, root, display)) {
+            xml.root(popup.root);
+            inTree.add(popup.windowId);
+        }
         JSONObject snapshot = new JSONObject();
-        snapshot.put("xml", xml);
-        snapshot.put("windows", TreeXml.windows(automation.windows()));
+        snapshot.put("xml", xml.finish());
+        snapshot.put("windows", TreeXml.windows(windows, inTree));
         JSONObject size = new JSONObject();
         size.put("width", display.width);
         size.put("height", display.height);

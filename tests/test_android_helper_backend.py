@@ -39,6 +39,8 @@ HOME_DUMP = FIXTURES / "settings_home_uiautomator.txt"
 NETWORK_XML = (FIXTURES / "network_internet.xml").read_text(encoding="utf-8")
 ABOUT_XML = (FIXTURES / "about_never_idle.xml").read_text(encoding="utf-8")
 SPARSE_XML = FIXTURES / "sparse_flutter.xml"
+POPUP_XML = (FIXTURES / "text_selection_popup.xml").read_text(encoding="utf-8")
+POPUP_READ = json.loads((FIXTURES / "text_selection_popup_windows.json").read_text(encoding="utf-8"))
 SERIAL = "emulator-5612"
 IOS_UDID = "AAAAAAAA-1111-2222-3333-CCCCCCCCCCCC"
 BUILD = "0123456789abcdef"
@@ -2340,6 +2342,69 @@ class ClipboardTests(BackendCase):
         self.assertNotIn("ui tree", payload["hint"])
         self.assertEqual(len(self.ops("clipboard_set")), 1)
         self.assertEqual(self.clipboard_calls(), [], "no second try through cmd clipboard")
+
+
+class PopupWindowTests(BackendCase):
+    """A helper read with the text-selection menu open (Settings search,
+    API 29, 2026-12-09): the active window's root, then the app's popup
+    windows above it as more roots (the two selection handles and the
+    floating toolbar with Cut, Copy, Paste, Share, Select all)."""
+
+    MENU = ["Cut", "Copy", "Paste", "Share", "Select all"]
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.helper.xml = POPUP_XML
+        self.helper.windows = POPUP_READ["windows"]
+        self.helper.display = POPUP_READ["display"]
+        self.toolbar = next(item["bounds"] for item in POPUP_READ["windows"]
+                            if item["title"] == "Popup Window" and item["layer"] == 4)
+
+    def inside_toolbar(self, x: int, y: int) -> bool:
+        left, top, right, bottom = self.toolbar
+        return left <= x < right and top <= y < bottom
+
+    def test_ui_find_finds_a_menu_item(self) -> None:
+        code, payload = self.cli("ui", "find", "--text", "Copy")
+        self.assertEqual(code, 0, payload)
+        [match] = payload["matches"]
+        self.assertEqual(match["resource_id"], "android:id/floating_toolbar_menu_item_text")
+        bounds = match["bounds"]
+        self.assertTrue(self.inside_toolbar((bounds[0] + bounds[2]) // 2,
+                                            (bounds[1] + bounds[3]) // 2), bounds)
+
+    def test_ui_tap_by_text_taps_the_menu_item(self) -> None:
+        code, payload = self.cli("ui", "tap", "--text", "Copy")
+        self.assertEqual(code, 0, payload)
+        [read, tap] = self.ops()
+        self.assertEqual((read["op"], tap["op"]), ("read", "tap"))
+        self.assertTrue(self.inside_toolbar(tap["x"], tap["y"]), (tap["x"], tap["y"]))
+
+    def test_the_tree_lists_the_menu_after_the_app_and_keeps_the_app_refs(self) -> None:
+        import xml.etree.ElementTree as ET  # noqa: PLC0415
+        hierarchy = ET.fromstring(POPUP_XML[POPUP_XML.index("<hierarchy"):])
+        self.assertEqual(len(hierarchy), 4, "the app, two handles, the toolbar")
+        for extra in list(hierarchy)[1:]:
+            hierarchy.remove(extra)
+        app_only = ui.nodes_from_payload("android", ET.tostring(hierarchy, encoding="unicode"))
+        everything = ui.nodes_from_payload("android", POPUP_XML)
+        self.assertEqual(everything[:len(app_only)], app_only, "app nodes and refs unchanged")
+        menu = [node.get("text") for node in everything[len(app_only):]
+                if node.get("text") in self.MENU]
+        self.assertEqual(menu, self.MENU)
+        code, payload = self.cli("ui", "tree")
+        self.assertEqual(code, 0, payload)
+        texts = [node.get("text") for node in payload["nodes"]]
+        self.assertEqual([text for text in texts if text in self.MENU], self.MENU)
+
+    def test_the_dialog_signal_names_the_menu_and_its_buttons(self) -> None:
+        code, payload = self.cli("ui", "tree")
+        self.assertEqual(code, 0, payload)
+        dialog = payload["signals"]["dialog"]
+        self.assertEqual((dialog["kind"], dialog["title"], dialog["package"]),
+                         ("window", "Popup Window", "com.android.settings.intelligence"))
+        self.assertEqual([button["label"] for button in dialog["buttons"]], self.MENU)
+        self.assertTrue(payload["signals"]["keyboard"]["visible"])
 
 
 if __name__ == "__main__":
