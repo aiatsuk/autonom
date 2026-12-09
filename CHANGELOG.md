@@ -7,6 +7,8 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-09
+
 ### Added
 
 - **Android clipboard: `simulator clipboard set` and `get` work on every
