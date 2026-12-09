@@ -2200,5 +2200,147 @@ class CliProcessTests(BackendCase):
         self.assertTrue(entry["ok"], entry)
 
 
+class ClipboardTests(BackendCase):
+    """`simulator clipboard set|get` on Android: through the helper, which
+    runs as the shell user and may write the clipboard and read it from the
+    background, with `cmd clipboard` as the fallback for `set` (most builds,
+    API 36 and 37 among them, lack it)."""
+
+    TEXT = "Привет, $HOME; it's \"quoted\" ✓"
+
+    def clipboard_calls(self) -> list[list[str]]:
+        return [call for call in self.calls() if "clipboard" in call]
+
+    def test_set_goes_through_the_helper_and_is_read_back(self) -> None:
+        code, payload = self.cli("simulator", "clipboard", "set", "--text", self.TEXT)
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["backend"], payload["verified"], payload["verification"]),
+                         ("helper", True, "read_back"), payload)
+        self.assertEqual(payload["length"], len(self.TEXT))
+        self.assertTrue(payload["supported"])
+        self.assertEqual(self.helper.clipboard, self.TEXT, "the exact text reached the helper")
+        self.assertEqual([op["text"] for op in self.ops("clipboard_set")], [self.TEXT])
+        self.assertEqual(self.clipboard_calls(), [], "no 'cmd clipboard' was needed")
+        self.assertNotIn(self.TEXT, json.dumps(payload, ensure_ascii=False),
+                         "the set text is never echoed")
+        self.assertNotIn("fallback_reason", payload)
+
+    def test_the_clipboard_text_is_never_journaled(self) -> None:
+        session = self.start_session()
+        secret = "hunter2-not-in-journal"
+        for flags in (("--text", secret), ("--value", f"text={secret}"), (f"--text={secret}",)):
+            code, payload = self.cli("simulator", "clipboard", "set", *flags)
+            self.assertEqual(code, 0, payload)
+        journal = (Path(session["artifacts_dir"]) / "journal.ndjson").read_text(encoding="utf-8")
+        self.assertIn("clipboard", journal, "the verbs were journaled")
+        self.assertNotIn(secret, journal)
+        # a selector's --text stays readable
+        code, _ = self.cli("ui", "find", "--text", "Network & internet")
+        journal = (Path(session["artifacts_dir"]) / "journal.ndjson").read_text(encoding="utf-8")
+        self.assertIn("Network & internet", journal)
+
+    def test_value_text_is_the_same_as_the_text_option(self) -> None:
+        code, payload = self.cli("simulator", "clipboard", "set", "--value", "text=hi")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["backend"], self.helper.clipboard), ("helper", "hi"))
+
+    def test_get_reads_the_clipboard_through_the_helper(self) -> None:
+        self.helper.clipboard = "copied in the app"
+        code, payload = self.cli("simulator", "clipboard", "get")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["text"], payload["length"], payload["backend"]),
+                         ("copied in the app", 17, "helper"))
+        self.assertTrue(payload["verified"])
+        self.assertEqual(self.clipboard_calls(), [])
+
+    def test_get_of_an_empty_clipboard_is_null(self) -> None:
+        code, payload = self.cli("simulator", "clipboard", "get")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["text"], payload["length"]), (None, 0))
+
+    def test_a_read_back_mismatch_is_reported_not_hidden(self) -> None:
+        self.helper.replies = {"clipboard_set": {"matches": False}}
+        code, payload = self.cli("simulator", "clipboard", "set", "--text", "x")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["verified"], payload["verification"]), (False, "mismatch"))
+
+    def test_a_failed_read_back_leaves_the_set_unverified(self) -> None:
+        self.helper.replies = {"clipboard_set": {
+            "matches": None, "read_error": {"code": "clipboard_denied", "message": "no read"}}}
+        code, payload = self.cli("simulator", "clipboard", "set", "--text", "x")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["backend"], payload["verified"], payload["verification"]),
+                         ("helper", False, "unavailable"))
+        self.assertEqual(payload["verification_detail"], "no read")
+
+    def test_without_the_helper_set_falls_back_to_cmd_clipboard(self) -> None:
+        self.no_tools()
+        code, payload = self.cli("simulator", "clipboard", "set", "--text", "fallback")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["backend"], payload["verified"]), ("cmd", False), payload)
+        self.assertIn("javac not found", payload["fallback_reason"])
+        self.assertEqual(self.device().get("clipboard"), "fallback")
+        self.assertEqual(self.ops(), [], "nothing reached the helper")
+
+    def test_without_the_helper_or_cmd_clipboard_set_is_unsupported(self) -> None:
+        self.no_tools()
+        self.update_device(clipboard_unsupported=True)
+        code, payload = self.cli("simulator", "clipboard", "set", "--text", "x")
+        self.assertEqual(code, 2, payload)
+        self.assertEqual(payload["error_code"], errors.UNSUPPORTED_CAPABILITY)
+        self.assertEqual((payload["reason"], payload["supported"]),
+                         ("clipboard_unsupported", False))
+        self.assertIn("javac not found", payload["helper_reason"])
+        self.assertIn("no 'cmd clipboard'", payload["error"])
+
+    def test_without_the_helper_get_is_unavailable_and_says_why(self) -> None:
+        self.no_tools()
+        code, payload = self.cli("simulator", "clipboard", "get")
+        self.assertEqual(code, 2, payload)
+        self.assertEqual(payload["error_code"], errors.CLIPBOARD_UNAVAILABLE)
+        self.assertIn("javac not found", payload["reason"])
+        self.assertIn("ui helper status", payload["hint"])
+        self.assertEqual(self.clipboard_calls(), [])
+
+    def test_the_uiautomator_choice_keeps_the_helper_out(self) -> None:
+        code, payload = self.cli("--ui-backend", "uiautomator",
+                                 "simulator", "clipboard", "set", "--text", "plain")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(payload["backend"], "cmd")
+        self.assertIn("uiautomator backend was chosen", payload["fallback_reason"])
+        self.assertEqual(self.ops(), [])
+        self.assertEqual(self.helper_setup_calls(), [], "the helper was not even started")
+
+    def test_a_helper_error_falls_back_in_auto_and_fails_in_helper_mode(self) -> None:
+        self.helper.clipboard_error = {"code": "clipboard_denied", "message": "refused"}
+        code, payload = self.cli("simulator", "clipboard", "set", "--text", "x")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(payload["backend"], "cmd")
+        self.assertIn("clipboard_denied", payload["fallback_reason"])
+        code, payload = self.cli("--ui-backend", "helper",
+                                 "simulator", "clipboard", "set", "--text", "x")
+        self.assertEqual(code, 2, payload)
+        self.assertEqual((payload["error_code"], payload["helper_error"]),
+                         (errors.BACKEND_FAILED, "clipboard_denied"))
+        self.assertEqual(len(self.clipboard_calls()), 1, "helper mode never used cmd clipboard")
+
+    def test_helper_mode_without_a_helper_is_refused(self) -> None:
+        self.no_tools()
+        code, payload = self.cli("--ui-backend", "helper", "simulator", "clipboard", "get")
+        self.assertEqual(code, 2, payload)
+        self.assertEqual(payload["error_code"], errors.ANDROID_HELPER_UNAVAILABLE)
+
+    def test_an_unanswered_set_is_uncertain_and_never_sent_again(self) -> None:
+        self.helper.drop_after = {"clipboard_set": 1}
+        code, payload = self.cli("simulator", "clipboard", "set", "--text", "x")
+        self.assertEqual(code, 2, payload)
+        self.assertEqual((payload["error_code"], payload["op"]),
+                         (errors.UI_ACTION_UNCERTAIN, "clipboard_set"))
+        self.assertIn("simulator clipboard get", payload["hint"])
+        self.assertNotIn("ui tree", payload["hint"])
+        self.assertEqual(len(self.ops("clipboard_set")), 1)
+        self.assertEqual(self.clipboard_calls(), [], "no second try through cmd clipboard")
+
+
 if __name__ == "__main__":
     unittest.main()

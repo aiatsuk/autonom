@@ -69,10 +69,17 @@ _EXACT_NON_SECRET_PREFIXES: dict[tuple[str, ...], frozenset[str]] = {
     ("proof",): frozenset({"--head"}),
     ("pretest", "start"): frozenset({"--head"}),
 }
+# Flags secret only under one command path, where a flag of the same name is
+# plain elsewhere: `simulator clipboard --text` is clipboard content (a
+# password, a token), while `ui tap --text` is a selector. An abbreviation
+# counts too, as for `_SENSITIVE_VALUE_FLAGS`.
+_PATH_SENSITIVE_VALUE_FLAGS: dict[tuple[str, ...], frozenset[str]] = {
+    ("simulator", "clipboard"): frozenset({"--text"}),
+}
 # Namespace dests whose exact string values are secrets wherever they appear.
 _SENSITIVE_DESTS = ("token", "secret", "password", "header", "value", "json",
                     "setenv", "data", "body", "raw", "query", "request_header",
-                    "body_contains", "body_json", "json_set", "replace")
+                    "body_contains", "body_json", "json_set", "replace", "clipboard_text")
 # Target flags that take a value (global and per-verb). In the argv-only
 # fallback these, and every argparse abbreviation of them (`--ser`, `--plat`),
 # are skipped together with their value when looking for the command path or
@@ -478,12 +485,15 @@ def _sensitive_flag(flag: str, path: tuple[str, ...]) -> bool:
     """`flag` is a secret-bearing flag or an argparse abbreviation of one.
 
     `path` is the leading bare words of argv (the command path), used only to
-    honour `_EXACT_NON_SECRET_PREFIXES`.
+    honour `_PATH_SENSITIVE_VALUE_FLAGS` and `_EXACT_NON_SECRET_PREFIXES`.
     """
     if flag in _SENSITIVE_VALUE_FLAGS or flag in _EXACT_SENSITIVE_VALUE_FLAGS:
         return True
     if not flag.startswith("--") or len(flag) <= 2:
         return False
+    for command, flags in _PATH_SENSITIVE_VALUE_FLAGS.items():
+        if path[:len(command)] == command and any(full.startswith(flag) for full in flags):
+            return True
     if not any(full.startswith(flag) for full in _SENSITIVE_VALUE_FLAGS):
         return False
     for command, exact in _EXACT_NON_SECRET_PREFIXES.items():

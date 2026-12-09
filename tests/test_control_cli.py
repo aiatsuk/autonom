@@ -992,30 +992,36 @@ class CanvasControlIdleTests(EnvSandboxMixin, unittest.TestCase):
 
 
 class ClipboardGetTests(ControlCliCase):
-    """`simulator clipboard get`: refused on Android with a recipe (fu-008),
-    unchanged on iOS."""
+    """`simulator clipboard get|set` without the Android helper (the
+    uiautomator choice keeps it out; the helper paths are in
+    test_android_helper_backend): get is refused with a recipe, set uses
+    `cmd clipboard`. iOS is unchanged."""
 
     UDID = "AAAAAAAA-1111-2222-3333-DDDDDDDDDDDD"
+    NO_HELPER = {"AUTONOM_ANDROID_UI_BACKEND": "uiautomator"}
 
-    def test_android_get_is_refused_with_the_paste_recipe(self) -> None:
-        code, payload = self.android("simulator", "clipboard", "get")
+    def test_android_get_without_the_helper_is_refused_with_the_paste_recipe(self) -> None:
+        code, payload = self.android("simulator", "clipboard", "get", env=self.NO_HELPER)
         self.assertEqual(code, 2, payload)
         self.assertFalse(payload["ok"])
         self.assertEqual(payload["error_code"], errors.CLIPBOARD_UNAVAILABLE)
         self.assertEqual(payload["error_code"], "clipboard_unavailable")
         self.assertEqual(payload["error"],
-                         "Android does not let a shell read the clipboard (Android 10+)")
-        self.assertEqual(payload["hint"],
-                         "paste into a text field (long-press → Paste) and read it with ui find")
+                         "the Android clipboard could not be read: the uiautomator backend "
+                         "was chosen: no on-device helper")
+        self.assertIn("paste into a text field (long-press → Paste) and read it with ui find",
+                      payload["hint"])
         self.assertEqual(payload["control"], "clipboard")
-        self.assertEqual(payload["valid_actions"], ["set"])
+        self.assertEqual(payload["valid_actions"], ["set", "get"])
         self.assertFalse([call for call in self.calls() if "clipboard" in call],
                          "refused before any clipboard command reached the device")
 
-    def test_android_set_is_unchanged(self) -> None:
-        code, payload = self.android("simulator", "clipboard", "set", "--value", "text=hi")
+    def test_android_set_without_the_helper_uses_cmd_clipboard(self) -> None:
+        code, payload = self.android("simulator", "clipboard", "set", "--value", "text=hi",
+                                     env=self.NO_HELPER)
         self.assertEqual(code, 0, payload)
         self.assertTrue(payload["supported"])
+        self.assertEqual(payload["backend"], "cmd")
 
     def test_ios_get_still_reads_the_pasteboard(self) -> None:
         self.write_state(simctl_devices={"devices": {

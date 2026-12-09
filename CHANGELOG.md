@@ -7,6 +7,24 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-09
+
+### Added
+
+- **Android clipboard: `simulator clipboard set` and `get` work on every
+  Android version.** The on-device helper gained `clipboard_set` and
+  `clipboard_get`: it runs as the shell user, which Android lets write the
+  clipboard and read it from the background, while `cmd clipboard` is
+  missing on most builds (API 29, 36 and 37). `set` is read back
+  (`verified: true`) and `get` returns the text an app copied, so a "Copy"
+  button can be checked directly. Without the helper `set` falls back to
+  `cmd clipboard` (`backend: cmd`, `fallback_reason`), and `get` is still
+  `clipboard_unavailable`, now with the reason. `simulator clipboard --text
+  TEXT` is short for `--value text=TEXT`, and its text is masked in the
+  session journal like `--value`. Checked live on API 29 and API 37
+  emulators: Unicode, quotes and `$HOME` round-trip exactly, an app pastes
+  the text, and `get` reads what an app copied.
+
 ## [0.39.1] - 2026-12-09
 
 ### Changed
