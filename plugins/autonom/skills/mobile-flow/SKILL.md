@@ -8,15 +8,20 @@ model: inherit
 
 ## Purpose
 
-Turn a working journey into a **repeatable, reviewable flow file** — and run
-it with exact semantics. A flow is strict YAML in the app repository
-(conventionally `.autonom/flows/`, shared steps in `.autonom/subflows/`);
-runtime artifacts land under `~/.autonom/sessions/<id>/flows/<run_id>/`.
+Turn a working journey into a repeatable, reviewable flow file and run it with
+exact semantics, so the same check gives the same answer next week and a
+failure points at the app, not at a guess. Use it once a journey is stable;
+while you are still exploring the UI, `mobile-screen` fits better.
+
+A flow is strict YAML in the app repository (conventionally `.autonom/flows/`,
+shared steps in `.autonom/subflows/`); runtime artifacts land under
+`~/.autonom/sessions/<id>/flows/<run_id>/`.
 
 The language refuses what it cannot execute exactly: unknown commands,
-fuzzy-by-default matching, YAML cleverness (anchors, block scalars, tabs),
-and implicit retries of mutating actions. Every rejection carries
-`file:line:column` and a stable `error_code`. Full reference: `docs/FLOW.md`.
+fuzzy-by-default matching, YAML cleverness (anchors, block scalars, tabs), and
+implicit retries of mutating actions, because a silent best guess lets a flow
+pass for the wrong reason. Every rejection carries `file:line:column` and a stable
+`error_code`. Full reference: `docs/FLOW.md`.
 
 ## CLI
 
@@ -74,19 +79,46 @@ tags: [smoke, auth]
 
 `flow fmt` expands `- tapOn: Sign in` into the explicit selector form with
 `match: exact`. Selectors: `id`, `text`, `description`, `role`, plus
-`enabled`/`checked`/`selected` and `index`. **iOS puts the visible label in
-`description`, not `text`** — cross-platform flows prefer `id`, then
+`enabled`/`checked`/`selected` and `index`. iOS puts the visible label in
+`description`, not `text`, so cross-platform flows prefer `id`, then
 `description`.
+
+## Writing a flow
+
+- **Credentials stay out of the file.** Pass `--secret NAME` and reference
+  it as `${NAME}`; the value never enters the file, events, journal, or
+  summary, so a flow can be committed and shared. An `--env` value that
+  reaches a `sensitive: true` slot is treated as a secret too (redacted,
+  reproduced as `--secret NAME`, and flagged with a `flow_env_value_sensitive`
+  warning) — switch it to `--secret`.
+- **Selectors:** prefer `id`, then unique visible text (`description` on
+  iOS). Use `index` only for a justified duplicate, because it hides a bad
+  selector that breaks on the next layout change.
+- **No hand-written waits.** `launchApp` starts the app fresh (cleared task;
+  `resume: true` continues where it was), and `inputText` polls for a focused
+  field (`timeoutMs`), so a resumed subscreen or a field that is not there
+  yet needs no sleep.
+- **Subflows stay atomic** (login, dismiss-permissions) and `runFlow`
+  composes them; recursion and paths escaping the workspace are refused.
+- **Flow files are source: commit them.** If the repository blanket-ignores
+  `.autonom/`, un-ignore the flows subtree (`!.autonom/flows/**`).
 
 ## Reading a run
 
-- Exit `0`: passed. Exit `1`: a **test failure** — the app did not do what
-  the flow asserts; the stdout summary carries `status: "failed"` and
-  `failure.failure_class: "test_failure"`. Exit `2`: the flow or the
-  machine is wrong (definition/infrastructure) — stderr envelope as usual.
-- Assertions poll (default 10 s, per-step `timeoutMs`); mutating steps fire
-  **exactly once** — a duplicate selector match refuses instead of tapping.
-- Selectors match **on-screen** nodes only, and duplicates and `index` are
+Exit `0` passed. Exit `1` is a test failure: the app did not do what the flow
+asserts, and stdout carries `status: "failed"` and
+`failure.failure_class: "test_failure"`. Exit `2` means the flow or the
+machine is wrong (definition or infrastructure), with the usual stderr
+envelope. Read the failure evidence before re-running a `test_failure`: the
+app state changed, not the harness, so a retry only repeats the failure or
+hides a flake, which means the real cause stays unfixed.
+
+How the runtime behaves:
+
+- Assertions poll (default 10 s, per-step `timeoutMs`). Mutating steps fire
+  exactly once, and a duplicate selector match refuses instead of tapping, so
+  a tap cannot land twice or on the wrong twin.
+- Selectors match on-screen nodes only, and duplicates and `index` are
   counted among them: iOS lists Flutter's scroll cache at a 0x0 frame, and a
   flow never asserts, taps, or counts such a node (`scrollUntilVisible` keeps
   scrolling until it is really on screen). Whitespace in a label is
@@ -101,67 +133,68 @@ tags: [smoke, auth]
   a failing step leaves a screenshot and a hierarchy dump automatically.
 - `onFlowComplete` cleanup always runs; its failures are reported separately
   (`hook_failures`) and never mask the primary outcome.
-- A test failure also carries `repair`: the `--until-step` command that
-  reconstructs the state the failed step assumed, `ui tree`, the old selector
-  as a widened `ui find … --mode contains --all`, and the re-verification
-  commands, with advice keyed by the error code. It names the step that
-  ended the run (never a recovered retry or a cleanup hook), the file that
-  holds it (`flow`; `root_flow` is what gets replayed), and `--secret NAME` /
-  `--env NAME=<value>` placeholders — never values. When the failing step's
-  hierarchy was captured, `candidates` ranks up to five on-screen nodes by
-  similarity to the failed selector, each with a ready Flow `selector` and
-  the `ui find` command that confirms it. Run them in order, confirm a
-  candidate, edit the YAML, and re-run — the brief never rewrites the flow
-  for you.
 - A run that aborted on a definition or infrastructure error is a JUnit
   `<error>` (`errors="1"`), never a green suite.
-- `status: "interrupted"` (exit `1`, never a pass) means someone else took
-  the device: a person's first input in the Canvas, a Take over, or another
-  holder of the device's control lease. The lease is checked immediately
-  before every device action of every mutating step (also inside polling,
-  retries and `scrollUntilVisible` attempts), so the step that was refused
-  never ran and no later step runs. `failure` carries the control code
-  (`control_held`, `control_generation_stale`, `control_lease_expired`,
-  `control_not_held`), `failure_class: "control_lost"`, `holder` and
-  `generation`; the refused step is listed `skipped` with `skip_reason:
-  "control_lost"`; the events have `flow.step.refused` then
-  `flow.run.finished`; `onFlowComplete` is skipped (it would change the
-  device); the manifest reads `execution_status: "broken"` and `proof`
-  answers `inconclusive`. A `retry:` block never retries it. Re-run the flow
-  yourself once `autonom control status` shows the device `free`; Hand back
-  in the Canvas does not restart it.
 
-## Rules
+### Repair brief
 
-1. Never put credentials in a flow file. Pass `--secret NAME`; reference it
-   as `${NAME}`. Values never enter the file, events, journal, or summary.
-   An `--env` value that reaches a `sensitive: true` slot is treated as a
-   secret too (redacted, reproduced as `--secret NAME`, and flagged with a
-   `flow_env_value_sensitive` warning) — switch it to `--secret`.
-2. Prefer `id`, then unique visible text (`description` on iOS). Use
-   `index` only for a justified duplicate, never to paper over a bad
-   selector.
-3. Do not fight a `test_failure` by retrying the flow — read the failure
-   evidence first; the app state, not the harness, is what changed.
-   `launchApp` starts the app fresh (cleared task; `resume: true` to
-   continue where it was), and `inputText` polls for a focused field before
-   typing (`timeoutMs`), so a flow needs no hand-written waits for a resumed
-   subscreen or a field that is not there yet.
-4. Keep subflows atomic (login, dismiss-permissions) and let `runFlow`
-   compose them; recursion and paths escaping the workspace are refused.
-5. Approvals are bound to content. `teach approve` counts only replays whose
-   recorded `flow_sha256` (and every `runFlow` child's `subflow_sha256`)
-   matches the current bytes; the receipt stores both, and `app-skill
-   promote` refuses a flow edited since. Edit, then replay again — an
-   mtime-preserving copy does not count.
-6. Flow files are source — commit them. If the repository blanket-ignores
-   `.autonom/`, un-ignore the flows subtree (`!.autonom/flows/**`).
-7. A flow run under a claimed lease (`--control-holder` /
-   `AUTONOM_CONTROL_HOLDER`) stops when the lease runs out: the executor
-   never renews on its own, so a flow longer than the lease's TTL ends
-   `interrupted` with `control_lease_expired`. Acquire with a longer
-   `--ttl` (at most 3600 s) or run `autonom control renew` in parallel.
-   Without a claim and with no lease on the device a flow runs as before.
+A test failure also carries `repair`: the `--until-step` command that
+reconstructs the state the failed step assumed, `ui tree`, the old selector
+as a widened `ui find … --mode contains --all`, and the re-verification
+commands, with advice keyed by the error code. It names the step that ended
+the run (never a recovered retry or a cleanup hook), the file that holds it
+(`flow`; `root_flow` is what gets replayed), and `--secret NAME` /
+`--env NAME=<value>` placeholders, never values. When the failing step's
+hierarchy was captured, `candidates` ranks up to five on-screen nodes by
+similarity to the failed selector, each with a ready Flow `selector` and the
+`ui find` command that confirms it. Run the commands in order, confirm a
+candidate, edit the YAML, and re-run; the brief never rewrites the flow for
+you.
+
+### Interrupted runs
+
+`status: "interrupted"` (exit `1`, never a pass) means someone else took the
+device: a person's first input in the Canvas, a Take over, or another holder
+of the device's control lease. A flow must not fight a person or another
+agent for the screen, so the lease is checked immediately before every device
+action of every mutating step (also inside polling, retries and
+`scrollUntilVisible` attempts). The step that was refused never ran and no
+later step runs.
+
+- `failure` carries the control code (`control_held`,
+  `control_generation_stale`, `control_lease_expired`, `control_not_held`),
+  `failure_class: "control_lost"`, `holder` and `generation`.
+- The refused step is listed `skipped` with `skip_reason: "control_lost"`;
+  the events have `flow.step.refused` then `flow.run.finished`.
+- `onFlowComplete` is skipped (it would change the device); the manifest
+  reads `execution_status: "broken"` and `proof` answers `inconclusive`.
+- A `retry:` block never retries it. Re-run the flow yourself once
+  `autonom control status` shows the device `free`; Hand back in the Canvas
+  does not restart it.
+
+A flow run under a claimed lease (`--control-holder` /
+`AUTONOM_CONTROL_HOLDER`) stops when the lease runs out: the executor never
+renews on its own, so a flow longer than the lease's TTL ends `interrupted`
+with `control_lease_expired`. Acquire with a longer `--ttl` (at most 3600 s)
+or run `autonom control renew` in parallel. Without a claim and with no lease
+on the device a flow runs as before.
+
+## Approving a flow
+
+`teach approve` counts only replays whose recorded `flow_sha256` (and every
+`runFlow` child's `subflow_sha256`) matches the current bytes, so an approval
+always describes the flow as it is now. The receipt stores both, and
+`app-skill promote` refuses a flow edited since (`flow_source_changed`). Edit,
+then replay again; an mtime-preserving copy does not count.
+
+## Done
+
+A flow is done when `flow check` and `flow fmt --check` are clean and
+`flow run` passes (exit `0`) on the target platform. For a flow headed for
+promotion, `teach approve` has recorded its replays against the current
+bytes. When a run fails, report the failure class, the failing step, and the
+evidence (the step screenshot, hierarchy dump or `events.ndjson`), not just
+the exit code.
 
 ## Failure codes
 
@@ -178,7 +211,7 @@ tags: [smoke, auth]
 | `flow_source_changed` | `teach approve` / `app-skill promote`: the flow or a `runFlow` child changed since its replays or receipt |
 | `comments_would_be_lost` | `flow fmt --write` would drop comments; pass `--drop-comments` to accept that |
 | `no_active_session` | run `session start` first (see mobile-session) |
-| `control_held` / `control_generation_stale` / `control_lease_expired` / `control_not_held` | the device's control lease refused a mutating step: the run ends `interrupted` (`failure_class: control_lost`), see Reading a run |
+| `control_held` / `control_generation_stale` / `control_lease_expired` / `control_not_held` | the device's control lease refused a mutating step: the run ends `interrupted` (`failure_class: control_lost`), see Interrupted runs |
 
 ## Related
 

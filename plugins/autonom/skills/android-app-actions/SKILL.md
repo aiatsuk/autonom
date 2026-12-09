@@ -6,22 +6,31 @@ model: inherit
 
 # Android App Actions
 
-Use one routing model for every external entry into the app. Prefer a small
-surface over exposing the full navigation graph.
+Every external entry into the app (link, shortcut, notification, widget,
+Assistant) goes through one routing model. A small surface is easier to
+validate and keeps outsiders away from screens they should not reach. The work
+is done when each action has been invoked on a target and landed on the right
+destination.
 
-## Steps
+## Design
 
 1. List one to three high-value destinations or verbs the user actually needs.
 2. Map each to the thinnest surface that fits: App Link / deep link, static or
    dynamic shortcut, notification action, widget action, or Assistant capability.
 3. Funnel all external entry points through a single typed destination or
-   domain-command type.
+   domain-command type; parallel routers for links, shortcuts, notifications
+   and widgets drift apart and each needs its own validation.
 4. Validate and sanitize host, path, and query parameters before navigation or
-   business logic runs.
-5. Exercise cold start, warm start, duplicate launch, back stack, bad input, and
-   missing content on a real device.
+   business logic runs. Inbound ids, hosts, paths and query values come from
+   outside the app, so treat them as untrusted.
+5. Expose destinations, not the navigation tree: every exposed screen is an
+   entry an outsider can reach.
 
-## Smoke invocation
+## Verify on a target
+
+Compiling XML or manifests proves nothing about routing. Invoke the action on a
+device and confirm the destination: cold start, warm start, duplicate launch,
+back stack, bad input, and missing content.
 
 ```bash
 adb -s <serial> shell am start -W \
@@ -32,11 +41,3 @@ adb -s <serial> shell am start -W \
 
 For Flutter, keep URI parsing and destination mapping unit-testable in Dart;
 manifest verification and system launch remain Android concerns.
-
-## Hard rules
-
-- Do not open the entire navigation tree to the outside world.
-- Do not invent parallel routers for links, shortcuts, notifications, and widgets.
-- Never trust inbound ids, hosts, paths, or query values.
-- Compilation of XML or manifests is not proof — invoke the action on a target
-  and confirm the destination.

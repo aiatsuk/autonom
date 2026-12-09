@@ -6,8 +6,10 @@ model: inherit
 
 # Toolchain Doctor
 
-Use before project creation, SDK upgrades, Gradle migrations, broken builds, or
-any claim about installed tool versions.
+The goal is an accurate picture of the toolchain a project really uses, so a
+build fix or upgrade rests on observed versions and not on memory of what is
+"latest". Use it before project creation, SDK upgrades, Gradle migrations,
+broken builds, or any claim about installed tool versions.
 
 ## Snapshot
 
@@ -15,10 +17,14 @@ any claim about installed tool versions.
 python3 <repository-or-plugin-root>/scripts/toolchain_snapshot.py . --execute --json
 ```
 
-Declarations first; optional local command execution. Never labels a version as
-“latest”. Re-check `references/official-sources.md` for migrations.
+It reads declarations first and runs local commands only with `--execute`. It
+never labels a version as "latest", because release lines move faster than any
+skill text. For migrations, re-check `references/official-sources.md`.
 
-## Read before editing
+## What to read before editing
+
+Versions in these places can disagree with each other, and the disagreement is
+often the bug:
 
 - `pubspec.yaml`, `.fvmrc`, `.fvm/`, `analysis_options.yaml`
 - Android Gradle settings/modules, catalogs, wrapper, `gradle.properties`
@@ -26,12 +32,21 @@ Declarations first; optional local command execution. Never labels a version as
 - `flutter --version --machine`, `flutter doctor -v`, `dart --version`
 - `./gradlew --version`, `java -version`, `adb devices -l`
 
-Prefer `fvm flutter` when the repo is FVM-pinned and `fvm` is available.
+Use `fvm flutter` when the repo is FVM-pinned and `fvm` is available; the bare
+`flutter` on PATH may be a different version than the one the project pins.
 
-## Policy
+## Working practice
 
-- Re-check official docs for version-sensitive work.
-- Keep toolchain migrations separate from feature work.
-- Do not paste a generic template over a live project.
-- Do not upgrade the world to fix one conflict.
-- Report exact observed versions and the compatibility error text.
+- Re-check official docs for version-sensitive work; remembered versions go stale.
+- Keep toolchain migrations separate from feature work, so a break can be
+  traced to one of them.
+- Leave a live project's configuration in place instead of pasting a generic
+  template over it; the template drops local pins and fixes.
+- Change the one thing that conflicts. Upgrading everything to fix one
+  conflict creates new ones.
+
+## Done
+
+Report the exact observed versions (Flutter, Dart, Gradle, AGP, Kotlin, Java,
+SDK levels, attached devices), where each came from (declaration or executed
+command), and the compatibility error text verbatim when there is one.
