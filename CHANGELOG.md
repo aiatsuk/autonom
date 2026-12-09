@@ -7,6 +7,30 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+## [0.39.1] - 2026-12-09
+
+### Changed
+
+- **The skills read as goals and reasons, not rule lists.** All 25 skills
+  now open with their goal and when they apply, give the reason behind each
+  key rule (lost or doubled input, a wrong device, a leaked token, a mocked
+  screenshot taken as real) and say what done looks like. Numbered steps stay
+  only where order matters. Every verb, flag, command, path, error code,
+  number and table is kept. The `SKILL.md` pages shrink from 245 kB to
+  204 kB: long tables and detail that only some runs need moved to
+  `references/` files in `android-emulator-browser`, `mobile-screen` and
+  `mobile-network`, and the iOS UI recovery block now lives once, in
+  `mobile-screen`, with `mobile-session` and `ios-debugger-agent` pointing to
+  it.
+- **`ticket-pretest` sizes its budget from the plan.** The start example no
+  longer passes a budget below the defaults (it was 200 actions and 45
+  minutes). The page says to size `--max-minutes` and `--max-actions` from
+  the planned checks before `pretest start`, never below the defaults, since
+  the minute budget counts the model's own turns and binds first, and it
+  says how to continue after `budget_exhausted` (`pretest review ...
+  more-checks` with a larger budget, or a new pre-test). The code defaults
+  are unchanged.
+
 ## [0.39.0] - 2026-11-27
 
 ### Added

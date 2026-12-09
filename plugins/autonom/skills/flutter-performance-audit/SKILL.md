@@ -7,8 +7,11 @@ effort: high
 
 # Flutter Performance Audit
 
-Separate UI-thread build cost from raster cost. Measure in **profile mode** on
-an explicit device.
+Separate UI-thread build cost from raster cost, and measure in **profile mode**
+on an explicit device: debug timings are not representative. The work is done
+when you report build and raster average, p90, p99, worst, and over-budget
+frames for one flow, with the budget (refresh rate) stated, and the same
+numbers after the fix.
 
 ## Evidence order
 
@@ -34,15 +37,11 @@ autonom metrics frames flutter-summary build/integration_response_data.json
 (`<skill-root>/scripts/frame_timings_summary.py` is the same math for hosts
 without the Autonom CLI.)
 
-## Metrics
+## Reading results
 
-Report build and raster average, p90, p99, worst, and over-budget frames. State
-the budget (refresh rate). Keep startup and app size as separate claims.
-
-## Boundaries
-
-- Debug timings are not representative.
+- Keep startup and app size as separate claims.
 - Emulator results are directional.
-- Flutter UI/raster evidence does not replace Perfetto/Simpleperf for Android,
-  binder, codec, DB, or native plugin bottlenecks.
-- Compare same device, thermal state, mode, target, data, and flow.
+- Flutter UI/raster evidence does not cover Android, binder, codec, DB, or
+  native plugin bottlenecks; use Perfetto/Simpleperf for those.
+- Compare same device, thermal state, mode, target, data, and flow; otherwise a
+  difference may come from the setup and not the fix.

@@ -6,57 +6,64 @@ model: inherit
 
 # Autonom Setup
 
-Autonom is a plugin: 25 skills plus a dependency-free CLI they drive. This skill
-checks and installs updates, or packages the whole thing into one file you can
-carry to another machine and install with one command.
+The goal is a machine where the skills load in the agent and the `autonom` CLI
+runs against a real device, and you can show that it does. Autonom is a plugin:
+25 skills plus a dependency-free CLI they drive. This skill checks and installs
+updates, or packages the whole thing into one file you can carry to another
+machine and install with one command.
 
-Not a compiled binary, on purpose: the CLI is stdlib-only Python (nothing to
-compile), and the network addon must be a real file on disk because `mitmdump`
-loads it by path. So the transferable artifact is a **tarball** — one file to
-copy, one command to install.
+The artifact is a tarball, not a compiled binary: the CLI is stdlib-only Python
+(nothing to compile), and the network addon must be a real file on disk because
+`mitmdump` loads it by path. One file to copy, one command to install.
 
 ## Install the runtime after a marketplace install
 
 The plugin carries skills; the runtime is downloaded separately. For a released
-plugin, run the helper bundled **beside this SKILL.md**, using its actual loaded
-skill directory (never assume a cache version or use an older curated copy):
+plugin, run the helper bundled beside this SKILL.md, using the skill directory
+that is actually loaded. A guessed cache version or an older curated copy can
+install a runtime that does not match the skills.
 
 ```bash
 python3 <this-skill-directory>/scripts/install_runtime.py
 ```
 
-Use Python 3.11+. The helper reads the plugin manifest, downloads only the
+It needs Python 3.11+. The helper reads the plugin manifest, downloads only the
 matching release from `aiatsuk/autonom`, verifies `SHA256SUMS`, validates the
 archive and runtime version, and checks for active device sessions. On success
 its JSON gives `version`, `runtime`, `executable`, `sha256`, `on_path` and `next`.
-Run the returned absolute `executable` with `version` and `doctor`; use that path
-for later commands if `on_path` is false or PATH resolves an older installation.
-A missing device tool in `doctor` is a separate prerequisite, not an install
-failure. Report it accurately; do not install SDKs unless requested.
+Run the returned absolute `executable` with `version` and `doctor`, and use that
+path for later commands if `on_path` is false or PATH resolves an older
+installation. A missing device tool in `doctor` is a separate prerequisite, not
+an install failure: report it accurately and install SDKs only if the user asks.
 
 Defaults: runtimes under `~/.local/share/autonom-runtimes/`, launcher at
 `~/.local/bin/autonom`. Options: `--runtime-dir <dir>`, `--bin-dir <dir>`;
-`AUTONOM_BIN_DIR` also sets the launcher directory. Honor existing custom paths;
+`AUTONOM_BIN_DIR` also sets the launcher directory. Keep existing custom paths;
 this helper does not use the standalone bundle installer's `AUTONOM_PREFIX`.
-Old runtimes remain available for existing processes. A repeated installation
-verifies and reuses the same runtime. Never delete a runtime still in use.
+Old runtimes stay available for existing processes and a repeated installation
+verifies and reuses the same runtime. Do not delete a runtime still in use: a
+running device session may be executing from it.
 
-Errors are JSON on stderr, exit 2. `release_unavailable` means the exact version
-is not downloadable yet: retry after publication or select a published plugin
-tag. Do not silently install a different version. `active_session` means defer
-until the user's device work ends. An uncertain session store also blocks the
-switch. `destination_exists` preserves unrelated files or a modified runtime;
-report the path and use a separate install directory rather than deleting it.
-The launcher changes only after all checks pass.
+Errors are JSON on stderr, exit 2. The launcher changes only after all checks
+pass, so a failed install leaves the old one working.
+
+- `release_unavailable`: the exact version is not downloadable yet. Retry after
+  publication or select a published plugin tag. Do not install a different
+  version, since skills and runtime would no longer match.
+- `active_session`: defer until the user's device work ends. An uncertain
+  session store also blocks the switch.
+- `destination_exists`: the helper preserved unrelated files or a modified
+  runtime. Report the path and use a separate install directory rather than
+  deleting it.
 
 ## Check and install updates
 
 Read [references/updates.md](references/updates.md) when checking freshness or
 updating an existing install. Compare the agent's installed plugin version and
-`autonom version` separately with the configured source; plugin updates do not
-install the CLI. For GitHub installs, check `aiatsuk/autonom` on `main`, refresh
-the named marketplace, then update Autonom through the agent's native plugin
-commands. Verify the installed manifest and files, and start a new agent
+`autonom version` separately with the configured source, because plugin updates
+do not install the CLI. For GitHub installs, check `aiatsuk/autonom` on `main`,
+refresh the named marketplace, then update Autonom through the agent's native
+plugin commands. Verify the installed manifest and files, and start a new agent
 session so the refreshed skills load. Keep the user's existing scope and
 source, and defer changes during an active device session.
 
@@ -85,12 +92,12 @@ tar xzf autonom-<version>.tgz
 `install.sh` copies the bundle to a stable home (`AUTONOM_PREFIX`, default
 `~/.local/share/autonom`) so the extracted folder can be deleted afterwards,
 puts `autonom` on `PATH`, installs the selected device tools and agents, and
-verifies with `autonom doctor`. Headless runs never prompt — no flags means
+verifies with `autonom doctor`. Headless runs never prompt, so no flags means
 CLI only. Overrides: `AUTONOM_PREFIX`, `AUTONOM_BIN_DIR`.
 
 ## Into each agent
 
-`install.sh <target>`, or run the layer directly:
+Use `install.sh <target>`, or run the layer directly:
 
 ```bash
 ./scripts/install_claude.sh              # Claude Code plugin (marketplace + install)
@@ -100,18 +107,18 @@ CLI only. Overrides: `AUTONOM_PREFIX`, `AUTONOM_BIN_DIR`.
 ./scripts/install_skills.sh --copy <dir> # by copy (no live repo)
 ```
 
-Claude and Codex install Autonom as a **plugin** from the bundle's marketplace
+Claude and Codex install Autonom as a plugin from the bundle's marketplace
 manifests and copy it into a versioned cache. After the source changes, re-run
-the script — or `claude plugin update autonom@autonom` /
-`codex plugin add autonom@autonom` — so the cache catches up; the version is
+the script, or `claude plugin update autonom@autonom` /
+`codex plugin add autonom@autonom`, so the cache catches up; the version is
 bumped on every release exactly so those caches notice. Skills load namespaced
 (`autonom:mobile-network`). Without the `claude` CLI the Claude path falls back
 to loose `autonom-*` skills in `~/.claude/skills`.
 
 ## Verify it actually works
 
-`doctor` reports what is present; a green install still means *installed*, not
-*proven*. Confirm the chain end to end on a connected device:
+`doctor` reports what is present; a green install means installed, not proven.
+Confirm the chain end to end on a connected device:
 
 ```bash
 autonom doctor                     # tools + capabilities + session + orphans
@@ -121,15 +128,24 @@ autonom ui tree --max-nodes 5      # a real tree comes back
 autonom session stop
 ```
 
-If any step fails, `doctor`'s per-tool `state` and install hint name what is
-missing — do not proceed as if it worked.
+If a step fails, `doctor`'s per-tool `state` and install hint name what is
+missing. Say so and stop there; carrying on as if the install worked produces
+confusing failures later.
+
+## Done
+
+Setup is done when the reported `executable` (or `autonom` on `PATH`) prints the
+expected `version`, `doctor` has been read, and the device chain above returned
+a real tree, or you state which step could not run (no device attached, a
+missing tool) and why. For an update, the installed plugin version and
+`autonom version` are both reported against the source, and the user is told
+to start a new agent session. For a handoff, the `.tgz` path is reported.
 
 ## Knowledge stays behind
 
-The bundle ships the **skills**, not the per-app knowledge under
-`~/.autonom/apps/` (see `mobile-memory`). That store is machine-local and
-per-person; it accumulates on each machine as work happens and is not part of
-the handoff.
+The bundle ships the skills, not the per-app knowledge under `~/.autonom/apps/`
+(see `mobile-memory`). That store is machine-local and per-person; it
+accumulates on each machine as work happens and is not part of the handoff.
 
 ## Related
 

@@ -7,26 +7,28 @@ effort: high
 
 # Android Runtime Performance
 
-Measure one user-visible flow on an explicit device. Separate Flutter UI/raster
-evidence from Android/native evidence.
+Measure one user-visible flow on an explicit device, and keep Flutter UI/raster
+evidence apart from Android/native evidence: they point at different owners.
+The work is done when you can report the flow, the numbers with units, and the
+comparison to an equivalent capture.
 
 ## Choose the instrument
 
-- **Macrobenchmark** — repeatable startup / interaction metrics on a
+- **Macrobenchmark**: repeatable startup / interaction metrics on a
   profileable or release-like build.
-- **Baseline Profiles** — hot paths only; confirm the shipped binary consumes
+- **Baseline Profiles**: hot paths only; confirm the shipped binary consumes
   the profile.
-- **Perfetto** — frame lanes, scheduler, binder, locks, I/O, GC, custom sections.
-- **Simpleperf** — sampled CPU stacks (not wall-clock waits by itself).
-- **gfxinfo** — quick directional frame snapshot.
-- **heapprofd** — native allocation stacks when managed-heap evidence is not enough.
+- **Perfetto**: frame lanes, scheduler, binder, locks, I/O, GC, custom sections.
+- **Simpleperf**: sampled CPU stacks (not wall-clock waits by itself).
+- **gfxinfo**: quick directional frame snapshot.
+- **heapprofd**: native allocation stacks when managed-heap evidence is not enough.
 
 Read `references/native-performance-workflows.md` before capture.
 
 ## Fast frame snapshot
 
-Prefer the Autonom CLI inside a session — it owns reset/capture, keeps the
-raw text as the artifact, and journals the run:
+Prefer the Autonom CLI inside a session: it owns reset/capture, keeps the raw
+text as the artifact, and journals the run.
 
 ```bash
 autonom metrics frames reset
@@ -63,8 +65,9 @@ adb -s "$SERIAL" pull /data/local/tmp/perf.data "$ARTIFACT_DIR/perf.data"
 <skill-root>/scripts/heapprofd_report.sh "$ARTIFACT_DIR/trace.pftrace" "$ARTIFACT_DIR"
 ```
 
-## Comparison contract
+## Comparing captures
 
-Record device, Android version, refresh rate, package/variant, Flutter mode,
-compilation mode, data state, thermal state, exact flow, and run count. Compare
-only equivalent captures; state units and aggregation.
+Numbers only compare when the setup matches. Record device, Android version,
+refresh rate, package/variant, Flutter mode, compilation mode, data state,
+thermal state, exact flow, and run count. Compare only equivalent captures and
+state units and aggregation.

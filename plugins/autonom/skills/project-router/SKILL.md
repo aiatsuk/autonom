@@ -6,80 +6,87 @@ model: inherit
 
 # Project Router
 
-## Purpose
+This router picks the smallest set of stack-specific skills for the task, so
+the agent does not carry skills it will not use. For the whole-system map (what
+Autonom can do, the end-to-end device loop) read the `autonom` skill first. The
+routing is done when you can name the skills you loaded and why; then do the
+task.
 
-For the whole-system map — what Autonom can do, how it works, the end-to-end
-device loop — read the `autonom` skill first. This router is the dispatcher that
-narrows that map to the smallest stack-specific skill set for the task at hand.
+## Classify before you change code or drive a device
 
-Classify the repository and task before changing code or driving a device.
-A Flutter app contains `pubspec.yaml` with a Flutter SDK dependency. A native
-Android project normally starts from Gradle settings and Android modules. A native
-iOS project starts from `*.xcodeproj`, `*.xcworkspace`, or `Package.swift`.
-Hybrid repositories can contain several, so route by the layer being changed.
+The stack decides which skills fit, and a wrong guess sends work into the
+wrong layer.
 
-For **runtime QA / UI debug** on a device, emulator, or simulator, load
-`mobile-session` and `mobile-screen` (Autonom CLI) in addition to the
-stack-specific debugger. Load `mobile-network` when the task mentions an API,
-request, response, mock, HAR, proxy, or "why is this call failing". Load
-`mobile-flow` when the task mentions a repeatable flow, regression check,
-smoke suite, replaying a journey, or a `.yaml` flow file.
+- A Flutter app has `pubspec.yaml` with a Flutter SDK dependency.
+- A native Android project starts from Gradle settings and Android modules.
+- A native iOS project starts from `*.xcodeproj`, `*.xcworkspace`, or `Package.swift`.
+- Hybrid repositories can hold several: route by the layer being changed.
 
-Load `ticket-pretest` (with `mobile-session` and `mobile-screen`) when the task
-hands over a ticket, diff, branch, or pull request to **pre-test on a device**
-before QA: "pre-test this ticket", "check this PR on the emulator", "smoke-test
-the change before review", or a request for a verdict, findings, and a pack.
+Start from the repository documentation and the project root. When the build
+layout or SDK state is unclear, take the shared toolchain snapshot instead of
+guessing:
 
-Once the target app is known (a package/bundle id is in play), load
-`mobile-memory` and read `~/.autonom/apps/<package>/app.md` and any matching
-`flows/` runbook **before** driving the device — it carries the backend, network
-model, schema locations, and step-by-step flows worked out on earlier runs, so
-the same digging is not repeated. Record a new flow there only when it is
-durable, reusable, and evidence-backed.
+```bash
+python3 <plugin-root>/../../scripts/toolchain_snapshot.py . --execute
+```
 
-Use the repository-selected Flutter SDK for executable commands. When selection
-is ambiguous or FVM is pinned, resolve it without silently falling back:
+When the machine's capabilities are unclear, run
+`python3 <autonom-root>/scripts/autonom.py doctor`: it reports which platforms
+are usable and what is missing, so you learn it now and not mid-task.
+
+Use the repository-selected Flutter SDK for executable commands. A silent
+fallback to the system Flutter builds with the wrong version when the repo is
+FVM-pinned, so resolve it explicitly:
 
 ```bash
 python3 <marketplace-root>/scripts/flutter_exec.py --root . -- --version
 ```
 
+## Which skills to load
 
-## Routing workflow
+By stack:
 
-1. Inspect repository documentation and the project root.
-2. Run the shared toolchain snapshot when build layout or SDK state is unclear:
+- Flutter feature, Dart code, widgets, navigation, tests, or package work: the
+  relevant `flutter-*` skills.
+- Android manifest, Gradle, Kotlin, platform channels, app links,
+  notifications, permissions, or plugin native code inside a Flutter app:
+  `flutter-android-platform` plus the narrow Android skill.
+- Pure Kotlin or Compose project: the native Android/Compose skills.
+- `*.xcodeproj`, `*.xcworkspace`, `Package.swift`, or work inside a Flutter
+  app's `ios/` directory (plist, capabilities, Swift/Obj-C module, signing
+  configuration): `ios-project-setup`, and `ios-debugger-agent` when the app
+  must actually run.
 
-   ```bash
-   python3 <plugin-root>/../../scripts/toolchain_snapshot.py . --execute
-   ```
+By runtime need, only when the task needs device evidence:
 
-3. Detect the primary path:
+- Runtime QA or UI debug on a device, emulator, or simulator: `mobile-session`
+  and `mobile-screen` (Autonom CLI, via `scripts/autonom.py`) in addition to the
+  stack-specific debugger (`android-debugger-agent`, `ios-debugger-agent`,
+  `flutter-debugger-agent`).
+- An API, request, response, mock, HAR, proxy, or "why is this call failing":
+  `mobile-network`.
+- A repeatable flow, regression check, smoke suite, replaying a journey, or a
+  `.yaml` flow file: `mobile-flow`.
+- A ticket, diff, branch, or pull request to pre-test on a device before QA
+  ("pre-test this ticket", "check this PR on the emulator", "smoke-test the
+  change before review", or a request for a verdict, findings, and a pack):
+  `ticket-pretest` with `mobile-session` and `mobile-screen`.
+- A visual mirror of the device: `android-emulator-browser`.
+- Once the target app is known (a package/bundle id is in play): `mobile-memory`.
+  Read `~/.autonom/apps/<package>/app.md` and any matching `flows/` runbook
+  before driving the device. It holds the backend, network model, schema
+  locations, and flows worked out on earlier runs, so the same digging is not
+  repeated. Record a new flow there only when it is durable, reusable, and
+  evidence-backed, so the notes stay trustworthy.
 
-   - Flutter feature, Dart code, widgets, navigation, tests, or package work:
-     load the relevant `flutter-*` skills.
-   - Android manifest, Gradle, Kotlin, platform channels, app links,
-     notifications, permissions, or plugin native code inside a Flutter app:
-     load `flutter-android-platform` plus the narrow Android skill.
-   - Pure Kotlin or Compose project: load the native Android/Compose skills.
-   - `*.xcodeproj`, `*.xcworkspace`, `Package.swift`, or work inside a Flutter
-     app's `ios/` directory (plist, capabilities, Swift/Obj-C module, signing
-     configuration): load `ios-project-setup`, and `ios-debugger-agent` when the
-     app must actually run.
-4. Load runtime skills only when device evidence is required:
-   - session + screen: `mobile-session`, `mobile-screen` via `scripts/autonom.py`
-   - per-app knowledge and flows: `mobile-memory` (read `~/.autonom/apps/<package>/`)
-   - deeper debug: `android-debugger-agent` / `ios-debugger-agent` / `flutter-debugger-agent`
-   - network inspect or mock: `mobile-network`
-   - a ticket, diff, or PR to pre-test on a device: `ticket-pretest`
-   - visual mirror: `android-emulator-browser`
-5. When the machine's capabilities are unclear, run
-   `python3 <autonom-root>/scripts/autonom.py doctor` — it reports which platforms
-   are usable and what is missing, instead of discovering it mid-task.
-6. Do not load every skill pre-emptively; progressive loading keeps the task
-   focused.
+Load the rest on demand: every extra skill costs context and pulls the task
+off focus.
 
 ## Default verification ladder
+
+Run the narrow checks first and widen only when the change reaches shared
+architecture, generated code, Gradle configuration, platform integration, or
+release behavior.
 
 For Flutter:
 
@@ -96,13 +103,11 @@ For native Android:
 ./gradlew <narrow-task> --console=plain
 ```
 
-Broaden checks when shared architecture, generated code, Gradle configuration,
-platform integration, or release behavior changed.
-
 ## Boundaries
 
-- Flutter UI behavior should be proven through widget or integration tests and
-  a running Flutter app, not inferred from Android views alone.
+- Flutter UI behavior is proven through widget or integration tests and a
+  running Flutter app; Android views alone do not show what Flutter drew.
 - Native permission dialogs, platform views, notifications, and system surfaces
-  can require UI Automator, Espresso, Patrol, or manual device evidence.
-- Performance and memory claims need comparable runtime captures.
+  can need UI Automator, Espresso, Patrol, or manual device evidence.
+- Performance and memory claims need comparable runtime captures, because
+  numbers from different devices, modes or flows do not compare.

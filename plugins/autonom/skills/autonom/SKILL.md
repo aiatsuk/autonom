@@ -8,7 +8,10 @@ model: inherit
 
 Autonom drives a real app on an Android emulator or an iOS Simulator and keeps
 evidence. One CLI, `autonom`; the same verbs on both platforms. This page is
-enough for a usual check. Open a recipe only for the step you are on.
+enough for a usual check; open a recipe only for the step you are on. The work
+is done when the question about the app is answered with evidence (labelled
+screenshots, reply lines, a captured request, a log) and your session is
+stopped.
 
 ## The loop
 
@@ -36,29 +39,34 @@ that reply. Read the whole screen only when you need it: `ui tree`, or
 
 ## Rules
 
-1. **Never `sleep`.** Wait inside the call. On an action: `--until text=V`,
+1. **Never `sleep`.** A fixed sleep is too short on a slow screen and wasted
+   on a fast one, so wait inside the call. On an action: `--until text=V`,
    `desc=V`, `id=V`, `gone:text=V`, `'request=*/v1/orders*'` (repeat it; all
    must hold). On their own: `autonom ui wait --text V [--gone]`, `ui wait
    --settled`, `autonom network requests wait --path GLOB`. Timeouts are
    milliseconds: `--until-timeout-ms`, `--timeout-ms`.
-2. **Read the reply; do not discard it.** No `>/dev/null`, no `| tail`, no
-   script around `autonom`: the text reply is already short.
+2. **Read the reply; do not discard it.** It is already short and holds what
+   changed, so skip `>/dev/null`, `| tail` and wrapper scripts: they hide the
+   `!` lines.
 3. **A line that starts with `!` needs you.** `! not on the fast path:` names
    why a slow backend served the call and how to get the fast one back: fix
    it before going on (`recipes/fast-path.md`). `! until_not_met` and
    `! wait_not_met`: the condition did not hold. After an action the input
-   was already sent: look at the screen, never send it again. The same after
-   `ui_action_uncertain`.
-4. **Select by meaning:** `--text`, `--desc`, `--resource-id`; coordinates only
-   for what the tree does not list. On iOS the visible label is in `desc`.
+   was already sent: look at the screen and never send it again, or a tap
+   lands twice and text doubles. The same after `ui_action_uncertain`.
+4. **Select by meaning:** `--text`, `--desc`, `--resource-id`; coordinates
+   break on another screen size, so use them only for what the tree does not
+   list. On iOS the visible label is in `desc`.
 5. **A screenshot is evidence, not your eyes.** Take it with `--shot LABEL` on
-   the action that reaches the state. Open an image only to judge its look.
-6. **Steps you already know go in one call:** Flow steps on stdin to
-   `autonom ui do`.
-7. **One explicit target.** With several devices pass `--serial` or `--udid`.
-8. **Consent and honesty.** Network capture needs `--i-understand-mitm` every
-   time. A screenshot taken with a mock active shows mocked data: say so.
-   Never print tokens or `.env` values.
+   the action that reaches the state, so it matches that state; the tree reads
+   cheaper than an image. Open an image only to judge its look.
+6. **Steps you already know go in one call** (Flow steps on stdin to
+   `autonom ui do`): fewer round trips and no drift between them.
+7. **One explicit target.** With several devices pass `--serial` or `--udid`;
+   a guess can drive someone else's device.
+8. **Consent and honesty.** Network capture reads the app's traffic, so it
+   needs `--i-understand-mitm` every time. A screenshot taken with a mock
+   active shows mocked data: say so. Never print tokens or `.env` values.
 
 ## Android fast path
 
