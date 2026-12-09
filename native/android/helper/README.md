@@ -77,7 +77,9 @@ reply `{"id": "<same>", "ok": true, ...}` or
 **Clipboard.** `clipboard_set` and `clipboard_get` call the hidden `IClipboard`
 service as `com.android.shell`, which may write the clipboard and, holding
 `READ_CLIPBOARD_IN_BACKGROUND`, read it from the background on Android 10 and
-later. They do not need UiAutomation and do not settle. The set text is never
+later. They do not need UiAutomation and do not settle, though the helper
+serves no request while another UiAutomation user holds the device. They act
+on user 0, as an emulator's foreground user is. The set text is never
 echoed in a reply or the log. Failures: `clipboard_unsupported` (no service,
 or an `IClipboard` signature the helper does not know: the message names it),
 `clipboard_denied` (the service refused the shell), `clipboard_failed`.

@@ -267,8 +267,9 @@ cached); a read then takes tens of milliseconds instead of the ~2 s of
   `unsupported_on_platform`: use `ui type`.
 - The device clipboard: `simulator clipboard set --text TEXT` writes it and
   `simulator clipboard get` reads it, on both platforms (Android through the
-  helper). Set it and press `ui key PASTE` to paste into the focused field,
-  or `get` after the app's Copy button to check what it copied.
+  helper). To paste into the focused field after `set`: on Android press
+  `ui key PASTE`; on iOS touch and hold the field, then tap Paste. Use `get`
+  after the app's Copy button to check what it copied.
 - `text_not_typable`, nothing typed: on the uiautomator fallback only
   printable ASCII can be typed; through the helper, the text needs set-text
   in a field whose text cannot be read (a password field).

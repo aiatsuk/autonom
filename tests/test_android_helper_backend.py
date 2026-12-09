@@ -2336,6 +2336,8 @@ class ClipboardTests(BackendCase):
         self.assertEqual(code, 2, payload)
         self.assertEqual((payload["error_code"], payload["op"]),
                          (errors.UI_ACTION_UNCERTAIN, "clipboard_set"))
+        self.assertIn("simulator clipboard get", payload["hint"])
+        self.assertNotIn("ui tree", payload["hint"])
         self.assertEqual(len(self.ops("clipboard_set")), 1)
         self.assertEqual(self.clipboard_calls(), [], "no second try through cmd clipboard")
 

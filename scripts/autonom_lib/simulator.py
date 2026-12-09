@@ -1210,6 +1210,13 @@ def _clipboard_helper(target: Target, op: str, **args: Any
         if chosen == ui_android.HELPER:
             raise
         return None, exc.reason
+    except errors.AutonomError as exc:
+        if exc.code == errors.UI_ACTION_UNCERTAIN:
+            # a clipboard_set the helper took and did not answer: it is
+            # never sent again, and the screen cannot tell whether it landed
+            exc.hint = ("Check with 'autonom simulator clipboard get' before setting it "
+                        "again; Autonom never sends this write again.")
+        raise
     if reply.get("ok") is True:
         return reply, None
     error = reply.get("error") if isinstance(reply.get("error"), dict) else {}
