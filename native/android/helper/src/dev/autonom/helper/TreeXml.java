@@ -12,15 +12,24 @@ import org.xmlpull.v1.XmlSerializer;
 
 import java.io.IOException;
 import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The screen as the XML `uiautomator dump` writes: the same root (the active
  * window), the same node attributes in the same order, the same character
  * clean-up and the same serializer, so a host parser cannot tell the two
- * apart. The list of every window is reported separately.
+ * apart. After that root come the popup windows of the same app drawn above
+ * it (see {@link #popups}), each as one more root, which `uiautomator dump`
+ * leaves out. The list of every window is reported separately.
  */
 final class TreeXml {
+    /** At most this many popup windows join the tree; real screens show one or two. */
+    static final int MAX_POPUPS = 8;
+
     /** Layout classes uiautomator never marks "not accessibility friendly". */
     private static final String[] NAF_EXCLUDED = {
         "android.widget.GridView", "android.widget.GridLayout",
@@ -32,18 +41,109 @@ final class TreeXml {
     private TreeXml() {
     }
 
-    static String hierarchy(AccessibilityNodeInfo root, Automation.DisplayInfo display)
-            throws IOException {
-        XmlSerializer xml = Xml.newSerializer();
-        StringWriter out = new StringWriter();
-        xml.setOutput(out);
-        xml.startDocument("UTF-8", true);
-        xml.startTag("", "hierarchy");
-        xml.attribute("", "rotation", Integer.toString(display.rotation));
-        node(xml, root, 0, display.width, display.height, 0);
-        xml.endTag("", "hierarchy");
-        xml.endDocument();
-        return out.toString();
+    /**
+     * One hierarchy document written root by root, so the active window can
+     * be written with window tracking off and the popups after it with
+     * tracking on (only then can their content be read).
+     */
+    static final class Writer {
+        private final XmlSerializer xml = Xml.newSerializer();
+        private final StringWriter out = new StringWriter();
+        private final Automation.DisplayInfo display;
+
+        Writer(Automation.DisplayInfo display) throws IOException {
+            this.display = display;
+            xml.setOutput(out);
+            xml.startDocument("UTF-8", true);
+            xml.startTag("", "hierarchy");
+            xml.attribute("", "rotation", Integer.toString(display.rotation));
+        }
+
+        /**
+         * One more root, the first the active window's. Every root has index
+         * 0, as in the multi-window dump of AndroidX UiAutomator.
+         */
+        void root(AccessibilityNodeInfo root) throws IOException {
+            node(xml, root, 0, display.width, display.height, 0);
+        }
+
+        String finish() throws IOException {
+            xml.endTag("", "hierarchy");
+            xml.endDocument();
+            return out.toString();
+        }
+    }
+
+    /**
+     * The popup windows to add to the tree after the active window's root:
+     * application windows other than the active one, of the active window's
+     * package, drawn above it (a higher layer) and on the display, with a
+     * root. These are the app's own popups that do not take focus, so they
+     * never become the active window: the text-selection menu (Cut, Copy,
+     * Paste), its handles, a non-focusable Compose Popup, a tooltip. The
+     * keyboard (an input_method window), system windows and other apps are
+     * never added. Bottom to top, so the topmost comes last; at most
+     * {@link #MAX_POPUPS}. Needs window tracking on.
+     */
+    static List<Popup> popups(List<AccessibilityWindowInfo> windows,
+            AccessibilityNodeInfo activeRoot, Automation.DisplayInfo display) {
+        List<Popup> found = new ArrayList<>();
+        if (windows == null || activeRoot == null) {
+            return found;
+        }
+        CharSequence activePackage = activeRoot.getPackageName();
+        int activeId = activeRoot.getWindowId();
+        AccessibilityWindowInfo active = null;
+        for (AccessibilityWindowInfo window : windows) {
+            if (window != null && window.getId() == activeId) {
+                active = window;
+                break;
+            }
+        }
+        if (active == null || activePackage == null) {
+            return found;
+        }
+        Rect screen = new Rect(0, 0, display.width, display.height);
+        for (AccessibilityWindowInfo window : windows) {
+            if (window == null || window.getId() == activeId
+                    || window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION
+                    || window.getLayer() <= active.getLayer()) {
+                continue;
+            }
+            Rect bounds = new Rect();
+            window.getBoundsInScreen(bounds);
+            if (bounds.isEmpty() || !Rect.intersects(bounds, screen)) {
+                continue;
+            }
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root == null || !activePackage.toString().equals(
+                    root.getPackageName() == null ? null : root.getPackageName().toString())) {
+                continue;
+            }
+            found.add(new Popup(window.getId(), window.getLayer(), root));
+        }
+        Collections.sort(found, new Comparator<Popup>() {
+            @Override
+            public int compare(Popup a, Popup b) {
+                return Integer.compare(a.layer, b.layer);
+            }
+        });
+        // the topmost are kept when there are more
+        return found.size() > MAX_POPUPS
+                ? new ArrayList<>(found.subList(found.size() - MAX_POPUPS, found.size())) : found;
+    }
+
+    /** A popup window that joins the tree: its id, layer and root. */
+    static final class Popup {
+        final int windowId;
+        final int layer;
+        final AccessibilityNodeInfo root;
+
+        Popup(int windowId, int layer, AccessibilityNodeInfo root) {
+            this.windowId = windowId;
+            this.layer = layer;
+            this.root = root;
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -189,8 +289,13 @@ final class TreeXml {
         }
     }
 
-    /** Every window the device reports, topmost layer first as it lists them. */
-    static JSONArray windows(List<AccessibilityWindowInfo> windows) throws JSONException {
+    /**
+     * Every window the device reports, topmost layer first as it lists them.
+     * {@code in_tree}: the window's content is in the XML (the active window
+     * and the popups added after it, whose ids are {@code inTree}).
+     */
+    static JSONArray windows(List<AccessibilityWindowInfo> windows, Set<Integer> inTree)
+            throws JSONException {
         JSONArray list = new JSONArray();
         if (windows == null) {
             return list;
@@ -214,6 +319,7 @@ final class TreeXml {
             item.put("title", title == null ? JSONObject.NULL : clean(title));
             item.put("package", pkg == null ? JSONObject.NULL : clean(pkg));
             item.put("bounds", rect(bounds));
+            item.put("in_tree", inTree.contains(window.getId()));
             list.put(item);
         }
         return list;

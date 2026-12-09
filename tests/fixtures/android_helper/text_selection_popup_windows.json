@@ -1,0 +1,128 @@
+{
+ "windows": [
+  {
+   "id": 17,
+   "type": "system",
+   "type_id": 3,
+   "layer": 6,
+   "active": false,
+   "focused": false,
+   "title": "Navigation bar",
+   "package": "com.android.systemui",
+   "bounds": [
+    0,
+    2148,
+    1080,
+    2280
+   ],
+   "in_tree": false
+  },
+  {
+   "id": 25,
+   "type": "system",
+   "type_id": 3,
+   "layer": 5,
+   "active": false,
+   "focused": false,
+   "title": null,
+   "package": "com.android.systemui",
+   "bounds": [
+    0,
+    0,
+    1080,
+    83
+   ],
+   "in_tree": false
+  },
+  {
+   "id": 22,
+   "type": "application",
+   "type_id": 1,
+   "layer": 4,
+   "active": false,
+   "focused": false,
+   "title": "Popup Window",
+   "package": "com.android.settings.intelligence",
+   "bounds": [
+    44,
+    259,
+    884,
+    391
+   ],
+   "in_tree": true
+  },
+  {
+   "id": 16,
+   "type": "application",
+   "type_id": 1,
+   "layer": 3,
+   "active": false,
+   "focused": false,
+   "title": "Popup Window",
+   "package": "com.android.settings.intelligence",
+   "bounds": [
+    482,
+    204,
+    603,
+    314
+   ],
+   "in_tree": true
+  },
+  {
+   "id": 21,
+   "type": "application",
+   "type_id": 1,
+   "layer": 2,
+   "active": false,
+   "focused": false,
+   "title": "Popup Window",
+   "package": "com.android.settings.intelligence",
+   "bounds": [
+    299,
+    204,
+    420,
+    314
+   ],
+   "in_tree": true
+  },
+  {
+   "id": 15,
+   "type": "input_method",
+   "type_id": 2,
+   "layer": 1,
+   "active": false,
+   "focused": false,
+   "title": null,
+   "package": "com.google.android.inputmethod.latin",
+   "bounds": [
+    0,
+    1463,
+    1080,
+    2148
+   ],
+   "in_tree": false
+  },
+  {
+   "id": 24,
+   "type": "application",
+   "type_id": 1,
+   "layer": 0,
+   "active": true,
+   "focused": true,
+   "title": "Settings Suggestions",
+   "package": "com.android.settings.intelligence",
+   "bounds": [
+    0,
+    0,
+    1080,
+    2280
+   ],
+   "in_tree": true
+  }
+ ],
+ "display": {
+  "width": 1080,
+  "height": 2280,
+  "rotation": 0
+ }
+}

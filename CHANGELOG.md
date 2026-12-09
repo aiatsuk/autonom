@@ -7,6 +7,26 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+## [0.40.1] - 2026-12-09
+
+### Fixed
+
+- **Android: popup menus that do not take focus are in `ui tree` and `ui
+  find`.** Through the on-device helper a read now lists, after the app's own
+  nodes, the app's popup windows drawn above it that never become the active
+  window: the text-selection menu (Cut, Copy, Paste, Share, Select all), its
+  handles, and others such as a dropdown or a non-focusable Compose `Popup`.
+  So `ui tap --text Copy` works without a coordinate tap. The app's nodes keep
+  their refs; the keyboard, system windows and other apps are never added;
+  `signals.dialog` for such a popup now lists the popup's own buttons; the
+  helper's windows list adds `in_tree`. Checked live on an API 29 emulator:
+  `ui tap --text Copy` copied the selected word. Limit: on API 37 the system
+  draws the text-selection menu in another process and Android does not give
+  its items to accessibility clients, so only the popup's window shows
+  (`signals.dialog` with no buttons): take a screenshot and tap by
+  coordinates there. The `uiautomator` backend still reads the active window
+  only.
+
 ## [0.40.0] - 2026-12-09
 
 ### Added

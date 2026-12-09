@@ -16,7 +16,7 @@ Autonom state directory: see `scripts/autonom_lib/android_helper_build.py`.
 | --- | --- |
 | `Main.java` | options, the socket server, request ids, the idle exit, dispatch |
 | `Automation.java` | the UiAutomation connection (by reflection), window tracking, event times, settle, display |
-| `TreeXml.java` | `uiautomator dump`-compatible XML of the active window, the windows list |
+| `TreeXml.java` | `uiautomator dump`-compatible XML of the active window and the app's popups above it, the windows list |
 | `Input.java` | touches, keys, typing and set-text |
 | `Shot.java` | JPEG screenshots scaled to a long edge |
 | `Clipboard.java` | the device clipboard through the clipboard service, as the shell user |
@@ -130,7 +130,7 @@ events without a package). A settle whose app never answered the round trip
 after the input also has `"app_answered": false`. Reporting only: quiet is
 the same rule either way.
 
-**XML.** The active window only, as `uiautomator dump` writes it: the same
+**XML.** The active window, as `uiautomator dump` writes it: the same
 serializer, attributes and order (`NAF` when uiautomator would add it, then
 `index text resource-id class package content-desc checkable checked
 clickable enabled focusable focused scrollable long-clickable password
@@ -144,10 +144,27 @@ bar), so those nodes would be missing. Tracking is on for everything else
 (the windows list, input focus); the windows-changed events that switching
 it causes do not count as screen changes.
 
+**Popups.** After the active window's root come the app's popup windows
+that do not take focus, so never become the active window and are missing
+from `uiautomator dump`: the text-selection menu (Cut, Copy, Paste), its
+handles, a dropdown, a non-focusable Compose `Popup`. Each is one more root
+(`index="0"`, as in the multi-window dump of AndroidX UiAutomator), bottom
+to top, at most 8 (the topmost kept). A popup is an `application` window
+other than the active one, on a higher layer, on the display, whose root is
+of the active window's package; the keyboard, system windows and other apps
+are never added. They are read with tracking on, the only way to reach
+another window's content. The active window's nodes come first, so their
+order (and the host's refs) do not change. On API 37 the system draws the
+text-selection menu in another process and embeds it in a `SurfaceView`;
+Android does not give its content to an accessibility client (the leashed
+child and the embedded window's root both read as null), so only the
+popup's frame is in the XML.
+
 **Windows.** Every window the device reports: `id`, `type` (`application`,
 `input_method`, `system`, `accessibility_overlay`, `split_screen_divider`,
 `magnification_overlay`, `unknown`), `type_id`, `layer`, `active`,
-`focused`, `title`, `package`, `bounds` [l,t,r,b].
+`focused`, `title`, `package`, `bounds` [l,t,r,b], `in_tree` (its content
+is in the XML: the active window and each popup added).
 
 **Typing.** The text is sent in parts: a run of characters the virtual
 keyboard map produces goes as key events; a run of the others goes as one
