@@ -11,6 +11,9 @@ how the app's network is wired, where its response schemas live, and step-by-ste
 flows worked out once and replayed after. It exists so the same hour of digging
 is not spent twice. Use it at the start of a device task against a known app
 (read) and at the end, when you cracked something that will recur (write).
+It is done when the app's overlay and matching runbooks were read before the
+device was driven, and anything durable you worked out is saved as a flow or
+an `app.md` note, with evidence and without secrets.
 
 ## Where it lives
 

@@ -103,12 +103,14 @@ The other limits follow the ticket's needs:
   `summary.json`). A pass without the count is refused (`race_needs_count`);
   when you cannot count, end the check `inconclusive` and say why in `--note`.
 
-Do not widen a limit mid-run to get past a refusal. The budget is the stop for
-a run that has gone wrong (a tap retried again and again burns actions without
-telling anyone), and the forbidden-text and allow-app lists protect purchases,
-deletions and other apps; a pack whose limits were quietly raised no longer
-tells QA what was allowed. See "When the budget runs out" below for the
-supported way to continue.
+Set the forbidden-text and allow-app lists only from the ticket's needs, and
+never widen them to get past a refusal, mid-run or at a new `pretest start`:
+they protect purchases, deletions and other apps, and a pack whose limits were
+loosened to get through no longer tells QA what was allowed. Only
+`--max-actions` and `--max-minutes` may be sized up at a new start, and never
+mid-run: the budget is the stop for a run that has gone wrong (a tap retried
+again and again burns actions without telling anyone). See "When the budget
+runs out" below for the supported way to continue.
 
 ### 2. Read before you touch
 
