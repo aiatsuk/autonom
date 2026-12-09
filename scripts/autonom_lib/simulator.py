@@ -1183,18 +1183,66 @@ def shell_quote(text: str) -> str:
     return "'" + text.replace("'", "'\\''") + "'"
 
 
-CLIPBOARD_UNAVAILABLE_MESSAGE = "Android does not let a shell read the clipboard (Android 10+)"
-CLIPBOARD_UNAVAILABLE_HINT = "paste into a text field (long-press → Paste) and read it with ui find"
+CLIPBOARD_UNAVAILABLE_MESSAGE = "the Android clipboard could not be read"
+CLIPBOARD_UNAVAILABLE_HINT = ("Autonom reads it through its on-device helper ('autonom ui helper "
+                              "status' shows why it cannot run); otherwise paste into a text "
+                              "field (long-press → Paste) and read it with ui find")
+
+
+def _clipboard_helper(target: Target, op: str, **args: Any
+                      ) -> tuple[dict[str, Any] | None, str | None]:
+    """The Android helper's reply to a clipboard op, or ``(None, why)`` when
+    it could not serve it. The helper runs as the shell user, which Android
+    lets write the clipboard and read it from the background (`cmd
+    clipboard` is missing on most builds). ``--ui-backend uiautomator``
+    keeps the helper out; under ``--ui-backend helper`` a failure raises.
+    A busy helper is not waited for here past the usual wait: the clipboard
+    service does not need UiAutomation, so the caller's fallback (if any)
+    cuts nobody's call."""
+    from . import android_helper, ui_android
+
+    chosen = ui_android.preference(target)
+    if chosen == ui_android.UIAUTOMATOR:
+        return None, "the uiautomator backend was chosen: no on-device helper"
+    try:
+        reply = android_helper.request(target, op, force=chosen == ui_android.HELPER, **args)
+    except android_helper.HelperUnavailable as exc:  # HelperBusy included
+        if chosen == ui_android.HELPER:
+            raise
+        return None, exc.reason
+    if reply.get("ok") is True:
+        return reply, None
+    error = reply.get("error") if isinstance(reply.get("error"), dict) else {}
+    code = str(error.get("code") or "internal")
+    why = f"{code}: {str(error.get('message') or '')[:300]}".rstrip(": ")
+    if chosen == ui_android.HELPER:
+        raise errors.AutonomError(
+            errors.BACKEND_FAILED, f"the Android helper could not use the clipboard ({why})",
+            "Check 'autonom ui helper status'; --ui-backend auto falls back to "
+            "'cmd clipboard' where the device has it.",
+            helper_error=code, backend=ui_android.HELPER, control="clipboard")
+    return None, f"the helper could not use the clipboard ({why})"
 
 
 def _clipboard_get(target: Target) -> dict[str, Any]:
     if target.platform != IOS:
-        # Android 10+ answers clipboard reads only to the focused app (or the
-        # default IME); a shell is neither, and a helper app is out of scope.
-        raise errors.AutonomError(
-            errors.CLIPBOARD_UNAVAILABLE, CLIPBOARD_UNAVAILABLE_MESSAGE,
-            CLIPBOARD_UNAVAILABLE_HINT,
-            control="clipboard", action="get", valid_actions=["set"])
+        # Android 10+ answers clipboard reads only to the focused app, the
+        # default IME, or a holder of READ_CLIPBOARD_IN_BACKGROUND: the
+        # shell user the helper runs as is one; `adb shell` alone has no
+        # command for it.
+        reply, why = _clipboard_helper(target, "clipboard_get")
+        if reply is None:
+            raise errors.AutonomError(
+                errors.CLIPBOARD_UNAVAILABLE, f"{CLIPBOARD_UNAVAILABLE_MESSAGE}: {why}",
+                CLIPBOARD_UNAVAILABLE_HINT,
+                control="clipboard", action="get", valid_actions=["set", "get"],
+                reason=why)
+        text = reply.get("text")
+        result: dict[str, Any] = {"control": "clipboard", "action": "get",
+                                  "text": text if isinstance(text, str) else None,
+                                  "length": len(text) if isinstance(text, str) else 0,
+                                  "backend": "helper"}
+        return _checked(result, True)
     text, why = ios_simctl.read_pasteboard(target.tool, target.target_id)
     if text is None:
         missing = errors.tool_missing("simctl")
@@ -1227,25 +1275,34 @@ def _clipboard(target: Target, action: str, values: dict[str, Any]) -> dict[str,
         if pasted is None:
             return _unverified(result, detail=why)
         return _checked(result, pasted == text)
+    reply, helper_why = _clipboard_helper(target, "clipboard_set", text=text)
+    if reply is not None:
+        result.update(supported=True, backend="helper")
+        matches = reply.get("matches")
+        if isinstance(matches, bool):
+            return _checked(result, matches)
+        read_error = reply.get("read_error") if isinstance(reply.get("read_error"), dict) else {}
+        return _unverified(result, detail=str(read_error.get("message") or
+                                              "the helper could not read the clipboard back"))
     completed = adb_mod.run_adb(
         target.tool, ["shell", "cmd", "clipboard", "set", "text", shell_quote(text)],
         serial=target.target_id, timeout=30, check=False)
     output = (completed.stdout or "") if isinstance(completed.stdout, str) else ""
-    # API 36 answers "No shell command implementation." and exits 0. That
-    # used to come back as `ok: true` with `supported: false`, the one
+    # API 36 and 37 answer "No shell command implementation." and exit 0.
+    # That used to come back as `ok: true` with `supported: false`, the one
     # control that reported "could not" as a success; it is refused like
-    # every other unsupported control now.
+    # every other unsupported control.
     if (completed.returncode or "No shell command implementation" in output
             or "nknown command" in output):
         raise errors.AutonomError(
             errors.UNSUPPORTED_CAPABILITY,
-            "this Android build has no 'cmd clipboard' shell command; "
-            "the clipboard was not changed",
-            "Type the text with 'autonom ui type' instead, or seed it from "
-            "the app under test.",
+            f"the clipboard was not changed: the Android helper could not set it "
+            f"({helper_why}) and this Android build has no 'cmd clipboard' shell command",
+            "Check 'autonom ui helper status' (the helper sets the clipboard on every "
+            "Android version), or type the text with 'autonom ui type'.",
             capability="simulator.clipboard", supported=False,
-            reason="clipboard_unsupported")
-    result["supported"] = True
+            reason="clipboard_unsupported", helper_reason=helper_why)
+    result.update(supported=True, backend="cmd", fallback_reason=helper_why)
     # `cmd clipboard` has no portable read-back.
     return _unverified(result)
 

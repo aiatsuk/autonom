@@ -469,6 +469,25 @@ public final class Main {
                 Shot.take(automation, maxEdge, quality, reply);
                 return;
             }
+            case "clipboard_set": {
+                String text = text(request, "text");
+                Clipboard.set(text);
+                reply.put("performed", true);
+                // Read back as the same package, so Android shows no "pasted
+                // from your clipboard" notice. The text is never echoed.
+                try {
+                    reply.put("matches", text.equals(Clipboard.get()));
+                } catch (HelperError e) {
+                    reply.put("matches", JSONObject.NULL);
+                    reply.put("read_error", errorBody(e.code, e.getMessage()));
+                }
+                return;
+            }
+            case "clipboard_get": {
+                String text = Clipboard.get();
+                reply.put("text", text == null ? JSONObject.NULL : text);
+                return;
+            }
             case "quit":
                 connection.stop = true;
                 return;

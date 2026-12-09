@@ -48,6 +48,9 @@ The screen (attributes):
 ``windows``          the windows list of reads (``read`` and ``read_after``), the
                      helper's ``windows`` entries (``type``, ``package``, ``bounds``, ...)
 ``max_keycode``      KeyEvent.getMaxKeyCode() of the device (``key`` above it is refused)
+``clipboard``        the device clipboard text (None: empty); ``clipboard_set`` stores
+                     its text and answers ``matches: true``, ``clipboard_get`` returns it
+``clipboard_error``  ``{code, message}``: both clipboard ops answer this error
 
 ``screenshot`` answers like Shot.java: a JPEG (a baseline start-of-frame
 header carrying the size) scaled so that its long edge is at most ``max_edge``
@@ -184,6 +187,8 @@ class FakeHelper:
         self.tap_focuses = True
         self.bounds_after_tap: dict[int, list[int]] = {}
         self.keys_drop = 0
+        self.clipboard: str | None = None
+        self.clipboard_error: dict[str, str] | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -517,7 +522,22 @@ class FakeHelper:
             return outcome
         if op == "screenshot":
             return self._screenshot(request)
+        if op in ("clipboard_set", "clipboard_get"):
+            return self._clipboard_op(op, request)
         return None
+
+    def _clipboard_op(self, op: str, request: dict[str, Any]) -> dict[str, Any]:
+        """Clipboard.java: set reads back (never echoing the text), get
+        answers the text or null."""
+        if self.clipboard_error is not None:
+            return {"error": dict(self.clipboard_error)}
+        if op == "clipboard_get":
+            return {"text": self.clipboard}
+        text = request.get("text")
+        if not isinstance(text, str):
+            return {"error": {"code": "bad_request", "message": "text must be a string"}}
+        self.clipboard = text
+        return {"performed": True, "matches": True}
 
     def _screenshot(self, request: dict[str, Any]) -> dict[str, Any]:
         """Shot.take: scaled to the long edge (never up), JPEG."""

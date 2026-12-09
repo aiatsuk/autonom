@@ -6320,6 +6320,9 @@ def cmd_simulator(args: argparse.Namespace) -> int:
         key, value = pair.split("=", 1)
         values[key] = value
         text_keys.add(key)
+    if getattr(args, "clipboard_text", None) is not None:  # `simulator clipboard --text`
+        values["text"] = args.clipboard_text
+        text_keys.add("text")
     if args.control == "slim" and args.action == "presets":
         # the catalog is the same for every simulator: no device is resolved
         from autonom_lib import simulator_slim
@@ -8170,7 +8173,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_location)
 
     simulator = sub.add_parser(
-        "simulator", help="battery, network, push, telephony, biometric, UI state, "
+        "simulator", help="battery, network, push, telephony, biometric, clipboard, UI state, "
                           "status-bar pin, keyboard/locale pin, animations, and "
                           "iOS background-service slimming")
     simulator_sub = simulator.add_subparsers(dest="simulator_command", required=True)
@@ -8185,6 +8188,12 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("action", help=actions)
         p.add_argument("--value", action="append", metavar="KEY=VALUE")
         p.add_argument("--json", help="JSON object of control values")
+        if control == "clipboard":
+            # its own dest: the journal masks clipboard_text (a password,
+            # a token), while a selector's --text elsewhere stays readable
+            p.add_argument("--text", dest="clipboard_text",
+                           help="the text 'set' puts on the device clipboard "
+                                "(the same as --value text=TEXT)")
         p.set_defaults(func=cmd_simulator, control=control)
 
     canvas = sub.add_parser("canvas", help="shared human/agent mobile control surface "
