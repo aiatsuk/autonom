@@ -7,6 +7,8 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+## [0.40.1] - 2026-12-09
+
 ### Fixed
 
 - **Android: popup menus that do not take focus are in `ui tree` and `ui
