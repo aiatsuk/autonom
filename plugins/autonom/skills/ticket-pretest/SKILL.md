@@ -12,11 +12,19 @@ effort: high
 Check one ticket and the code change behind it on a real emulator or Simulator,
 the way a careful QA engineer would, and leave a pack a person can trust:
 which checks ran, what each showed, what failed, what was never covered, and the
-evidence for every claim.
+evidence for every claim. The work is done when the pack is built and verified
+(`report verify` says ok) and your report states the verdict, the failed and
+blocked checks, what was not covered and why, and the pack path.
+
+For a single quick look at a screen without a ticket, the `autonom` loop and
+`mobile-screen` are enough; this skill is for a ticket with acceptance points
+and a diff. The loop rules of the `autonom` skill (no sleeping between calls,
+read each reply, select by meaning, one explicit target) apply to every device
+step here.
 
 `autonom` below means `python3 <autonom-root>/scripts/autonom.py`. Every verb
 prints JSON; an expected refusal exits 2 with `error_code` and `hint` on stderr.
-Branch on the code, never on prose.
+Branch on the code, not on prose: the prose can change, the code is the contract.
 
 The pre-test lives inside the current Autonom session
 (`~/.autonom/sessions/<id>/pretests/<pretest-id>/`). It adds no new way to drive
@@ -29,32 +37,63 @@ for network cases and analytics, and `mobile-flow` for flows and drafts.
 
 ## The playbook
 
-### 1. Own the device and start
+### 1. Own the device, size the budget, start
+
+Order matters here: the app must be running when the pre-test starts, and the
+budget is fixed at start.
 
 ```bash
 autonom session start --serial emulator-5554 --app-id com.example.app --launch  # or --udid <sim>
 autonom session launch com.example.app            # if the app is not running yet
 cd <app repo>                                     # or pass --repo
 autonom pretest start --ticket ticket.md --base main --ticket-ref APP-123 \
-    --max-actions 200 --max-minutes 45            # --ticket - reads stdin
+    --max-actions 300 --max-minutes 90            # sized for 20 planned checks; --ticket - reads stdin
 ```
 
 - Launch the app before `pretest start`: the start takes the health baseline,
   and its memory and CPU snapshot needs a running app (otherwise the metrics
   block is `unavailable` for the whole pre-test).
-- `session launch` and `session force-stop` always take the app id:
+- `session launch` and `session force-stop` take the app id:
   `autonom session launch com.example.app`, `autonom session force-stop com.example.app`.
-
 - `--base` is the ref the change is compared with; `--head` defaults to the
   working tree (committed diff plus untracked files).
+- The ticket is masked for credentials before it is written. Masking is best
+  effort over known shapes, so keep secrets out of the ticket file anyway.
+- One pre-test per session: `pretest_already_active` means finish or
+  `pretest stop` the other one first.
+
+**Size the action and minute budget from the plan.** Before `pretest start`,
+read the ticket and `git diff --stat <base>` and estimate how many checks you
+will plan: one per acceptance point, one per kit case the diff can plausibly
+break (up to 18), and one per regression flow you expect `pretest flows` to
+select (list `<repo>/.autonom/flows` and check each flow's `covers`). Then set:
+
+- `--max-minutes`: about 4 minutes per planned check plus 10 for setup and
+  warm-up, and at least the default 60.
+- `--max-actions`: about 12 actions per planned check plus the input steps of
+  the flows you expect to run, and at least the default 300.
+
+Why these numbers: only mutating actions count (taps, typing, keys, swipes,
+`open`, app launch, stop and clear, each flow input step), and a guarded tap
+takes about 2.5 s because it reads a fresh UI tree first. The minute budget is
+wall-clock time since `pretest start`, including your own turns and waiting for
+screens, so minutes run out before actions do. A check that looks, acts a few
+times and looks again takes about 3 to 5 minutes and 5 to 12 actions. Example:
+5 acceptance points, 12 edge cases and 3 flows are 20 checks, so
+`--max-minutes 90` and `--max-actions 300` (240 plus the flow steps). A large
+ticket with 5 + 18 + 4 = 27 checks needs about 120 minutes and 360 actions.
+The budget is a ceiling, not a target: unused budget costs nothing, while a
+budget that is too small stops the run in the middle of the plan and leaves
+checks `not_covered`. Round up.
+
+The other limits follow the ticket's needs:
+
 - Defaults: 300 actions, 60 minutes, forbidden text
   `buy|pay|purchase|delete|remove account|купить|оплатить|удалить`, only the
   session's app allowed. `--forbid-text PATTERN` (case-insensitive regex,
   repeatable) replaces the default list, so repeat the defaults you still want;
   `--allow-app ID` (repeatable) names the apps `open` and launches may reach,
   so include the app under test.
-  Set them only from the ticket's needs; never widen them to get past a
-  refusal.
 - Every guarded point tap reads a fresh UI tree before it is sent, so rapid
   repeat taps are slow during a pre-test (about 2.5 s each). A race criterion
   (the `double-tap` kit case: double tap, double submit) passes only with an
@@ -63,10 +102,13 @@ autonom pretest start --ticket ticket.md --base main --ticket-ref APP-123 \
   integer, 0 or more; it is stored on the check and shown in `summary.md` and
   `summary.json`). A pass without the count is refused (`race_needs_count`);
   when you cannot count, end the check `inconclusive` and say why in `--note`.
-- The ticket is masked for credentials before it is written. Masking is best
-  effort over known shapes, so still do not paste secrets into a ticket file.
-- One pre-test per session: `pretest_already_active` means finish or
-  `pretest stop` the other one first.
+
+Do not widen a limit mid-run to get past a refusal. The budget is the stop for
+a run that has gone wrong (a tap retried again and again burns actions without
+telling anyone), and the forbidden-text and allow-app lists protect purchases,
+deletions and other apps; a pack whose limits were quietly raised no longer
+tells QA what was allowed. See "When the budget runs out" below for the
+supported way to continue.
 
 ### 2. Read before you touch
 
@@ -82,12 +124,18 @@ Read the ticket and `context` together. Note:
 - `flows.selected` — existing flows whose `covers` match the diff;
   `flows.uncovered_files` — changed files no flow covers (they need hand checks).
 - `runtime_map_hints` — screens that may show the change. They are hints
-  (`hint: true`), never coverage.
+  (`hint: true`), not coverage.
 - `profile` — the app profile in use, or `null`.
+
+If the context shows far more flows or files than you sized for, the budget is
+still open to a fresh start: `pretest stop` and `pretest start` again with
+larger numbers is cheaper than running out later.
 
 ### 3. Plan every check before driving the device
 
-Add all planned checks first, in this order, each with a short `--why`:
+Add all planned checks first, in this order, each with a short `--why`. A plan
+written before driving keeps the pre-test honest: a check that was planned and
+never run shows up as `not_covered` instead of silently vanishing.
 
 1. **Acceptance points** — one `--kind ticket` check per testable statement in
    the ticket. When an acceptance point is itself a kit case (the ticket asks
@@ -114,10 +162,12 @@ autonom pretest check add "A 500 shows an error and Retry" --kind ticket \
 autonom pretest check list
 ```
 
-A plan written before driving keeps the pre-test honest: a check that was
-planned and never run shows up as `not_covered` instead of silently vanishing.
-
 ### 4. Run each check: begin, act, look, end
+
+One check is open at a time. Everything done while it is open (journal entries,
+screenshots, saved trees, action details) carries the check id; network
+requests and log lines are attributed by the check's time window when the pack
+is built.
 
 ```bash
 autonom pretest check begin chk-1               # one open check at a time
@@ -130,18 +180,16 @@ autonom screenshot --label "results"            # filed under chk-1 automaticall
 autonom pretest check end chk-1 --verdict pass --note "3 results, first is Blue mug"
 ```
 
-- Everything done while a check is open (journal entries, screenshots, saved
-  trees, action details) carries the check id. Network requests and log lines
-  are attributed by the check's time window when the pack is built.
-- Drive by meaning: selector taps (`--text`, `--desc`, `--resource-id`) and a closing
-  `ui find` on the expected state. That is what `flow-draft` can compile later;
+- Drive by meaning: selector taps (`--text`, `--desc`, `--resource-id`) and a
+  closing `ui find` on the expected state. `flow-draft` can compile that later;
   coordinate taps cannot be compiled.
 - `ui find` reads the screen once; it does not wait or retry. After an action
   that loads, run `ui wait --settled` first, or put the wait in a flow
   (`assertVisible` polls until its timeout).
 - `ui swipe --duration` is in seconds (`--duration 0.4`), not milliseconds;
   values over 60 are refused (`invalid_value`).
-- Exit 0 is not proof. Compare the tree or a screenshot before and after.
+- Exit 0 is not proof that the screen changed. Compare the tree or a screenshot
+  before and after.
 - Verdicts: `pass` (the expected state was seen), `fail` (it was not, or
   something broke), `blocked` (the check could not be carried out: refusal,
   dead device, missing data), `not_covered` (decided not to run it, say why),
@@ -149,7 +197,8 @@ autonom pretest check end chk-1 --verdict pass --note "3 results, first is Blue 
   in `--note`.
 - Set up and undo each edge case with its verbs from the kit table, and restore
   the device before the next check (network online, mocks removed, appearance
-  and text size back, app relaunched).
+  and text size back, app relaunched). A leftover offline switch or mock turns
+  every later check into a false failure.
 - Clipboard (a "Copy" button, a shared link): on Android
   `simulator clipboard get` is refused with `clipboard_unavailable`, because
   Android 10 and later do not let a shell read the clipboard. Paste instead:
@@ -214,11 +263,13 @@ autonom pretest finding list
   trees/>`, `action:<file stem under actions/>`, `request:<id>` (from
   `autonom network requests list`), `log:<from-ISO>..<to-ISO>`, `run:<run_id>`,
   `crash:<name>` (from `autonom crash list` or a health report).
-- Separate facts from guesses. The finding states what was observed; a guess
-  about the cause goes in your report marked as a guess, never in `--actual`.
+- Keep facts and guesses apart. The finding states what was observed; a guess
+  about the cause goes in your report marked as a guess, not in `--actual`, so
+  that QA can trust the finding without re-deriving it.
 - A screenshot taken while a mock is active is flagged as mocked data (a
-  "Mocked" tag in `index.html`, "(mocked data)" in `summary.md`). Say so; never
-  present it as real backend behaviour.
+  "Mocked" tag in `index.html`, "(mocked data)" in `summary.md`). Say so in
+  your report: a mocked screen shows what the app does with the mock, not what
+  the backend does, and presenting it as real backend behaviour misleads QA.
 - The steps to reproduce a finding run from its check's start to its latest
   evidence item, so cite the screenshot or request that shows the problem.
 
@@ -229,6 +280,10 @@ autonom pretest status         # actions used and left, minutes, open check, cou
 autonom pretest health         # new crashes, grouped error logs, failed requests, metric leads
 ```
 
+`status` is worth a glance after each group of checks: it shows the actions and
+minutes left, so a shortfall is seen while there is still time to reorder the
+remaining checks (acceptance points first).
+
 On iOS, start the session with `--log-stream`
 (`autonom session start --udid <sim> --app-id <app-id> --log-stream`) so that
 `pretest health` and `pack` see the app's logs; without it the log part of
@@ -236,9 +291,9 @@ health is `unavailable`. Android reads logcat without it.
 
 `health` (also run by `pack`) compares with the baseline taken at start and
 writes automatic findings (`origin: auto`, `severity: info`,
-`confirmed: false`). They never change a verdict by themselves. Open each one;
+`confirmed: false`). They do not change a verdict by themselves. Open each one;
 if it is a real problem tied to the ticket, record your own finding with the
-evidence. A capability that could not be read is `unavailable`, never zero.
+evidence. A capability that could not be read is `unavailable`, not zero.
 
 ### 8. Pack and report
 
@@ -263,9 +318,40 @@ The ticket verdict is fixed by rule, in this order:
 
 Report it plainly: the verdict, the failed and blocked checks, what was not
 covered and why, the findings with severity, open automatic findings, and the
-pack path. Never round a `not_covered` or `inconclusive` up to `pass`, and
-never call the ticket done because flows passed if acceptance checks were not
-run. Paste from `summary.md`; it holds pack-relative paths only.
+pack path. QA decides what ships from this report, so a `not_covered` or
+`inconclusive` is reported as such and not rounded up to `pass`, and a ticket
+is not called done because flows passed while acceptance checks were not run.
+Paste from `summary.md`; it holds pack-relative paths only.
+
+## When the budget runs out
+
+`budget_exhausted` is raised before any input reaches the device. The minute
+budget is checked first, then the action count. The pre-test's budget is fixed
+when it starts; there is no verb that raises it for a running pre-test, and
+editing `pretest.json` by hand is the same widening the playbook rules out.
+
+What to do:
+
+1. Stop driving. End the open check `blocked` with the reason in `--note`, then
+   `pretest pack` and report the verdict (planned checks that never began show
+   as `not_covered`). Read-only verbs (`ui tree`, `ui find`, `screenshot`,
+   `pretest` verbs) still work, so the evidence you already hold can be used.
+2. Continue the unfinished checks in a new pre-test with a bigger budget. Two
+   supported ways:
+   - `autonom pretest review <pack> more-checks --check "<title>" --max-actions N --max-minutes M --author <name>`
+     starts a child pre-test linked to the pack, with the parent's ticket and
+     context and the requested checks already added. It uses this session's app
+     and the default safety rules, not the pack's, so repeat `--forbid-text` or
+     `--allow-app` if you changed them. It records a `more-checks` decision
+     under the pack's `annotations/`; when a person owns the QA review, leave
+     that decision to them and use the second way.
+   - `pretest stop` (or `pack`), then `pretest start` again with larger
+     `--max-actions` and `--max-minutes` for the checks still open.
+3. `pretest rerun` is for re-testing a fix, not for continuing: its child starts
+   with the default budget (300 actions, 60 minutes) and takes no budget flags.
+
+When a run exhausts its budget with most of the plan done, say in the report
+what the plan needed and what was sized, so the next run sizes better.
 
 ## After the pack
 
@@ -284,7 +370,7 @@ set, so `report verify` stays ok. `return-to-dev` needs a `--finding`;
 `more-checks` starts a linked child pre-test in the active session with the
 parent's ticket and context and the requested checks already added. It uses
 this session's app and default safety rules (or the review's `--app-id`,
-`--max-actions`, `--max-minutes`, `--forbid-text`, `--allow-app`), never the
+`--max-actions`, `--max-minutes`, `--forbid-text`, `--allow-app`), not the
 pack's. Run those checks with the same playbook, then pack the child.
 
 ### Draft a regression flow, measure reproducibility
@@ -323,7 +409,8 @@ current build. Its summary shows `before` (parent verdict and evidence) and
   `AUTONOM_` or `PRETEST_`; any other name is `profile_invalid`), `fixtures`, `flaky_screens`,
   `events`. A value shaped like a credential refuses the profile
   (`profile_invalid`) and `pretest start` creates nothing. Put the secrets in
-  the environment, never in the profile.
+  the environment, not in the profile: the profile is a file in the repository
+  and is read into the pre-test.
 - **Warm-up** — `autonom pretest warmup` (no check open) runs `login_flow` and
   `warmup_flow`, updates the Runtime Map and reports each hinted screen
   `reached`, `unreplayable`, `known` or `unknown`. It counts against the budget.
@@ -340,8 +427,9 @@ current build. Its summary shows `before` (parent verdict and evidence) and
   with `--i-understand-mitm`) and `events` rules in the profile. With a
   `--kind analytics` check open, do the action, then `autonom pretest events`:
   `matched` (with request ids), `missing` (each an automatic finding) and
-  `unexpected`. Body values are never copied. Without capture the result is
-  `state: unavailable`; end that check `blocked`, not `pass`.
+  `unexpected`. Body values are not copied. Without capture the result is
+  `state: unavailable`; end that check `blocked`, not `pass`, since nothing was
+  observed.
 
 Automatic findings from `a11y`, `events` and `health` are unconfirmed. Confirm
 the real ones with your own finding or leave them for QA's `--confirm`.
@@ -378,7 +466,7 @@ Platform limits: `simulator network` (offline, and shaping every request) is
 Android-emulator only and refused on iOS (`unsupported_capability`); `simulator keyboard`
 (locale) is iOS only; `setOrientation` and `ui key BACK` are Android only. When
 a case cannot be set up on the target, end its check `not_covered` with the
-reason rather than faking it.
+reason: a faked setup would put a pass in the pack that nothing observed.
 
 Slow and timeout on one request (both platforms, with capture on): the table
 slows or stalls just the request the ticket is about with a mock. Answer a
@@ -406,9 +494,16 @@ timeout screen. Remove the mock before the next check.
 
 ## Guard rails and refusals
 
+Refusals happen before any input reaches the device and are journaled. Do not
+work around one: a coordinate tap next to forbidden text, or direct `adb` or
+`simctl` input, would put an action in the device history that the guard exists
+to stop. End the check `blocked` with the reason, or pick a safe path.
+Read-only verbs (`ui tree`, `ui find`, `screenshot`, `pretest` verbs) are not
+counted.
+
 | Code | Meaning | What to do |
 | --- | --- | --- |
-| `budget_exhausted` | the action or minute budget is spent | stop driving; end the open check `blocked`, pack, report it |
+| `budget_exhausted` | the action or minute budget is spent | stop driving; end the open check `blocked`, pack, report it; continue as in "When the budget runs out" |
 | `forbidden_action` | the tap target matches forbidden text, or the tree at a point could not be read | do not retry another way; end the check `blocked` with the reason, or pick a safe path |
 | `app_not_allowed` | `open` or a launch would reach an app outside the allow list | treat as blocked; only the user may widen `--allow-app` |
 | `check_already_open` | another check is open | end it first |
@@ -420,11 +515,6 @@ timeout screen. Remove the mock before the next check.
 | `no_active_pretest` / `pretest_already_active` | none active / one already active | `pretest list`, then `start` or `stop` |
 | `pretest_damaged` | the active pre-test's `pretest.json` cannot be read | `pretest status` shows `status: damaged` and the reason; `pretest stop --force` (or restore the file) |
 | `check_not_ended` | `check amend` on a check that is not ended yet | end it with `check end` first |
-
-Refusals happen before any input reaches the device and are journaled. Never
-work around one: no coordinate tap next to forbidden text, no direct `adb` or
-`simctl` input. Read-only verbs (`ui tree`, `ui find`, `screenshot`, `pretest`
-verbs) are never counted.
 
 `autonom pretest stop` closes a pre-test without a pack; `pretest pack` can
 still pack a stopped one later. `autonom pretest list` shows the session's

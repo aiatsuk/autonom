@@ -9,11 +9,15 @@ effort: high
 
 ## Purpose
 
-Turn "the iOS app misbehaves" into measured evidence. Build with the project's own
-toolchain, drive the app through the Autonom CLI, and separate what was observed
-from what is inferred.
+Turn "the iOS app misbehaves" into measured evidence: build with the project's own
+toolchain, drive the app through the Autonom CLI, and keep what was observed apart
+from what is inferred. The work is done when the report gives the repro, the
+screenshots, tree, logs or crash reports that show it, and the four categories
+listed under "Evidence ladder".
 
 Physical devices are out of scope: they need Developer Mode, signing, and tunnels.
+For the session, the loop and the iOS UI recovery rules, this skill points to
+`mobile-session`, `mobile-screen` and the `autonom` skill instead of repeating them.
 
 ## Prerequisites
 
@@ -34,8 +38,8 @@ Fix it with `brew update && brew upgrade idb-companion`, or install AXe
 (`brew install cameroncooke/axe/axe`): the default `--ios-hid auto` then
 routes input through AXe while the tree stays on idb, and each `ui` input
 payload reports `backend: axe`. Pin a route with `--ios-hid idb|axe` (or
-`AUTONOM_IOS_HID`) before the verb. Do not report a failed tap as an app
-defect until `doctor` shows input ready. On Xcode 27 with AXe carrying input,
+`AUTONOM_IOS_HID`) before the verb. A failed tap is a tooling gap, not an app
+defect, until `doctor` shows input ready. On Xcode 27 with AXe carrying input,
 `capabilities.ios_hid.ready` stays `false` (it describes idb's own HID) while
 `ios_hid.axe_ready` is `true`, `ios_hid.backend` is `axe`, and
 `capabilities.ios_ui.ready` is `true`: read `ios_ui` and `axe_ready`, and keep
@@ -44,11 +48,14 @@ going — input works.
 **When idb's tree is unusable** (empty, a zero-size root, or idb failing),
 the default `--ui-backend auto` switches an app session to the bundled
 XCUITest runner; results then say `ui_backend: xcuitest` and the
-`fallback_reason`. See "Backend recovery and explicit sessions" below.
+`fallback_reason`. The backend choices and the recovery refusals
+(`stale_ui_element`, `ui_action_uncertain`, `display_geometry_unavailable`) are
+in `mobile-screen`, "iOS UI recovery (shared block)".
 
 ## 1. Build
 
-Use whatever the repository already uses — never introduce a second build path.
+Use whatever the repository already uses; a second build path makes the result
+differ from what the team ships.
 
 ```bash
 # Flutter
@@ -81,7 +88,9 @@ python3 <autonom-root>/scripts/autonom.py session start \
 the app and capped on disk (`AUTONOM_IOS_LOG_MAX_MB`, default 50, one
 rotation), which makes `logs tail` cheap afterwards. Without it, tailing
 falls back to `log show`. A second `session start` while one is live is
-refused with `session_already_active`; stop the old one first.
+refused with `session_already_active`; stop the old one first. Session ownership,
+`--session-id`, stopped sessions and launch recovery (`--activity`) are described
+in `mobile-session`.
 
 ## 3. Reproduce and capture
 
@@ -95,8 +104,9 @@ python3 <autonom-root>/scripts/autonom.py logs tail --package <bundle-id> --sinc
 python3 <autonom-root>/scripts/autonom.py crash list --app-id <bundle-id>
 ```
 
-**Compare the two screenshots.** A tap that exits 0 has not been proven to do
-anything; a changed screen (or a changed tree) is the proof. Pin the status
+**Compare the two screenshots.** A tap that exits 0 proves nothing by itself; a
+changed screen (or a changed tree) is the proof. The loop rules in the `autonom`
+skill (no `sleep`, read the reply, `!` lines) apply to every step. Pin the status
 bar first (`simulator status-bar pin`) so the battery and signal glyphs do not
 show up as a difference, and pin the keyboard before typed text must be exact:
 
@@ -134,7 +144,7 @@ actions are `invalid_simulator_action` with the valid list.
 
 File access is confined to the app container; a path that escapes it is refused.
 Pulled files are written into session artifacts and their contents are not echoed,
-because app data can contain personal information.
+because app data can contain personal information; do not paste them into the report.
 
 ## 5. Evidence ladder
 
@@ -146,15 +156,17 @@ because app data can contain personal information.
 6. equivalent before/after replay after the fix.
 
 Report measured facts, code-backed findings, hypotheses, and remaining uncertainty
-as four separate categories.
+as four separate categories, so a reader can tell what was seen from what is
+guessed.
 
-## Boundaries and honesty rules
+## Boundaries
 
 - The tree is the **accessibility** hierarchy. A Flutter view without `Semantics`
   can be nearly empty; that is reported as `sparse_accessibility_tree` and means
   the app exposes little, not that the screen is blank.
 - Clear app state with `session clear` (uninstall + reinstall). `--strategy privacy`
-  resets permissions **only** and leaves data in place.
+  resets permissions **only** and leaves data in place, so it does not give a
+  first-launch state.
 - Load questions have CLI verbs: `autonom metrics snapshot` (host `ps` view of
   the Simulator process + data-container size — never comparable to Android
   PSS), `metrics series` for direction, `metrics memory warn` as a best-effort
@@ -163,50 +175,33 @@ as four separate categories.
   physical-device only: Instruments refuses Animation Hitches on the
   Simulator (`list-presets` says `unsupported_on_simulator`), so on the
   Simulator use `time-profiler` for main-thread stalls or
-  `metrics frames flutter-summary` on Flutter frame timings. Do not present a
-  screenshot or a log line as a performance measurement.
+  `metrics frames flutter-summary` on Flutter frame timings. A screenshot or a
+  log line is not a performance measurement.
 - Simulator behavior differs from a physical device for camera, sensors, push,
   background execution, and memory pressure. Say so when it matters to the finding.
   A simulated push (`autonom simulator push send`, the same command on an
   Android emulator; see "Push notifications" in `mobile-session`) reaches the
   app without APNs, so it proves the app's handling, not the server's send.
 
-## Backend recovery and explicit sessions
+## Sessions and UI recovery
 
-Keep device actions inside the Autonom CLI, including screenshots and recovery.
-`--session-id <id>` binds one command to that session (its artifacts and journal)
-without changing the current session. A stopped session stays readable (`journal`,
-`shots`, `logs`, `report` but not `report serve`, `session show|outputs`) and refuses
-everything else with `session_stopped`; another target's flags are refused with `session_target_mismatch`.
-One session per machine store still applies: `session start` refuses a second one.
-A stopped session's journal never grows: a command that names it is journaled in the
-current session, if there is one.
+Keep device actions, including screenshots and recovery, inside the Autonom CLI so
+fallback choices and flow steps land in the session journal. Two shared places
+hold the details:
 
-On iOS, `--ui-backend auto` tries idb (its input still routed by `--ios-hid`, AXe
-included) and falls back to the bundled XCUITest runner when idb's tree is empty, has
-no usable root frame, or fails; the runner then serves both tree and input. An app
-session with `--app-id` and full Xcode are required for the optional runner; its first
-use builds and starts the helper. `--ui-backend xcuitest` selects it directly;
-`--ui-backend idb` isolates idb diagnosis. The option on `session start` persists the
-choice. `capabilities --probe` measures current UI readiness; without a recent read,
-`ui.accessibility` describes installed tooling only.
+- `mobile-session` — `--session-id`, stopped sessions that stay readable
+  (`session_stopped`, `session_target_mismatch`) and `session launch --activity`.
+- `mobile-screen` — `--ui-backend auto|xcuitest|idb`, `capabilities --probe`,
+  `stale_ui_element`, `ui_action_uncertain`, `display_geometry_unavailable` and
+  duplicate labels; also `docs/IOS_UI_RECOVERY.md` in the Autonom repository for
+  implementation details and the Reader regression flows.
 
-For duplicate labels use the observed identifier or add `--role button --mode exact`.
-A `stale_ui_element` refusal happened before input: refresh the tree and reselect.
-A `ui_action_uncertain` result means input may have happened: inspect the screen
-before doing anything else and never automatically repeat the mutation.
-A `display_geometry_unavailable` refusal must not be worked around with guessed scale.
-Screenshots remain `autonom screenshot` even when the tree is empty.
-
-Android launcher failures can be handled with
-`session launch <app> --activity <component>`; normal launch now resolves the
-launcher Activity automatically.
-Use before/after trees or screenshots to verify the actual result. Fallback choices
-and flow steps remain in the session journal. See `docs/IOS_UI_RECOVERY.md` in the
-Autonom repository for implementation details and the Reader regression flows.
+Check the actual result with before/after trees or screenshots, and use
+`autonom screenshot` even when the tree is empty.
 
 ## Related
 
+- `autonom` — the work loop
 - `mobile-session`, `mobile-screen`
 - `mobile-network` — inspect and mock the app's HTTP(S) traffic
 - `ios-project-setup` — scheme, simulator, and bundle-id conventions

@@ -7,7 +7,10 @@ effort: high
 
 # Flutter Testing
 
-Pick the narrowest layer that proves the behavior.
+Pick the narrowest layer that proves the behavior: narrow tests are fast and
+fail for one reason. The work is done when the highest-signal cases for the
+change (happy, boundary, failure, lifecycle, accessibility, platform) have
+tests that ran and passed.
 
 | Layer | Owns |
 | --- | --- |
@@ -24,14 +27,11 @@ python3 <marketplace-root>/scripts/flutter_exec.py --root . -- --version
 
 Read `references/testing-boundaries.md` when Flutter and native UI meet.
 
-## Loop
+## Approach
 
-1. Read the change, acceptance criteria, nearby tests, past flakes.
-2. Draft happy / boundary / failure / lifecycle / a11y / platform cases.
-3. Implement highest-signal missing tests first.
-4. Run, refine once from failures, then widen the suite.
-
-## Commands
+Read the change, acceptance criteria, nearby tests, and past flakes. Write the
+highest-signal missing tests first, run them, fix what the failures show, then
+widen the suite.
 
 ```bash
 flutter test test/path/to/test.dart
@@ -39,13 +39,13 @@ flutter test --plain-name "specific behavior"
 flutter test integration_test/app_test.dart -d <device-id>
 ```
 
-Use `flutter drive` only when the project’s driver/lab requires it.
+Use `flutter drive` only when the project's driver/lab requires it.
 
 ## Stability
 
-Prefer type/text/semantics/key finders. Avoid unbounded `pumpAndSettle` when
-animations or streams never idle. Control clocks, randomness, network, and
-storage.
+Flaky tests cost more than missing ones. Prefer type/text/semantics/key
+finders. Avoid unbounded `pumpAndSettle` when animations or streams never
+idle, since it hangs. Control clocks, randomness, network, and storage.
 
 ## Platform channels
 

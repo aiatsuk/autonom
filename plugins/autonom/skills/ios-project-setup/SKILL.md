@@ -8,10 +8,13 @@ model: inherit
 
 ## Purpose
 
-Establish **what this repository actually builds** before running anything. Every
-value below is discovered from the project, never assumed. Do not assert a "latest"
-or "recommended" Xcode, Swift, or deployment-target version; report what is
-declared.
+Establish what this repository actually builds before running anything, so the
+session installs the right `.app` under the right bundle id. Every value below is
+read from the project. Versions change and projects pin their own, so report the
+Xcode, Swift and deployment-target versions the project declares and do not call
+any of them "latest" or "recommended". The work is done when you can state the
+workspace or project, scheme, bundle id, destination UDID and built `.app` path.
+For build, run and evidence, continue with `ios-debugger-agent`.
 
 ## 1. Toolchain, as installed
 
@@ -97,7 +100,7 @@ A slimmed simulator uses about a quarter of the memory (`mobile-session`,
 3. Write `.autonom/slim-profile.json` (`write=.autonom/slim-profile.json` on
    the scan, then add your features to `need`); keep preset `minimal` unless
    a listed need says otherwise. State in two lines what was kept and what
-   was dropped on purpose.
+   was dropped on purpose, so a reader can judge the trade-off.
 4. Apply and check: `autonom devices boot --udid <UDID> --slim
    .autonom/slim-profile.json`, `autonom simulator slim verify`, then run the
    task. When something system-level fails on a slim simulator, suspect
@@ -120,16 +123,19 @@ app exposes them:
 An identifier is worth more than a label: it survives localization, so a selector
 built on it does not break when the app is translated.
 
-## Rules
+## Limits
 
-- Never hard-code an Xcode, Swift, or iOS version as "current".
-- Never modify signing settings, certificates, provisioning profiles, or
-  entitlements as a side effect of a build or test task.
-- Keep secrets out of logs: no keychain contents, API keys, or `.env` values.
-- Prefer the repository's existing build entry point over inventing a new one.
+- Signing settings, certificates, provisioning profiles and entitlements stay
+  untouched during a build or test task: changing them can break the team's
+  releases, and the task did not ask for it.
+- Keep secrets out of logs (keychain contents, API keys, `.env` values); logs get
+  shared.
+- Use the repository's existing build entry point; a second one produces binaries
+  the team does not ship.
 
 ## Related
 
 - `ios-debugger-agent` — build, run, and gather evidence
+- `autonom` — the work loop
 - `mobile-session`, `mobile-screen`
 - `project-router` — decide whether iOS skills are needed at all

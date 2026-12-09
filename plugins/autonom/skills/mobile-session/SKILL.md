@@ -8,12 +8,14 @@ model: inherit
 
 ## Purpose
 
-Give the agent a **single explicit target** and an artifact directory before UI,
-log, or network work. Prefer this skill over ad-hoc `adb` or `simctl` when testing
-or debugging.
+Give the agent one explicit target and an artifact directory before any UI, log or
+network work, so every screenshot, tree and log lands in one place and no action
+goes to the wrong device. Use this skill instead of ad-hoc `adb` or `simctl` when
+testing or debugging: raw tools leave no journal and no evidence directory.
 
-One verb set covers both platforms. `--serial` is an Android alias of
-`--target`.
+One verb set covers both platforms. `--serial` is an Android alias of `--target`.
+The work ends with a stopped session (`session stop`) and the artifacts it wrote
+under the session directory.
 
 ## CLI entrypoint
 
@@ -22,8 +24,8 @@ python3 <autonom-root>/scripts/autonom.py devices          # Android + iOS in on
 python3 <autonom-root>/scripts/autonom.py doctor           # what this machine can actually do
 ```
 
-Each device carries `running` (true when Booted / `device`), so you can tell a
-live target from a cold one without knowing each platform's wording. The
+Each device carries `running` (true when Booted / `device`), so a live target is
+told from a cold one without knowing each platform's wording. The
 Android listing also reports `avds` (bootable emulator images not yet started)
 and `avd_profiles` — each AVD's hardware profile, screen size and density, and
 API level read from its `config.ini` — so "the phone-sized emulator" is a
@@ -96,8 +98,8 @@ platform (`--log-stream` or `--setenv` on Android, `--activity` on iOS) is
 reported in a `flag_ignored_on_platform` warning, and `session uninstall`
 reports a failed uninstall as `ok: false`.
 
-Intent extras that start with `--` must be attached to the flag, or argparse
-reads them as options: `session launch com.example.app --arg=--es --arg=key=value`.
+Intent extras that start with `--` are attached to the flag, or argparse reads
+them as options: `session launch com.example.app --arg=--es --arg=key=value`.
 Argument mistakes come back as `error_code: usage_error` with the usage line.
 
 All commands print JSON. `session start` writes, **machine-globally** under
@@ -152,32 +154,36 @@ export AUTONOM_IDB_COMPANION=mac-farm-01:10882
 # or: --idb-host mac-farm-01 --idb-port 10882
 ```
 
-## Rules
+## Working rules
 
-1. If more than one target is ready, **always** pass `--target` (or `--serial` / `--udid`).
-   Ambiguity is an error listing the candidates, never a silent guess.
-2. Do not print signing secrets, tokens, or `.env` values while installing/launching.
-3. One session per investigation; stop when done so artifacts stay coherent.
-   `autonom session outputs` lists every followable file in the session dir
-   (device log stream, process output, network flows) with a `tail -f` hint
-   for a human's second terminal, plus the `metrics/` and `recordings/`
-   artifacts (`followable: false` for a binary, `directory: true` for an
-   Instruments `.trace`, with an `open` hint where the host has one).
-4. `session stop` tears down the log stream, recorder, and proxy best-effort,
-   then every process the session registered (the iOS log-stream writer, a
-   `canvas serve` pair, an idb companion its own idb calls started), and
-   reports each action under `teardown` — it never fails because teardown
-   failed. Every pid is signalled only once its registry row or its command
-   line shows it is still that process (a pid in a session file can be days
-   old); one `ps` cannot vouch for is skipped with `unverified_skipped`. A
-   companion it did not start is named in a `companion_left_running`
-   warning, never killed.
-5. If a session died without stopping, `autonom doctor` lists orphaned processes,
-   any device left pointing at a dead proxy, and any emulator still routed
-   through another session's *live* proxy (`device_attached_to_foreign_proxy`).
-6. After a launch, a clear or a deep link, do not `sleep`: wait for the first
-   screen itself, `ui wait --text "..." --timeout-ms 20000` (see `mobile-screen`,
-   "Waiting").
+- **Name the target.** When more than one target is ready, pass `--target` (or
+  `--serial` / `--udid`). Ambiguity is an error that lists the candidates, never a
+  silent guess, because a guess means taps on the wrong device.
+- **Keep secrets out of output.** Do not print signing secrets, tokens or `.env`
+  values while installing or launching; session logs and journals are shared.
+- **One session per investigation, stopped when done**, so the artifacts stay
+  coherent. `autonom session outputs` lists every followable file in the session
+  dir (device log stream, process output, network flows) with a `tail -f` hint for
+  a human's second terminal, plus the `metrics/` and `recordings/` artifacts
+  (`followable: false` for a binary, `directory: true` for an Instruments
+  `.trace`, with an `open` hint where the host has one).
+- **`session stop` cleans up on a best effort.** It tears down the log stream,
+  recorder and proxy, then every process the session registered (the iOS
+  log-stream writer, a `canvas serve` pair, an idb companion its own idb calls
+  started), and reports each action under `teardown`; it never fails because
+  teardown failed. A pid in a session file can be days old, so each pid is
+  signalled only once its registry row or its command line shows it is still that
+  process; one `ps` cannot vouch for is skipped with `unverified_skipped`. A
+  companion it did not start is named in a `companion_left_running` warning and
+  left alone.
+- **A session that died without stopping** shows up in `autonom doctor`, which
+  lists orphaned processes, any device left pointing at a dead proxy, and any
+  emulator still routed through another session's *live* proxy
+  (`device_attached_to_foreign_proxy`).
+- **After a launch, a clear or a deep link, do not `sleep`.** A fixed sleep is
+  either too short (flaky) or wastes time. Wait for the first screen itself with
+  `ui wait --text "..." --timeout-ms 20000` (see `mobile-screen`, "Waiting"). The
+  loop rules in the `autonom` skill apply to every action here.
 
 ## Failure codes worth knowing
 
@@ -194,50 +200,43 @@ export AUTONOM_IDB_COMPANION=mac-farm-01:10882
 | `simulator_must_be_shutdown` | `simulator keyboard pin` needs a shut-down simulator; pass `--value reboot=true` or shut it down first |
 | `simulator_data_not_found` | the simulator has no data directory yet — boot it once, or set `AUTONOM_CORESIMULATOR_DEVICES` |
 | `control_held` | someone else (a person in the Canvas, another agent) holds the device's control lease; nothing ran — wait for `control status` to show it free |
-| `control_generation_stale` | your lease was replaced (a person took over); acquire again, and never replay an input whose outcome you did not see |
+| `control_generation_stale` | your lease was replaced (a person took over); acquire again, and do not replay an input whose outcome you did not see (it may have landed) |
 | `control_lease_expired` | your lease ran out; renew before the expiry or acquire again |
 | `control_not_held` | you claimed a lease you do not hold (or there is none); acquire it, or drop the claim |
 
-## Backend recovery and explicit sessions
+## Explicit sessions and launch recovery
 
-Keep device actions inside the Autonom CLI, including screenshots and recovery.
+Keep device actions, including screenshots and recovery, inside the Autonom CLI so
+they land in the session journal.
+
 `--session-id <id>` binds one command to that session (its artifacts and journal)
 without changing the current session. A stopped session stays readable (`journal`,
-`shots`, `logs`, `report` but not `report serve`, `session show|outputs`) and refuses
-everything else with `session_stopped`; another target's flags are refused with `session_target_mismatch`.
-`session start` without `--alongside` still refuses a second one while the current
-session is live. A Canvas workspace (`autonom canvas`) starts one session per device
-it attaches with `session start --alongside --started-by canvas:<port>:<pid>`, or
-reuses the live session already on that target; those sessions never become current,
-and a command with `--serial X` / `--udid U` binds to the live session on that target,
-so its journal lands next to the Canvas's. `session stop --serial X` stops the session
-on X; detaching the device in the Canvas stops only sessions the Canvas started, and
-`session stop` never stops a workspace Canvas (it has no session owner).
-A stopped session's journal never grows: a command that names it is journaled in the
-current session, if there is one.
+`shots`, `logs`, `report` but not `report serve`, `session show|outputs`) and
+refuses everything else with `session_stopped`; another target's flags are refused
+with `session_target_mismatch`. A stopped session's journal never grows: a command
+that names it is journaled in the current session, if there is one.
 
-On iOS, `--ui-backend auto` tries idb (its input still routed by `--ios-hid`, AXe
-included) and falls back to the bundled XCUITest runner when idb's tree is empty, has
-no usable root frame, or fails; the runner then serves both tree and input. An app
-session with `--app-id` and full Xcode are required for the optional runner; its first
-use builds and starts the helper. `--ui-backend xcuitest` selects it directly;
-`--ui-backend idb` isolates idb diagnosis. The option on `session start` persists the
-choice. `capabilities --probe` measures current UI readiness; without a recent read,
-`ui.accessibility` describes installed tooling only.
-
-For duplicate labels use the observed identifier or add `--role button --mode exact`.
-A `stale_ui_element` refusal happened before input: refresh the tree and reselect.
-A `ui_action_uncertain` result means input may have happened: inspect the screen
-before doing anything else and never automatically repeat the mutation.
-A `display_geometry_unavailable` refusal must not be worked around with guessed scale.
-Screenshots remain `autonom screenshot` even when the tree is empty.
+`session start` without `--alongside` refuses a second session while the current
+one is live. A Canvas workspace (`autonom canvas`) starts one session per device it
+attaches with `session start --alongside --started-by canvas:<port>:<pid>`, or
+reuses the live session already on that target. Those sessions never become
+current, and a command with `--serial X` / `--udid U` binds to the live session on
+that target, so its journal lands next to the Canvas's. `session stop --serial X`
+stops the session on X; detaching the device in the Canvas stops only sessions the
+Canvas started, and `session stop` never stops a workspace Canvas (it has no
+session owner).
 
 Android launcher failures can be handled with
-`session launch <app> --activity <component>`; normal launch now resolves the
-launcher Activity automatically.
-Use before/after trees or screenshots to verify the actual result. Fallback choices
-and flow steps remain in the session journal. See `docs/IOS_UI_RECOVERY.md` in the
-Autonom repository for implementation details and the Reader regression flows.
+`session launch <app> --activity <component>`; a normal launch resolves the
+launcher Activity automatically. Check the real result with before/after trees or
+screenshots. Fallback choices and flow steps stay in the session journal.
+
+The iOS UI backends (`--ui-backend auto|xcuitest|idb`, the XCUITest runner,
+`capabilities --probe`) and the recovery refusals (`stale_ui_element`,
+`ui_action_uncertain`, `display_geometry_unavailable`, duplicate labels) live in
+`mobile-screen`, "iOS UI recovery (shared block)"; see also
+`docs/IOS_UI_RECOVERY.md` in the Autonom repository. Screenshots remain
+`autonom screenshot` even when the tree is empty.
 
 ## Several sessions and shared control
 
@@ -278,19 +277,19 @@ python3 <autonom-root>/scripts/autonom.py control release --serial emulator-5584
   operation_id}` only when a lease exists or a claim was given.
 - An agent lease lasts `--ttl` seconds (default 60, 5..3600): renew it during
   long work (a renew without `--ttl` keeps the lease's own TTL), or the next
-  action fails `control_lease_expired`. Never take
-  over a live holder: `--takeover` is refused for an agent holder
-  (`takeover_requires: "human"`) and `--kind human` is for people only. The
-  Canvas's Take over replaces an agent at once, and the agent's next action
-  fails `control_generation_stale`. The lease coordinates cooperating
-  processes of one user; it is not a security boundary, so never reuse a
-  holder id or generation you read from a refusal.
+  action fails `control_lease_expired`. A live holder is not taken over:
+  `--takeover` is refused for an agent holder (`takeover_requires: "human"`) and
+  `--kind human` is for people only. The Canvas's Take over replaces an agent at
+  once, and the agent's next action fails `control_generation_stale`. The lease
+  coordinates cooperating processes of one user and is not a security boundary,
+  so do not reuse a holder id or generation you read from a refusal: that would
+  act as someone else.
 - **A person in the Canvas takes control by their first input** on a device
   nobody holds. From then on unclaimed agent actions on that device are
   refused `control_held` until the person presses Hand back, the Canvas's
   idle timeout releases it (120 s by default) or the page is closed (the
-  lease expires within 30 s). Do not retry in a loop: poll `control status`
-  and continue once it reads `free`.
+  lease expires within 30 s). Retrying in a loop fights the person for the
+  device: poll `control status` and continue once it reads `free`.
 
 ## Slim simulators
 
@@ -359,7 +358,7 @@ autonom --serial emulator-5554 simulator push send --value delivery=shade --valu
   notifications <app_id>`.
 - Android `delivery=shade` only shows a notification (owned by the shell; the
   app's code does not run, a tap opens nothing). Use it for how a
-  notification looks, never as proof the app handles pushes.
+  notification looks, not as proof the app handles pushes.
 - A silent push cannot be tested on the iOS Simulator: simctl refuses one that
   shows nothing (`push_not_delivered`, `reason: no_visible_content`) or takes
   it unconfirmed (`push_silent_unconfirmed`); test it on Android.
@@ -368,7 +367,8 @@ autonom --serial emulator-5554 simulator push send --value delivery=shade --valu
 
 ## Related skills
 
-- `mobile-screen` — UI tree, find, tap, screenshot
+- `autonom` — the work loop that applies to every action
+- `mobile-screen` — UI tree, find, tap, screenshot, iOS UI recovery
 - `mobile-network` — HTTP(S) capture and mocking
 - `ios-debugger-agent` / `android-debugger-agent` — build-and-run workflows
 - `project-router` — when to load runtime skills at all
