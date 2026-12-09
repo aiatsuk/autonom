@@ -239,6 +239,13 @@ cached); a read then takes tens of milliseconds instead of the ~2 s of
   `android_helper_unavailable` instead of falling back.
 - A screen that never goes idle (an animation, a video, a timer) is still
   read through the helper, marked `settled: false`, instead of `ui_not_idle`.
+- **Popups.** Through the helper the tree also lists the app's popups that
+  do not take focus (the text-selection menu with Cut, Copy and Paste, a
+  dropdown, a Compose `Popup`) after the app's nodes, so `ui tap --text
+  Copy` works. On API 37 the system draws the text-selection menu in another
+  process and its items cannot be read: `signals.dialog` names the popup
+  with no buttons; take a screenshot and tap by coordinates. uiautomator
+  reads the active window only.
 - **Free the device for other tools.** While it runs, the helper holds the
   device's UiAutomation, which uiautomator2, Appium, instrumentation tests
   and a raw `uiautomator dump` need too. It stops by itself after 2 minutes
