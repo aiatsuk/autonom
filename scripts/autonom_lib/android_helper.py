@@ -194,10 +194,13 @@ TIMEOUTS_S = {
     "read": 8.0, "display": 8.0, "screenshot": 8.0,
     "tap": 8.0, "long_press": 8.0, "swipe": 8.0, "key": 8.0,
     "type": 12.0, "set_text": 12.0,
+    "clipboard_set": 8.0, "clipboard_get": 8.0,
 }
 DEFAULT_TIMEOUT_S = 8.0
 INPUT_OPS = frozenset({"tap", "long_press", "swipe", "key", "type", "set_text"})
-READ_OPS = frozenset({"read", "display", "screenshot"})
+# A read left unanswered is sent once more to a restarted helper; any other
+# op (an input, `clipboard_set`) is never sent twice.
+READ_OPS = frozenset({"read", "display", "screenshot", "clipboard_get"})
 
 ROOT_DEVICES = "devices"
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")

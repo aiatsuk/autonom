@@ -19,6 +19,7 @@ Autonom state directory: see `scripts/autonom_lib/android_helper_build.py`.
 | `TreeXml.java` | `uiautomator dump`-compatible XML of the active window, the windows list |
 | `Input.java` | touches, keys, typing and set-text |
 | `Shot.java` | JPEG screenshots scaled to a long edge |
+| `Clipboard.java` | the device clipboard through the clipboard service, as the shell user |
 | `HelperError.java` | a failure with a protocol error code |
 
 ## Start
@@ -69,7 +70,19 @@ reply `{"id": "<same>", "ok": true, ...}` or
 | `type` | `text` | `performed`, `method` (`keys`, `set_text`, `mixed`), `text_after`, `complete` |
 | `set_text` | `text`, `expect_bounds` [l,t,r,b] | `performed`, `text_after`, `complete` |
 | `screenshot` | `max_edge` 1000, `quality` 80 | `format: "jpeg"`, `width`, `height`, `screen_width`, `screen_height`, `data_base64` |
+| `clipboard_set` | `text` | `performed`, `matches` (the clipboard read back equals `text`; null with `read_error` when it could not be read) |
+| `clipboard_get` | — | `text` (null when the clipboard is empty or holds no text) |
 | `quit` | — | ok, then the process exits |
+
+**Clipboard.** `clipboard_set` and `clipboard_get` call the hidden `IClipboard`
+service as `com.android.shell`, which may write the clipboard and, holding
+`READ_CLIPBOARD_IN_BACKGROUND`, read it from the background on Android 10 and
+later. They do not need UiAutomation and do not settle, though the helper
+serves no request while another UiAutomation user holds the device. They act
+on user 0, as an emulator's foreground user is. The set text is never
+echoed in a reply or the log. Failures: `clipboard_unsupported` (no service,
+or an `IClipboard` signature the helper does not know: the message names it),
+`clipboard_denied` (the service refused the shell), `clipboard_failed`.
 
 **Settle block.** `tap`, `long_press`, `swipe` and `key` settle by default.
 Every limit counts from the end of the input, and the whole settle ends

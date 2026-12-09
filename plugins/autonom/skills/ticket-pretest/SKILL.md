@@ -201,13 +201,16 @@ autonom pretest check end chk-1 --verdict pass --note "3 results, first is Blue 
   the device before the next check (network online, mocks removed, appearance
   and text size back, app relaunched). A leftover offline switch or mock turns
   every later check into a false failure.
-- Clipboard (a "Copy" button, a shared link): on Android
-  `simulator clipboard get` is refused with `clipboard_unavailable`, because
-  Android 10 and later do not let a shell read the clipboard. Paste instead:
-  tap a text field, long-press it, tap Paste (`ui tap --text 'Paste'`), then
-  read the pasted text with `ui find --text '<expected>'`. Use a field whose
-  content you may change, and clear it afterwards. On iOS
-  `simulator clipboard get` reads the Simulator clipboard directly.
+- Clipboard (a "Copy" button, a shared link): `simulator clipboard get` reads
+  the clipboard and `simulator clipboard set --text '<text>'` writes it, on
+  iOS through the Simulator and on Android through the on-device helper (it
+  runs as the shell user, which Android 10 and later still let read the
+  clipboard). Reading back after the app copied proves the copy. Only when
+  `get` answers `clipboard_unavailable` (the helper cannot run; its `reason`
+  says why), paste instead: tap a text field, long-press it, tap Paste
+  (`ui tap --text 'Paste'`), then read the pasted text with
+  `ui find --text '<expected>'`. Use a field whose content you may change,
+  and clear it afterwards.
 - App language on iOS: set it for one launch with launch arguments, e.g.
   `autonom session launch com.example.app --fresh --arg=-AppleLanguages --arg='(ru)' --arg=-AppleLocale --arg=ru_RU`
   (the `=` form keeps a value that starts with `-` from being read as a flag).
@@ -513,7 +516,7 @@ counted.
 | `evidence_ref_unknown` | a ref does not resolve | list the artifacts and use the real id |
 | `pretest_finalized` | the pre-test is packed | use `review more-checks` or `rerun` |
 | `race_needs_count` | `check end --verdict pass` on a `double-tap` check without `--observed-count` | count the requests (`network requests list`) and pass `--observed-count N`, or end `inconclusive` |
-| `clipboard_unavailable` | Android does not let a shell read the clipboard | paste into a text field and read it with `ui find` (step 4) |
+| `clipboard_unavailable` | the Android helper cannot read the clipboard (`reason` says why) | `ui helper status`; or paste into a text field and read it with `ui find` (step 4) |
 | `no_active_pretest` / `pretest_already_active` | none active / one already active | `pretest list`, then `start` or `stop` |
 | `pretest_damaged` | the active pre-test's `pretest.json` cannot be read | `pretest status` shows `status: damaged` and the reason; `pretest stop --force` (or restore the file) |
 | `check_not_ended` | `check amend` on a check that is not ended yet | end it with `check end` first |
