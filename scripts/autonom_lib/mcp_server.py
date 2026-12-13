@@ -329,8 +329,9 @@ TOOLS: tuple[Tool, ...] = (
                   "hold_ms": {"type": "integer", "description": "Hold this many ms (a long "
                                                                 "press); left out, a plain tap."},
                   **_AFTER}), _tap),
-    Tool("type_text", "Type at the cursor of the focused field (tap it first); a `! "
-                      "no_focused_field` reply line means no field had focus.",
+    Tool("type_text", "Type at the cursor of the focused field (tap it first); a "
+                      "`no_focused_field` reply (a `!` line or an error) means no "
+                      "field had focus.",
          _schema({**_TARGET, "value": {"type": "string"},
                   "sensitive": {"type": "boolean", "description": "A credential: keep it out "
                                                                   "of replies and artifacts."},

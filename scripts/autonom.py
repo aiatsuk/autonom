@@ -2687,8 +2687,9 @@ def cmd_logs_tail(args: argparse.Namespace) -> int:
         "ok": True,
         "count": len(entries),
         # what the cut to --max-lines left out: `truncated` says older matching
-        # lines exist, `total_matched` how many matched (at least that many
-        # when an iOS stream file held more than the read window)
+        # lines were left out (or, when an iOS stream file held more than the
+        # read window, that its older lines were not searched), `total_matched`
+        # how many matched (at least that many in that iOS case)
         "total_matched": detail.get("total_matched", len(entries)),
         "truncated": bool(detail.get("truncated", False)),
         "lines": entries,
