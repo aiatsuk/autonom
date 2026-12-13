@@ -281,10 +281,13 @@ def tail_logcat_detailed(
 
     if pattern:
         lines = [line for line in lines if pattern.search(line)]
+    total_matched = len(lines)
     if max_lines > 0:
         lines = lines[-max_lines:]
     return {
         "entries": [{"line": line} for line in lines],
+        "total_matched": total_matched,
+        "truncated": total_matched > len(lines),
         "warnings": list(plan["warnings"]) if plan else [],
         "filter": plan["filter"] if plan else None,
         "uid": plan["uid"] if plan else None,
@@ -971,14 +974,13 @@ def ios_line_filter(target: Target, package: str | None = None, *,
     return lambda line: not ios_simctl.is_log_noise(line)
 
 
-def _read_tail(path: Path, max_lines: int,
-               keep: Callable[[str], bool] | None = None) -> list[str]:
-    """The last `max_lines` lines of `path` (newlines stripped) that `keep`
-    accepts. Filtering while reading matters for a session's stream file:
-    it holds every same-named app's records, and the app's own may be few
-    among the last lines."""
+def _read_tail_counted(path: Path, max_lines: int,
+                       keep: Callable[[str], bool] | None = None) -> tuple[list[str], int]:
+    """`_read_tail` plus how many lines `keep` accepted in all, so a caller
+    can tell that the bounded window dropped older ones."""
     if not path.exists():
-        return []
+        return [], 0
+    seen = 0
     with path.open("r", encoding="utf-8", errors="replace") as handle:
         # Debug sessions produce modest files; a bounded deque keeps memory flat.
         from collections import deque
@@ -986,7 +988,20 @@ def _read_tail(path: Path, max_lines: int,
         lines = (line.rstrip("\n") for line in handle)
         if keep is not None:
             lines = (line for line in lines if keep(line))
-        return list(deque(lines, maxlen=max(1, max_lines)))
+        window: deque[str] = deque(maxlen=max(1, max_lines))
+        for line in lines:
+            seen += 1
+            window.append(line)
+        return list(window), seen
+
+
+def _read_tail(path: Path, max_lines: int,
+               keep: Callable[[str], bool] | None = None) -> list[str]:
+    """The last `max_lines` lines of `path` (newlines stripped) that `keep`
+    accepts. Filtering while reading matters for a session's stream file:
+    it holds every same-named app's records, and the app's own may be few
+    among the last lines."""
+    return _read_tail_counted(path, max_lines, keep)[0]
 
 
 def tail_ios_detailed(
@@ -1031,8 +1046,10 @@ def tail_ios_detailed(
         return not wanted or ios_simctl.log_line_matches(
             line, wanted, executable=executable, bundle_path=bundle_path, uuids=uuids)
 
+    window_dropped = 0
     if stream_path and stream_path.exists():
-        lines = _read_tail(stream_path, max_lines * 4, ours)
+        lines, seen = _read_tail_counted(stream_path, max_lines * 4, ours)
+        window_dropped = seen - len(lines)
     else:
         args = ["spawn", target.target_id, "log", "show",
                 "--style", "ndjson", "--last", f"{int(since_seconds or 30)}s"]
@@ -1050,10 +1067,15 @@ def tail_ios_detailed(
 
     if pattern:
         lines = [line for line in lines if pattern.search(line)]
+    # With a stream file, lines older than the read window (4 x max_lines)
+    # were never matched against --grep, so the count is a lower bound then.
+    total_matched = len(lines)
     if max_lines > 0:
         lines = lines[-max_lines:]
     detail: dict[str, Any] = {
         "entries": [{"line": _compact_ndjson(line)} for line in lines],
+        "total_matched": total_matched,
+        "truncated": total_matched > len(lines) or window_dropped > 0,
         "warnings": warnings,
         "filter": None,
         "executable": executable,

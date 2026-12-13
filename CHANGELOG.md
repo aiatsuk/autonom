@@ -7,6 +7,34 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+## [0.40.2] - 2026-12-13
+
+### Changed
+
+- **The `steps` tool and the act-and-wait recipe show an example that works on
+  both platforms.** The example selects by `visibleText` (the label, wherever
+  the platform keeps it) and no longer ends in `"back"`, which iOS refuses.
+  The tool description now says that step selectors match the whole value,
+  while the `tap` tool matches a part, and that `"back"` is Android only. The
+  `ui do` hints and its docstring use the same form.
+- **The MCP tool list says what a parameter means where a wrong guess costs a
+  call.** `screen.max_nodes` (default 200), `tap` `x` / `y` / `hold_ms` and
+  `swipe` `from` / `to` (Android pixels, iOS points), `type_text` (the
+  `! no_focused_field` reply line), `key` (the iOS key names and HID code) and
+  `wait.timeout_ms` (the defaults) each gain one short description.
+- **The "N more" line names the flag in both forms.** It reads `(whole screen:
+  --screen, or whole_screen on the MCP tools)`, so a model that only has the
+  MCP tools no longer reaches for a CLI flag.
+
+### Added
+
+- **`logs tail` and `crash show` say when they cut their output.** `logs tail`
+  adds `total_matched` (lines that matched before the cut to `--max-lines`)
+  and `truncated`; on iOS with a session's stream file the count is a lower
+  bound when the file held more than four times `--max-lines`. `crash show`
+  adds `preview_truncated` and `lines_total` next to its 100-line `preview`.
+  All four keys are additive.
+
 ## [0.40.1] - 2026-12-09
 
 ### Fixed

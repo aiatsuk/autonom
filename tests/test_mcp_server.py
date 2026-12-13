@@ -104,6 +104,43 @@ class ProtocolTests(ServerCase):
                 self.assertLessEqual(set(schema.get("required", [])), set(schema["properties"]))
                 self.assertGreater(len(tool["description"]), 20)
 
+    def listed_tools(self) -> dict:
+        tools = self.server.handle(request(1, "tools/list"))["result"]["tools"]
+        return {tool["name"]: tool for tool in tools}
+
+    def test_the_steps_example_works_on_both_platforms(self) -> None:
+        description = self.listed_tools()["steps"]["description"]
+        self.assertIn('{"visibleText": "Profile"}', description)
+        self.assertNotIn('"text"', description)
+        self.assertIn("whole value", description)
+        # "back" is named only as the Android-only step, not used in the example
+        self.assertIn('"back" is Android only', description)
+        example = description[description.index("Example: ") + len("Example: "):].rstrip(".")
+        self.assertEqual(json.loads(example)[0], {"tapOn": {"visibleText": "Profile"}})
+        self.assertNotIn("back", example)
+
+    def test_the_parameters_that_need_a_unit_or_a_default_say_it(self) -> None:
+        tools = self.listed_tools()
+
+        def described(tool: str, name: str) -> str:
+            return tools[tool]["inputSchema"]["properties"][name]["description"]
+
+        self.assertIn("200", described("screen", "max_nodes"))
+        for name in ("x", "y"):
+            self.assertIn("iOS points", described("tap", name))
+        self.assertIn("long press", described("tap", "hold_ms"))
+        for name in ("from", "to"):
+            self.assertIn("iOS points", described("swipe", name))
+        self.assertIn("5000", described("wait", "timeout_ms"))
+        self.assertIn("10000", described("wait", "timeout_ms"))
+        self.assertIn("no_focused_field", tools["type_text"]["description"])
+        self.assertIn("SIDE_BUTTON", tools["key"]["description"])
+        for tool in tools.values():
+            for name, spec in tool["inputSchema"]["properties"].items():
+                if "description" in spec:
+                    with self.subTest(tool=tool["name"], parameter=name):
+                        self.assertLess(len(spec["description"]), 200)
+
     def test_notifications_get_no_answer_and_ping_gets_an_empty_one(self) -> None:
         self.assertIsNone(self.server.handle({"jsonrpc": "2.0",
                                               "method": "notifications/initialized"}))

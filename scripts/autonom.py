@@ -2686,6 +2686,11 @@ def cmd_logs_tail(args: argparse.Namespace) -> int:
     payload: dict[str, Any] = {
         "ok": True,
         "count": len(entries),
+        # what the cut to --max-lines left out: `truncated` says older matching
+        # lines exist, `total_matched` how many matched (at least that many
+        # when an iOS stream file held more than the read window)
+        "total_matched": detail.get("total_matched", len(entries)),
+        "truncated": bool(detail.get("truncated", False)),
         "lines": entries,
         **target.identity(),
     }
@@ -3137,6 +3142,9 @@ def cmd_crash_list(args: argparse.Namespace) -> int:
     )
 
 
+CRASH_PREVIEW_LINES = 100
+
+
 def cmd_crash_show(args: argparse.Namespace) -> int:
     target = _target(args)
     text = device_state.crash_show(target, args.name)
@@ -3146,7 +3154,10 @@ def cmd_crash_show(args: argparse.Namespace) -> int:
         out = session_mod.artifact_path(current, "crashes", f"{args.name}.txt")
         out.write_text(text, encoding="utf-8")
         payload["saved"] = str(out)
-    payload["preview"] = "\n".join(text.splitlines()[:100])
+    all_lines = text.splitlines()
+    payload["preview"] = "\n".join(all_lines[:CRASH_PREVIEW_LINES])
+    payload["preview_truncated"] = len(all_lines) > CRASH_PREVIEW_LINES
+    payload["lines_total"] = len(all_lines)
     return emit(payload, as_json=True)
 
 

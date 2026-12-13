@@ -79,7 +79,7 @@ class ActionTextTests(unittest.TestCase):
         many = {**OBSERVED, "changes": {"added": 30, "removed": 0, "changed": 0,
                                         "lines": [f"+ n{i}" for i in range(20)]}}
         self.assertEqual(brief.action("ui tap", many).splitlines()[-1],
-                         "... 10 more (--screen for the whole screen)")
+                         "... 10 more (whole screen: --screen, or whole_screen on the MCP tools)")
 
     def test_a_reply_without_observe_is_one_line(self) -> None:
         self.assertEqual(brief.action("ui tap", {"ok": True, "x": 1, "y": 2, "ref": None}),
