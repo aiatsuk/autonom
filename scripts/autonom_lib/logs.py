@@ -977,7 +977,8 @@ def ios_line_filter(target: Target, package: str | None = None, *,
 def _read_tail_counted(path: Path, max_lines: int,
                        keep: Callable[[str], bool] | None = None) -> tuple[list[str], int]:
     """`_read_tail` plus how many lines `keep` accepted in all, so a caller
-    can tell that the bounded window dropped older ones."""
+    can tell that the bounded window dropped older ones. A `max_lines` of 0
+    or less keeps every line, as `--max-lines 0` does on the other paths."""
     if not path.exists():
         return [], 0
     seen = 0
@@ -988,7 +989,7 @@ def _read_tail_counted(path: Path, max_lines: int,
         lines = (line.rstrip("\n") for line in handle)
         if keep is not None:
             lines = (line for line in lines if keep(line))
-        window: deque[str] = deque(maxlen=max(1, max_lines))
+        window: deque[str] = deque(maxlen=max_lines if max_lines > 0 else None)
         for line in lines:
             seen += 1
             window.append(line)

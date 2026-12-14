@@ -25,6 +25,19 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 - **The "N more" line names the flag in both forms.** It reads `(whole screen:
   --screen, or whole_screen on the MCP tools)`, so a model that only has the
   MCP tools no longer reaches for a CLI flag.
+- **`mobile-screen` no longer tells an agent to act on refs.** No verb, tool
+  or Flow selector takes a ref (`n5`), so step 5 of its loop now says a ref
+  names a node in one outline only and to act with `--text`, `--desc`,
+  `--resource-id` or `visibleText` instead.
+- **Stated counts match the repository.** AGENTS.md no longer gives a stale
+  test count for the unittest suite, and the plugin README says 25 skills.
+
+### Fixed
+
+- **`logs tail --max-lines 0` on an iOS session's stream file returns every
+  line.** It read one line and reported a cut (`total_matched=1`,
+  `truncated=true`); like the Android and `log show` paths, 0 now means no
+  limit, with true counts.
 
 ### Added
 

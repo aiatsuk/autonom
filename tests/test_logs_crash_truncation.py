@@ -72,6 +72,15 @@ class ReadTailCountedTests(unittest.TestCase):
             self.assertEqual(logs._read_tail(path, 4), ["6", "7", "8", "9"])
             self.assertEqual(logs._read_tail_counted(path.with_name("none"), 4), ([], 0))
 
+    def test_no_limit_keeps_every_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "stream.ndjson"
+            path.write_text("".join(f"{i}\n" for i in range(10)), encoding="utf-8")
+            for limit in (0, -1):
+                with self.subTest(max_lines=limit):
+                    self.assertEqual(logs._read_tail_counted(path, limit),
+                                     ([str(i) for i in range(10)], 10))
+
 
 class IosTailTests(unittest.TestCase):
     def tail(self, count: int, **kwargs) -> dict:
@@ -90,6 +99,30 @@ class IosTailTests(unittest.TestCase):
     def test_log_show_within_the_limit_is_not_a_cut(self) -> None:
         detail = self.tail(5, max_lines=5)
         self.assertEqual((detail["total_matched"], detail["truncated"]), (5, False))
+
+
+class IosStreamFileTailTests(unittest.TestCase):
+    def tail(self, count: int, **kwargs) -> dict:
+        with tempfile.TemporaryDirectory() as tmp:
+            stream = Path(tmp) / "stream.ndjson"
+            stream.write_text("".join(f"line {i}\n" for i in range(count)), encoding="utf-8")
+            with mock.patch.object(logs, "_stream_record", return_value=None), \
+                    mock.patch.object(logs, "app_identity", return_value=(None, None, set())), \
+                    mock.patch.object(ios_simctl, "is_log_noise", return_value=False), \
+                    mock.patch.object(ios_simctl, "run_simctl",
+                                      side_effect=AssertionError("log show must not run")):
+                return logs.tail_ios_detailed(IOS_TARGET, stream_path=stream, **kwargs)
+
+    def test_no_limit_reads_the_whole_file_and_is_not_a_cut(self) -> None:
+        detail = self.tail(7, max_lines=0)
+        self.assertEqual([entry["line"] for entry in detail["entries"]],
+                         [f"line {i}" for i in range(7)])
+        self.assertEqual((detail["total_matched"], detail["truncated"]), (7, False))
+
+    def test_a_limit_still_cuts_and_says_so(self) -> None:
+        detail = self.tail(7, max_lines=1)
+        self.assertEqual([entry["line"] for entry in detail["entries"]], ["line 6"])
+        self.assertEqual((detail["total_matched"], detail["truncated"]), (4, True))
 
 
 class CommandPayloadTests(unittest.TestCase):

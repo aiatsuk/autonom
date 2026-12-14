@@ -1,6 +1,6 @@
 # Autonom plugin payload
 
-This package contains 24 portable skills for testing and debugging mobile apps
+This package contains 25 portable skills for testing and debugging mobile apps
 on Android and the iOS Simulator. Start with the `autonom` skill, then use
 `project-router` to select the skills for your app and task.
 
