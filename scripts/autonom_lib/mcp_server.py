@@ -315,12 +315,23 @@ TOOLS: tuple[Tool, ...] = (
          _schema({**_TARGET,
                   "interactable": {"type": "boolean", "description": "Only nodes that take "
                                                                      "input."},
-                  "max_nodes": {"type": "integer"}}), _screen),
+                  "max_nodes": {"type": "integer", "description": "Most nodes to list (200); "
+                                                                  "raise it when the reply "
+                                                                  "says more are not listed."}}),
+         _screen),
     Tool("tap", "Tap a node by text, desc or id (or a point by x and y); hold_ms for a long "
                 "press. The reply says what changed on the screen.",
-         _schema({**_TARGET, **_SELECTOR, "x": {"type": "integer"}, "y": {"type": "integer"},
-                  "hold_ms": {"type": "integer"}, **_AFTER}), _tap),
-    Tool("type_text", "Type into the focused field.",
+         _schema({**_TARGET, **_SELECTOR,
+                  "x": {"type": "integer", "description": "Screen x: Android pixels, iOS "
+                                                          "points."},
+                  "y": {"type": "integer", "description": "Screen y: Android pixels, iOS "
+                                                          "points."},
+                  "hold_ms": {"type": "integer", "description": "Hold this many ms (a long "
+                                                                "press); left out, a plain tap."},
+                  **_AFTER}), _tap),
+    Tool("type_text", "Type at the cursor of the focused field (tap it first); a "
+                      "`no_focused_field` reply (a `!` line or an error) means no "
+                      "field had focus.",
          _schema({**_TARGET, "value": {"type": "string"},
                   "sensitive": {"type": "boolean", "description": "A credential: keep it out "
                                                                   "of replies and artifacts."},
@@ -332,12 +343,13 @@ TOOLS: tuple[Tool, ...] = (
     Tool("swipe", "Swipe from one point to another ([x, y] each), e.g. to scroll.",
          _schema({**_TARGET,
                   "from": {"type": "array", "items": {"type": "number"}, "minItems": 2,
-                           "maxItems": 2},
+                           "maxItems": 2, "description": "[x, y]: Android pixels, iOS points."},
                   "to": {"type": "array", "items": {"type": "number"}, "minItems": 2,
-                         "maxItems": 2},
+                         "maxItems": 2, "description": "[x, y]: Android pixels, iOS points."},
                   "seconds": {"type": "number", "description": "Duration (0.3)."}, **_AFTER},
                  ("from", "to")), _swipe),
-    Tool("key", "Press a key: Android BACK, HOME, ENTER and other key names; iOS HOME, LOCK.",
+    Tool("key", "Press a key: Android key names (BACK, HOME, ENTER, ...) or numbers; iOS HOME, "
+                "LOCK, SIDE_BUTTON, SIRI, APPLE_PAY or a numeric HID code.",
          _schema({**_TARGET, "key": {"type": "string"}, **_AFTER}, ("key",)), _key),
     Tool("wait",
          "Wait instead of sleeping, for exactly one thing: a node by text, desc or id (gone: "
@@ -348,11 +360,15 @@ TOOLS: tuple[Tool, ...] = (
                   "request": {"type": "string", "description": "Path or URL glob, e.g. "
                                                                "*/v1/orders*."},
                   "method": {"type": "string"}, "status": {"type": "integer"},
-                  "timeout_ms": {"type": "integer"}}), _wait),
+                  "timeout_ms": {"type": "integer", "description": "How long to wait in ms "
+                                                                   "(5000 for a node or "
+                                                                   "settled, 10000 for a "
+                                                                   "request)."}}), _wait),
     Tool("steps",
          "Run several Flow v1 steps you already know in one call; stops at the first failing "
-         'step. Example: [{"tapOn": {"text": "Profile"}}, {"assertVisible": {"text": "Sign '
-         'out"}}, "back"].',
+         'step. Selectors match the whole value (tap matches a part); visibleText finds the '
+         'label on both platforms; "back" is Android only. Example: [{"tapOn": {"visibleText": '
+         '"Profile"}}, {"assertVisible": {"visibleText": "Sign out"}}].',
          _schema({**_TARGET, "steps": {"type": "array", "items": {}},
                   "whole_screen": _AFTER["whole_screen"]}, ("steps",)), _steps),
     Tool("screenshot", "Take a screenshot on its own (an action's shot is cheaper). Replies "

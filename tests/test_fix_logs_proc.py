@@ -298,6 +298,35 @@ class AndroidLogFilterCliTests(CliCase):
         uid_calls = [call for call in self.adb_calls() if "--uid=10123" in call]
         self.assertEqual(len(uid_calls), 1, self.adb_calls())
 
+    def test_a_cut_to_max_lines_says_what_it_left_out(self) -> None:
+        self.write_state(**UID_STATE)
+        code, payload = self.android("logs", "tail", "--package", "com.example.app",
+                                     "--since", "0", "--max-lines", "2")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual([entry["line"] for entry in payload["lines"]], EXPECTED_UID_LINES[-2:])
+        self.assertEqual((payload["count"], payload["total_matched"], payload["truncated"]),
+                         (2, len(EXPECTED_UID_LINES), True))
+
+    def test_an_uncut_tail_says_so_too(self) -> None:
+        self.write_state(**UID_STATE)
+        code, payload = self.android("logs", "tail", "--package", "com.example.app",
+                                     "--since", "0")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["count"], payload["total_matched"], payload["truncated"]),
+                         (len(EXPECTED_UID_LINES),) * 2 + (False,))
+
+    def test_total_matched_counts_the_lines_that_matched_the_grep(self) -> None:
+        self.write_state(**UID_STATE)
+        code, payload = self.android("logs", "tail", "--package", "com.example.app",
+                                     "--since", "0", "--grep", ".", "--max-lines", "1")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["count"], payload["truncated"]), (1, True))
+        self.assertEqual(payload["total_matched"], len(EXPECTED_UID_LINES))
+        code, payload = self.android("logs", "tail", "--package", "com.example.app",
+                                     "--since", "0", "--grep", "no-such-text-anywhere")
+        self.assertEqual((code, payload["count"], payload["total_matched"],
+                          payload["truncated"]), (0, 0, 0, False))
+
     def test_old_api_with_the_app_running_degrades_to_pid_and_says_so(self) -> None:
         self.write_state(**{**UID_STATE, "getprop": {"ro.build.version.sdk": "29"},
                             "pidof": {"com.example.app": "4242"}})

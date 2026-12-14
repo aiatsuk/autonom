@@ -729,6 +729,22 @@ class InlineLoadTests(unittest.TestCase):
         self.assertTrue(caught.exception.hint)
         return caught.exception
 
+    def test_the_examples_in_the_hints_and_the_steps_tool_load(self) -> None:
+        """The shown examples select by `visibleText` (a label on both
+        platforms) and must be accepted as the short selector form, exact."""
+        for data in ('[{"tapOn":{"visibleText":"General"}},'
+                     '{"assertVisible":{"visibleText":"About"}}]',
+                     '[{"tapOn": {"visibleText": "Profile"}}, '
+                     '{"assertVisible": {"visibleText": "Sign out"}}]'):
+            with self.subTest(data=data):
+                steps = inline.load(data).flow.steps
+                self.assertEqual([step.command for step in steps], ["tapOn", "assertVisible"])
+                for step in steps:
+                    self.assertEqual(step.args["selector"].match, "exact")
+                    self.assertEqual(list(step.args["selector"].fields), ["visible_text"])
+        self.assertNotIn('"text"', inline.HINT)
+        self.assertIn("visibleText", inline.HINT)
+
     def test_json_and_yaml_build_the_same_steps(self) -> None:
         from_json = inline.load('[{"tapOn":{"text":"General","timeoutMs":500}},'
                                 '{"assertVisible":"About"},"back",'

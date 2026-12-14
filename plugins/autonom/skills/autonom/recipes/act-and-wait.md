@@ -57,7 +57,7 @@ changes: +2 -1 ~0
 ## Several known steps in one call
 
 ```bash
-echo '[{"tapOn":{"text":"Profile"}},{"assertVisible":{"text":"Sign out"}},"back"]' | autonom ui do
+echo '[{"tapOn":{"visibleText":"Profile"}},{"assertVisible":{"visibleText":"Sign out"}}]' | autonom ui do
 ```
 
 Flow v1 steps, exact selectors, each assertion waits by itself, stops at the

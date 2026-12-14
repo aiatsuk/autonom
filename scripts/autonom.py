@@ -2686,6 +2686,12 @@ def cmd_logs_tail(args: argparse.Namespace) -> int:
     payload: dict[str, Any] = {
         "ok": True,
         "count": len(entries),
+        # what the cut to --max-lines left out: `truncated` says older matching
+        # lines were left out (or, when an iOS stream file held more than the
+        # read window, that its older lines were not searched), `total_matched`
+        # how many matched (at least that many in that iOS case)
+        "total_matched": detail.get("total_matched", len(entries)),
+        "truncated": bool(detail.get("truncated", False)),
         "lines": entries,
         **target.identity(),
     }
@@ -3138,6 +3144,9 @@ def cmd_crash_list(args: argparse.Namespace) -> int:
     )
 
 
+CRASH_PREVIEW_LINES = 100
+
+
 def cmd_crash_show(args: argparse.Namespace) -> int:
     target = _target(args)
     text = device_state.crash_show(target, args.name)
@@ -3147,7 +3156,10 @@ def cmd_crash_show(args: argparse.Namespace) -> int:
         out = session_mod.artifact_path(current, "crashes", f"{args.name}.txt")
         out.write_text(text, encoding="utf-8")
         payload["saved"] = str(out)
-    payload["preview"] = "\n".join(text.splitlines()[:100])
+    all_lines = text.splitlines()
+    payload["preview"] = "\n".join(all_lines[:CRASH_PREVIEW_LINES])
+    payload["preview_truncated"] = len(all_lines) > CRASH_PREVIEW_LINES
+    payload["lines_total"] = len(all_lines)
     return emit(payload, as_json=True)
 
 
@@ -9082,7 +9094,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = logs_sub.add_parser("tail", help="tail recent logs", parents=[target_flags])
     p.add_argument("--package", help="filter by package / bundle id")
     p.add_argument("--since", type=float, default=30, help="seconds of recent logs (best-effort)")
-    p.add_argument("--max-lines", type=int, default=200)
+    p.add_argument("--max-lines", type=int, default=200,
+                   help="0 = no line limit: every line of the --since window")
     p.add_argument("--grep", help="regex filter")
     p.set_defaults(func=cmd_logs_tail)
     p = logs_sub.add_parser("follow", help="stream a session file or the device "
