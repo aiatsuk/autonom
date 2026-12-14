@@ -9,6 +9,7 @@ import sys
 import tempfile
 import types
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -123,6 +124,63 @@ class IosStreamFileTailTests(unittest.TestCase):
         detail = self.tail(7, max_lines=1)
         self.assertEqual([entry["line"] for entry in detail["entries"]], ["line 6"])
         self.assertEqual((detail["total_matched"], detail["truncated"]), (4, True))
+
+    def tail_records(self, ages: list, **kwargs) -> dict:
+        """A stream file of ndjson records written `ages` seconds ago (None:
+        a line with no time), read through the real tail."""
+        now = datetime.now().astimezone()
+        rows = []
+        for index, age in enumerate(ages):
+            if age is None:
+                rows.append(f"continued {index}")
+                continue
+            stamp = (now - timedelta(seconds=age)).strftime("%Y-%m-%d %H:%M:%S.%f%z")
+            rows.append(json.dumps({"timestamp": stamp, "eventMessage": f"m{index}"}))
+        with tempfile.TemporaryDirectory() as tmp:
+            stream = Path(tmp) / "stream.ndjson"
+            stream.write_text("\n".join(rows) + "\n", encoding="utf-8")
+            with mock.patch.object(logs, "_stream_record", return_value=None), \
+                    mock.patch.object(logs, "app_identity", return_value=(None, None, set())), \
+                    mock.patch.object(ios_simctl, "is_log_noise", return_value=False), \
+                    mock.patch.object(ios_simctl, "run_simctl",
+                                      side_effect=AssertionError("log show must not run")):
+                return logs.tail_ios_detailed(IOS_TARGET, stream_path=stream, **kwargs)
+
+    def messages(self, detail: dict) -> list:
+        return [entry["line"].rsplit(" ", 1)[-1] for entry in detail["entries"]]
+
+    def test_no_limit_is_bounded_by_since(self) -> None:
+        # an hour-old session log: only the last minute comes back
+        detail = self.tail_records([3600, 1800, 600, 40, 20, 5], max_lines=0, since_seconds=60)
+        self.assertEqual(self.messages(detail), ["m3", "m4", "m5"])
+        self.assertEqual((detail["total_matched"], detail["truncated"]), (3, False))
+
+    def test_no_limit_uses_the_default_window_without_since(self) -> None:
+        for since in (None, 0):
+            with self.subTest(since=since):
+                detail = self.tail_records([600, 45, 10], max_lines=0, since_seconds=since)
+                self.assertEqual(self.messages(detail), ["m2"])
+
+    def test_no_limit_with_nothing_recent_is_empty_and_not_a_cut(self) -> None:
+        detail = self.tail_records([900, 600], max_lines=0, since_seconds=30)
+        self.assertEqual((detail["entries"], detail["total_matched"], detail["truncated"]),
+                         ([], 0, False))
+
+    def test_a_line_without_a_time_goes_with_the_line_before_it(self) -> None:
+        detail = self.tail_records([600, None, 10, None], max_lines=0, since_seconds=60)
+        self.assertEqual(self.messages(detail), ["m2", "3"])
+
+    def test_since_does_not_narrow_a_read_with_a_limit(self) -> None:
+        # as before: a positive limit takes the last lines whatever their age
+        detail = self.tail_records([3600, 1800, 600], max_lines=2, since_seconds=30)
+        self.assertEqual(self.messages(detail), ["m1", "m2"])
+        self.assertEqual((detail["total_matched"], detail["truncated"]), (3, True))
+
+    def test_an_unreadable_time_is_not_an_error(self) -> None:
+        self.assertIsNone(logs._stream_line_epoch('{"timestamp": "yesterday"}'))
+        self.assertIsNone(logs._stream_line_epoch("plain line"))
+        self.assertIsNotNone(
+            logs._stream_line_epoch('{"timestamp":"2026-09-26 20:01:19.492171+0200"}'))
 
 
 class CommandPayloadTests(unittest.TestCase):

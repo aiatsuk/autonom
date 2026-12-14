@@ -35,9 +35,12 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 ### Fixed
 
 - **`logs tail --max-lines 0` on an iOS session's stream file returns every
-  line.** It read one line and reported a cut (`total_matched=1`,
-  `truncated=true`); like the Android and `log show` paths, 0 now means no
-  limit, with true counts.
+  line of the `--since` window.** It read one line and reported a cut
+  (`total_matched=1`, `truncated=true`); like the Android and `log show`
+  paths, 0 now means no line limit, with true counts. With no line limit the
+  read is bounded by `--since` (30 s by default), as it is on those paths, so
+  the reply is not the whole session log. A read with a line limit is
+  unchanged: the last lines of the file, whatever their age.
 
 ### Added
 

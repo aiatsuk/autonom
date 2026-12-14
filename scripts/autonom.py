@@ -9093,7 +9093,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = logs_sub.add_parser("tail", help="tail recent logs", parents=[target_flags])
     p.add_argument("--package", help="filter by package / bundle id")
     p.add_argument("--since", type=float, default=30, help="seconds of recent logs (best-effort)")
-    p.add_argument("--max-lines", type=int, default=200)
+    p.add_argument("--max-lines", type=int, default=200,
+                   help="0 = no line limit: every line of the --since window")
     p.add_argument("--grep", help="regex filter")
     p.set_defaults(func=cmd_logs_tail)
     p = logs_sub.add_parser("follow", help="stream a session file or the device "

@@ -24,6 +24,7 @@ import json
 import os
 import re
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -996,6 +997,40 @@ def _read_tail_counted(path: Path, max_lines: int,
         return list(window), seen
 
 
+_STREAM_TIMESTAMP = re.compile(r'"timestamp"\s*:\s*"([^"]+)"')
+
+
+def _stream_line_epoch(line: str) -> float | None:
+    """When an ndjson log record was written, as epoch seconds; None for a
+    line without a readable `timestamp` (a header, a cut record)."""
+    found = _STREAM_TIMESTAMP.search(line)
+    if not found:
+        return None
+    try:
+        return datetime.strptime(found.group(1), "%Y-%m-%d %H:%M:%S.%f%z").timestamp()
+    except ValueError:
+        return None
+
+
+def _written_since(cutoff: float) -> Callable[[str], bool]:
+    """A filter for a stream file read front to back: True for the lines
+    written at or after `cutoff` (epoch seconds). The file is in time order,
+    so once one line is recent the rest are, and a line without a readable
+    time goes with the line before it. Lines ahead of the first readable
+    time are kept, which keeps a file with no times at all whole."""
+    state = {"keep": True, "settled": False}
+
+    def recent(line: str) -> bool:
+        if state["settled"]:
+            return True
+        stamp = _stream_line_epoch(line)
+        if stamp is not None:
+            state["keep"] = state["settled"] = stamp >= cutoff
+        return state["keep"]
+
+    return recent
+
+
 def _read_tail(path: Path, max_lines: int,
                keep: Callable[[str], bool] | None = None) -> list[str]:
     """The last `max_lines` lines of `path` (newlines stripped) that `keep`
@@ -1049,7 +1084,14 @@ def tail_ios_detailed(
 
     window_dropped = 0
     if stream_path and stream_path.exists():
-        lines, seen = _read_tail_counted(stream_path, max_lines * 4, ours)
+        keep = ours
+        if max_lines <= 0:
+            # No line limit: --since bounds the read instead, as `log show
+            # --last` does below. Without it the reply would be the whole
+            # session log, up to the stream file's size cap.
+            recent = _written_since(time.time() - float(since_seconds or 30))
+            keep = lambda line: recent(line) and ours(line)  # noqa: E731
+        lines, seen = _read_tail_counted(stream_path, max_lines * 4, keep)
         window_dropped = seen - len(lines)
     else:
         args = ["spawn", target.target_id, "log", "show",
