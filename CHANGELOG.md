@@ -7,6 +7,50 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+## [0.40.2] - 2026-12-14
+
+### Changed
+
+- **The `steps` tool and the act-and-wait recipe show an example that works on
+  both platforms.** The example selects by `visibleText` (the label, wherever
+  the platform keeps it) and no longer ends in `"back"`, which iOS refuses.
+  The tool description now says that step selectors match the whole value,
+  while the `tap` tool matches a part, and that `"back"` is Android only. The
+  `ui do` hints and its docstring use the same form.
+- **The MCP tool list says what a parameter means where a wrong guess costs a
+  call.** `screen.max_nodes` (default 200), `tap` `x` / `y` / `hold_ms` and
+  `swipe` `from` / `to` (Android pixels, iOS points), `type_text` (the
+  `no_focused_field` reply, a `!` line or an error), `key` (the iOS key names and HID code) and
+  `wait.timeout_ms` (the defaults) each gain one short description.
+- **The "N more" line names the flag in both forms.** It reads `(whole screen:
+  --screen, or whole_screen on the MCP tools)`, so a model that only has the
+  MCP tools no longer reaches for a CLI flag.
+- **`mobile-screen` no longer tells an agent to act on refs.** No verb, tool
+  or Flow selector takes a ref (`n5`), so step 5 of its loop now says a ref
+  names a node in one outline only and to act with `--text`, `--desc`,
+  `--resource-id` or `visibleText` instead.
+- **Stated counts match the repository.** AGENTS.md no longer gives a stale
+  test count for the unittest suite, and the plugin README says 25 skills.
+
+### Fixed
+
+- **`logs tail --max-lines 0` on an iOS session's stream file returns every
+  line of the `--since` window.** It read one line and reported a cut
+  (`total_matched=1`, `truncated=true`); like the Android and `log show`
+  paths, 0 now means no line limit, with true counts. With no line limit the
+  read is bounded by `--since` (30 s by default), as it is on those paths, so
+  the reply is not the whole session log. A read with a line limit is
+  unchanged: the last lines of the file, whatever their age.
+
+### Added
+
+- **`logs tail` and `crash show` say when they cut their output.** `logs tail`
+  adds `total_matched` (lines that matched before the cut to `--max-lines`)
+  and `truncated`; on iOS with a session's stream file the count is a lower
+  bound when the file held more than four times `--max-lines`. `crash show`
+  adds `preview_truncated` and `lines_total` next to its 100-line `preview`.
+  All four keys are additive.
+
 ## [0.40.1] - 2026-12-09
 
 ### Fixed

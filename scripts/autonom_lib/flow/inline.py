@@ -4,7 +4,7 @@ An agent that knows the next steps sends them in one call instead of one CLI
 call per tap. The steps come on stdin in one of two forms:
 
 - a JSON array of step objects, one command key each:
-  ``[{"tapOn": {"text": "General"}}, {"assertVisible": {"text": "About"}}]``;
+  ``[{"tapOn": {"visibleText": "General"}}, {"assertVisible": {"visibleText": "About"}}]``;
   a command without arguments may be its bare name (``"back"``);
 - a YAML step list: the ``- command`` lines of a flow file, without its
   header and its ``---`` line.
@@ -14,7 +14,7 @@ goes through (``parser.py`` for YAML, ``schema.build_step`` for every step),
 so the commands, their arguments, exact selectors, polling assertions and
 single-fire mutations are those of `flow run`. One short form is added in
 both syntaxes: the selector fields of a command that takes a ``selector``
-may be written directly under the command (``{"tapOn": {"text":
+may be written directly under the command (``{"tapOn": {"visibleText":
 "General"}}``, the form of the AL-12 example and of Maestro); they are moved
 under ``selector:`` before the step is built, so they mean exactly what
 they mean there (``match: exact`` unless the step says otherwise). JSON
@@ -67,7 +67,7 @@ APP_COMMANDS = ("launchApp", "stopApp", "clearState")
 SENSITIVE_VALUE_COMMANDS = ("inputText", "setClipboard")
 
 HINT = ("Send Flow v1 steps on stdin: a JSON array such as "
-        '[{"tapOn":{"text":"General"}},{"assertVisible":{"text":"About"}}], '
+        '[{"tapOn":{"visibleText":"General"}},{"assertVisible":{"visibleText":"About"}}], '
         "or the '- command' lines of a flow file without its header "
         "(docs/FLOW.md lists the commands).")
 _VAR_HINT = ("ui do takes no --env or --secret: write the value in the step, or "
@@ -264,7 +264,7 @@ def _json_steps(text: str) -> tuple[list, list]:
         raise _invalid(f"stdin is not valid JSON: {exc}", format=FORMAT_JSON) from None
     if isinstance(value, _Pairs):
         raise _invalid("the JSON is an object; ui do takes an array of steps",
-                       'Wrap the step in [ ]: [{"tapOn":{"text":"General"}}].',
+                       'Wrap the step in [ ]: [{"tapOn":{"visibleText":"General"}}].',
                        format=FORMAT_JSON)
     if not isinstance(value, list):
         raise _invalid("the JSON is not an array of steps", format=FORMAT_JSON)
@@ -286,7 +286,7 @@ def _json_steps(text: str) -> tuple[list, list]:
                     "a step is an object with exactly one command key, or the name of "
                     "a command that takes no arguments, not "
                     f"{_json_kind(raw)}",
-                    'For example {"tapOn":{"text":"General"}}, '
+                    'For example {"tapOn":{"visibleText":"General"}}, '
                     '{"assertVisible":"About"} or "back".')
             steps.append(schema_mod.build_step(item, INLINE_PATH))
         except _Problem as problem:

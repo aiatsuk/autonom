@@ -500,8 +500,10 @@ Order matters in the first two steps; the rest is a loop you repeat.
    navigation.
 4. A path whose steps you already know goes in one `ui do`, with an
    `assertVisible` where the screen matters.
-5. Use the latest outline for refs (the action's `screen` or a new `ui tree`):
-   a ref from before a navigation points at a different node, or none.
+5. Refs (`n5`) name a node in one outline only, for notes and replies; act
+   with a selector, which survives a navigation: `--text`, `--desc` or
+   `--resource-id` on the CLI (`text`, `desc`, `id` in the MCP tools),
+   `visibleText` in a Flow.
 6. Before handing the device to uiautomator2, Appium or another UiAutomation
    tool, run `ui helper stop` (or `session stop`).
 

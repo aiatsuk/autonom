@@ -163,8 +163,8 @@ def _screen_lines(data: Mapping[str, Any], whole: bool) -> list[str]:
             shown = list(changes.get("lines") or ())
             lines.extend(shown)
             if sum(counts) > len(shown):
-                lines.append(f"... {sum(counts) - len(shown)} more (--screen for the whole "
-                             "screen)")
+                lines.append(f"... {sum(counts) - len(shown)} more (whole screen: --screen, "
+                             "or whole_screen on the MCP tools)")
         if whole and outline:
             lines.extend(["outline:", outline])
     elif outline:

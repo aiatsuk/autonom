@@ -67,7 +67,7 @@ Full docs: `README.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`, `docs/INSTALL.m
  `python3 scripts/autonom.py …` directly.
 - **Validation:** `make check` (or `./scripts/run_checks.sh`) runs plugin
  validation, `compileall`, `node --check`, the full Python `unittest` suite
- (~245 tests), Node `--test` suites, and `bash -n`. It takes ~1.5–3 min.
+ (run in parallel by `tests/run_parallel.py`), Node `--test` suites, and `bash -n`. It takes ~1.5–3 min.
  `shellcheck` is optional; if absent, that lint step is skipped (still passes).
 - **No device in this Linux VM:** Android (`adb`/emulator), iOS
  (`xcrun simctl` + `idb`), and `mitmproxy` are not installed, so `autonom doctor`
