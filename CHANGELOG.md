@@ -7,7 +7,7 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
-## [0.40.2] - 2026-12-13
+## [0.40.2] - 2026-12-14
 
 ### Changed
 
