@@ -201,6 +201,124 @@ class BackendRecoveryTests(unittest.TestCase):
         self.assertEqual(session.load_current()["ui_observation"]["fallback_reason"], "empty_accessibility_tree")
         request.assert_called_once_with(TARGET, "snapshot")
 
+    HEALTHY = [{"type": "Application", "frame": {"x": 0, "y": 0, "width": 402, "height": 874}},
+               {"type": "Button", "AXLabel": "Save", "AXUniqueId": "save",
+                "frame": {"x": 10, "y": 100, "width": 44, "height": 44}}]
+    RUNNER = {"nodes": [{"type": "Button", "AXLabel": "Save", "identifier": "save",
+                         "frame": {"width": 44, "height": 44}, "xcuitest_ref": "r1"}],
+              "screen": {"width": 402, "height": 874}}
+
+    @contextlib.contextmanager
+    def backends(self, idb, now=1000.0):
+        """idb answering ``idb`` in turn, a runner that always answers, and a
+        clock the test moves; the retry pause is not slept."""
+        clock = Mock(return_value=now)
+        with patch.object(ui_ios.ios_idb, "describe_all", side_effect=idb) as reads, \
+                patch.object(ios_xctest, "available", return_value=True), \
+                patch.object(ios_xctest, "request", return_value=self.RUNNER) as runner, \
+                patch.object(ui_ios.time, "time", clock), \
+                patch.object(ui_ios.time, "sleep") as sleep:
+            yield reads, runner, clock, sleep
+
+    def next_command(self):
+        ui_ios.set_preference("auto")  # a new CLI invocation: nothing read yet
+
+    def observed(self):
+        return session.load_current()["ui_observation"]
+
+    def test_an_empty_idb_tree_is_read_once_more_before_the_runner(self):
+        with self.backends([json.dumps(ZERO), json.dumps(self.HEALTHY)]) as (reads, runner, _, sleep):
+            nodes = ui.snapshot(TARGET)
+        self.assertEqual(reads.call_count, 2)
+        sleep.assert_called_once_with(ui_ios.IDB_EMPTY_RETRY_S)
+        runner.assert_not_called()
+        self.assertIn("save", [node.get("resource_id") for node in nodes])
+        self.assertEqual(self.observed()["ui_backend"], "idb")
+        self.assertNotIn("fallback_reason", self.observed())
+
+    def test_an_idb_error_is_not_read_again(self):
+        with self.backends([errors.AutonomError(errors.BACKEND_FAILED, "gone")]) as (reads, runner, _, sleep):
+            ui.snapshot(TARGET)
+        self.assertEqual(reads.call_count, 1)
+        sleep.assert_not_called()
+        runner.assert_called_once_with(TARGET, "snapshot")
+        self.assertEqual(self.observed()["fallback_reason"], errors.BACKEND_FAILED)
+
+    def test_explicit_idb_reads_an_empty_tree_once(self):
+        ui_ios.set_preference("idb")
+        with self.backends([json.dumps(ZERO)]) as (reads, runner, _, sleep):
+            ui_ios.describe_all(TARGET)
+        self.assertEqual(reads.call_count, 1)
+        sleep.assert_not_called()
+        runner.assert_not_called()
+
+    def test_auto_returns_to_idb_once_it_answers_again(self):
+        empty = json.dumps(ZERO)
+        with self.backends([empty, empty, json.dumps(self.HEALTHY)]) as (reads, runner, clock, _):
+            ui.snapshot(TARGET)
+            self.assertEqual(self.observed()["ui_backend"], "xcuitest")
+            self.next_command()  # too early: idb is not asked
+            clock.return_value += ui_ios.IDB_PROBE_FIRST_S - 1
+            ui.snapshot(TARGET)
+            self.assertEqual((reads.call_count, runner.call_count), (2, 2))
+            self.next_command()
+            clock.return_value += 1
+            ui.snapshot(TARGET)
+        self.assertEqual((reads.call_count, runner.call_count), (3, 2))
+        self.assertEqual(reads.call_args.kwargs, {"timeout": ui_ios.IDB_PROBE_TIMEOUT_S})
+        self.assertEqual(self.observed()["ui_backend"], "idb")
+        self.assertFalse({"fallback_reason", "idb_probe_at", "idb_probe_wait_s"} & set(self.observed()))
+        self.assertEqual(ui_ios.selected_backend(TARGET), "idb")
+
+    def test_a_failed_probe_stays_on_the_runner_and_waits_longer(self):
+        empty = json.dumps(ZERO)
+        failures = [empty, errors.AutonomError(errors.BACKEND_FAILED, "gone")] + [empty] * 6
+        with self.backends([empty, empty] + failures) as (reads, runner, clock, _):
+            ui.snapshot(TARGET)
+            waits = []
+            for _ in failures:
+                self.next_command()
+                waits.append(self.observed()["idb_probe_wait_s"])
+                clock.return_value = self.observed()["idb_probe_at"]
+                ui.snapshot(TARGET)
+                self.assertEqual(self.observed()["ui_backend"], "xcuitest")
+                self.assertEqual(self.observed()["fallback_reason"], "empty_accessibility_tree")
+        self.assertEqual(reads.call_count, 2 + len(failures))
+        self.assertEqual(runner.call_count, 1 + len(failures))
+        self.assertEqual(waits[:3], [ui_ios.IDB_PROBE_FIRST_S * n for n in (1, 2, 4)])
+        self.assertEqual(waits[-1], ui_ios.IDB_PROBE_MAX_S)
+
+    def test_one_command_never_changes_backend_after_its_first_read(self):
+        # A wait or a before/after comparison must not mix the two trees.
+        empty = json.dumps(ZERO)
+        with self.backends([empty, empty, json.dumps(self.HEALTHY)]) as (reads, runner, clock, _):
+            ui.snapshot(TARGET)
+            clock.return_value += ui_ios.IDB_PROBE_MAX_S * 2
+            ui.snapshot(TARGET)
+        self.assertEqual((reads.call_count, runner.call_count), (2, 2))
+
+    def test_an_explicit_runner_session_never_probes_idb(self):
+        ui_ios.set_preference("xcuitest")
+        with self.backends([]) as (reads, runner, clock, _):
+            ui.snapshot(TARGET)
+            ui_ios.set_preference("xcuitest")
+            clock.return_value += ui_ios.IDB_PROBE_MAX_S * 2
+            ui.snapshot(TARGET)
+        reads.assert_not_called()
+        self.assertEqual(runner.call_count, 2)
+
+    def test_an_input_never_probes_idb(self):
+        empty = json.dumps(ZERO)
+        with self.backends([empty, empty]) as (reads, runner, clock, _), \
+                patch.object(ui_ios.ios_idb, "tap") as idb_tap:
+            ui.snapshot(TARGET)
+            self.next_command()
+            clock.return_value += ui_ios.IDB_PROBE_MAX_S * 2
+            ui_ios.tap(TARGET, 20, 20)
+        self.assertEqual(reads.call_count, 2)
+        self.assertEqual(runner.call_args.args[1], "tap")
+        idb_tap.assert_not_called()
+
     def test_an_uncertain_xctest_tap_never_falls_back_to_idb(self):
         ui_ios.set_preference("xcuitest")
         with patch.object(ios_xctest, "request", side_effect=errors.AutonomError("ui_action_uncertain", "lost response")) as request, \
