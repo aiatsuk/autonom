@@ -9,9 +9,19 @@ backends; switching one does not require agents to leave Autonom or lose evidenc
 meaningful elements, or has no valid application/window frame, an explicit app
 session can fall back to the bundled XCUITest runner, and the result records why
 in `fallback_reason` (`empty_accessibility_tree`, `invalid_accessibility_geometry`,
-or the idb error code). Once selected, XCUITest continues serving that session.
+or the idb error code). An empty tree or one without a usable frame is read once
+more after 0.3 s before the runner takes over; an idb error is not.
+
+XCUITest then serves the session until idb answers again. The first read of a
+command asks idb when a probe is due: 5 s after the fallback, then after twice as
+long each time it fails, up to once a minute, each probe bounded by 3 s. When idb
+gives a usable tree the session is back on it (`ui_backend: idb`, no
+`fallback_reason`). Later reads and every input of the same command keep the backend
+the command began with, so a wait or a before/after comparison never mixes the two
+trees; a Flow run is one command. An input alone never probes.
 `--ui-backend idb` and `--ui-backend xcuitest` select a backend explicitly (also
-`AUTONOM_UI_BACKEND`); passing it to `session start` persists the choice.
+`AUTONOM_UI_BACKEND`); passing it to `session start` persists the choice. An
+explicit choice is never probed or changed.
 
 The backend choice sits above the HID route. While idb serves the tree, input
 still goes the way `--ios-hid auto|idb|axe` (`AUTONOM_IOS_HID`) decides: idb, or

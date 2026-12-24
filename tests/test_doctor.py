@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import plistlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -40,7 +41,7 @@ COMPANION_FIXED = '{"version":"1.6.2","build_date":"Jun 20 2026"}'
 TOOL_ENV = ("AUTONOM_ADB", "AUTONOM_SIMCTL", "AUTONOM_IDB", "AUTONOM_MITMDUMP",
             "AUTONOM_AXE", "AUTONOM_IOS_HID", "AUTONOM_IDB_COMPANION",
             "AUTONOM_IDB_COMPANION_BIN", "AUTONOM_IDB_STATE_FILE", "AUTONOM_FAKE_STATE", "AUTONOM_FAKE_LOG",
-            "DEVELOPER_DIR",
+            "DEVELOPER_DIR", "AUTONOM_NODE",
             # the JDK and SDK the Android helper build would find (this Mac has both)
             "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT")
 FAKE_TOOLS = ROOT / "tests/fakes/fake_android_tools.py"
@@ -394,6 +395,69 @@ class AndroidHelperCapabilityTests(unittest.TestCase):
                        if w["code"] == "invalid_android_ui_backend")
         self.assertEqual(warning["variable"], "AUTONOM_ANDROID_UI_BACKEND")
         self.assertEqual(report["capabilities"]["android_helper"]["backend"], "auto")
+
+
+class NodeCheckTests(EnvSandboxMixin, unittest.TestCase):
+    """Without Node 22+ every iOS read and input silently takes the slower idb
+    process instead of the device daemon; doctor is where that shows."""
+
+    READY = {"simctl": {"state": "ok"}, "idb": {"state": "ok"}}
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.set_env(AUTONOM_NODE=None, AUTONOM_IOS_DAEMON=None, PATH=str(self.tmp))
+
+    def node(self, body: str) -> Path:
+        path = self.tmp / "node"
+        path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        path.chmod(0o755)
+        return path
+
+    def test_missing_node_is_a_warning_with_the_fix(self) -> None:
+        entry, warnings = doctor.node_check(self.READY)
+        self.assertEqual((entry["state"], entry["ready"], entry["optional"]), ("missing", False, True))
+        self.assertEqual([w["code"] for w in warnings], ["ios_daemon_node_unavailable"])
+        self.assertIn("brew install node", warnings[0]["hint"])
+
+    def test_supported_node_is_ready_and_silent(self) -> None:
+        for version in ("v22.0.0", "v26.15.1"):
+            with self.subTest(version=version):
+                path = self.node(f"echo {version}")
+                entry, warnings = doctor.node_check(self.READY)
+                self.assertEqual((entry["state"], entry["ready"]), ("ok", True))
+                self.assertEqual((entry["version"], entry["path"]), (version[1:], str(path)))
+                self.assertIsNone(entry["install_hint"])
+                self.assertEqual(warnings, [])
+
+    def test_old_or_broken_node_is_named(self) -> None:
+        for body, words in (("echo v20.11.1", "20.11.1"), ("exit 3", "did not name a version")):
+            with self.subTest(body=body):
+                self.node(body)
+                entry, warnings = doctor.node_check(self.READY)
+                self.assertEqual((entry["state"], entry["ready"]), ("error", False))
+                self.assertIn(words, entry["error"])
+                self.assertIn(words, warnings[0]["error"])
+
+    def test_autonom_node_wins_and_a_dead_path_is_named(self) -> None:
+        self.node("echo v26.0.0")
+        self.set_env(AUTONOM_NODE=str(self.tmp / "gone"))
+        entry, warnings = doctor.node_check(self.READY)
+        self.assertEqual((entry["state"], entry["source"]), ("missing", "AUTONOM_NODE"))
+        self.assertIn("AUTONOM_NODE", warnings[0]["error"])
+
+    def test_no_warning_where_the_daemon_would_not_run(self) -> None:
+        for tools in ({"simctl": {"state": "missing"}, "idb": {"state": "ok"}},
+                      {"simctl": {"state": "ok"}, "idb": {"state": "missing"}}):
+            entry, warnings = doctor.node_check(tools)
+            self.assertEqual((entry["state"], warnings), ("missing", []))
+        self.set_env(AUTONOM_IOS_DAEMON="off")
+        self.assertEqual(doctor.node_check(self.READY)[1], [])
+
+    def test_doctor_reports_it_outside_the_strict_tools(self) -> None:
+        report = json.loads(DoctorTests._run(self, bare=True).stdout)
+        self.assertEqual(report["optional_tools"]["node"]["state"], "missing")
+        self.assertNotIn("node", report["tools"])
 
 
 class XcodeSimulatorKitTests(unittest.TestCase):

@@ -320,6 +320,67 @@ def _scrcpy_entry() -> dict[str, Any]:
     return entry
 
 
+NODE_MIN_MAJOR = 22  # what ios-device-daemon.mjs needs
+NODE_INSTALL_HINT = (
+    f"Install Node {NODE_MIN_MAJOR} or newer: brew install node (macOS), or see "
+    "https://nodejs.org; or point AUTONOM_NODE at a node binary.")
+
+
+def _node_entry() -> dict[str, Any]:
+    """The Node the CLI would start the iOS device daemon with."""
+    from . import ios_daemon  # noqa: PLC0415 - kept off quick verbs' import path
+
+    explicit = os.environ.get(ios_daemon.NODE_ENV)
+    path = ios_daemon.find_node()
+    entry: dict[str, Any] = {
+        "state": "missing", "optional": True, "capability": "ios.device_daemon",
+        "ready": False, "path": path, "version": None,
+        "required_version": f">={NODE_MIN_MAJOR}",
+        "source": ios_daemon.NODE_ENV if explicit else ("PATH" if path else None),
+        "install_hint": NODE_INSTALL_HINT,
+    }
+    if not path:
+        entry["error"] = (f"{ios_daemon.NODE_ENV}={explicit} points at no file" if explicit
+                          else "node is not on PATH")
+        return entry
+    try:
+        completed = subprocess.run(
+            [path, "--version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL, text=True, check=False, timeout=10)
+        found = re.match(r"v?(\d+)(\.\d+)*", (completed.stdout or "").strip())
+    except (OSError, subprocess.TimeoutExpired):
+        found = None
+    if found is None or completed.returncode != 0:
+        entry.update(state="error", error=f"'{path} --version' did not name a version")
+        return entry
+    entry["version"] = found.group(0).lstrip("v")
+    if int(found.group(1)) < NODE_MIN_MAJOR:
+        entry.update(state="error", error=f"node {entry['version']} at {path} is older than "
+                                          f"{NODE_MIN_MAJOR}")
+        return entry
+    entry.update(state="ok", ready=True, install_hint=None)
+    return entry
+
+
+def node_check(tools: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The Node entry, and a warning when this host drives iOS without the
+    device daemon: every read and tap then works, only slower, and nothing
+    but a reply's `transport_reason` would say so."""
+    from . import ios_daemon  # noqa: PLC0415 - kept off quick verbs' import path
+
+    entry = _node_entry()
+    drives_ios = all(tools[name]["state"] == "ok" for name in ("simctl", "idb"))
+    if entry["ready"] or not drives_ios or ios_daemon.disabled():
+        return entry, []
+    return entry, [{
+        "code": "ios_daemon_node_unavailable",
+        "error": f"the iOS device daemon cannot start: {entry['error']}; iOS reads and "
+                 "inputs work, but each starts its own idb process and takes about "
+                 "twice as long",
+        "hint": entry["install_hint"],
+    }]
+
+
 def _ios_state(tools: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any],
                                                list[dict[str, Any]], list[dict[str, Any]]]:
     """The Xcode / SimulatorKit / companion / AXe picture, and what it means
@@ -513,6 +574,8 @@ def collect(args: Any = None) -> dict[str, Any]:
     network_state, orphans, warnings = _runtime_state(record)
     warnings.extend(ios_warnings)
     warnings.extend(helper_warnings)
+    node, node_warnings = node_check(tools)
+    warnings.extend(node_warnings)
 
     overrides, override_warnings = _overrides()
     warnings.extend(override_warnings)
@@ -536,7 +599,7 @@ def collect(args: Any = None) -> dict[str, Any]:
         "ok": True,
         "tools": tools,
         # Kept out of `tools`: is_healthy and `--strict` read every tool there.
-        "optional_tools": {"scrcpy": _scrcpy_entry()},
+        "optional_tools": {"scrcpy": _scrcpy_entry(), "node": node},
         "capabilities": capabilities,
         "ios": ios_state,
         "checks": checks,

@@ -919,10 +919,10 @@ def probe(idb_path: str | None = None, endpoint: str | None = None) -> dict[str,
 # --- UI ----------------------------------------------------------------------
 
 
-def describe_all(target: Target, *, idb_path: str | None = None) -> str:
+def describe_all(target: Target, *, idb_path: str | None = None, timeout: float = 20) -> str:
     idb = find_idb(idb_path)
     completed = run_idb(idb, ["ui", "describe-all", "--json"], udid=target.target_id,
-                        timeout=20, companion=target_companion(target))
+                        timeout=timeout, companion=target_companion(target))
     return completed.stdout or ""
 
 

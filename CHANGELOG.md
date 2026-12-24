@@ -7,6 +7,22 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+### Changed
+
+- **iOS: an auto session returns from XCUITest to idb.** One empty idb tree used
+  to move the session to the slower XCUITest runner until it ended. An empty tree
+  is now read once more before the fallback, and afterwards the first read of a
+  command asks idb again: after 5 s, then after twice as long per failure, up to
+  once a minute. One command never mixes the two backends, an input alone never
+  probes, and an explicit `--ui-backend` is never changed.
+
+### Added
+
+- **`doctor` says when Node 22+ is missing for the iOS device daemon.** Without
+  it every iOS read and input silently uses the slower idb process. The new
+  `optional_tools.node` entry reports the version and path, and the warning
+  `ios_daemon_node_unavailable` gives the fix. `--strict` is unchanged.
+
 ## [0.40.2] - 2026-12-14
 
 ### Changed

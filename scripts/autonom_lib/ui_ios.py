@@ -308,14 +308,26 @@ def parse_tree(
 # --ui-backend (or AUTONOM_UI_BACKEND, or the session's stored preference)
 # chooses who serves the tree: ``idb``, ``xcuitest``, or ``auto`` - idb first,
 # and the bundled XCUITest runner for an app session whose idb tree is empty,
-# has no usable root frame, or fails. Once auto selected XCUITest, the session
-# stays on it. What was measured (backend, reason, geometry, last input) is
+# has no usable root frame, or fails. An empty or frameless tree is read once
+# more first. Once auto selected XCUITest, the session stays on it until idb
+# answers a probe again: the first read of a command asks idb when a probe is
+# due (after IDB_PROBE_FIRST_S, then twice as long after each failure, up to
+# IDB_PROBE_MAX_S). Later reads and every input of that command keep the
+# backend it began with, so one command never compares two kinds of tree.
+# What was measured (backend, reason, geometry, last input, next probe) is
 # kept per target in this process and on the session record.
 
 UI_BACKENDS = ("auto", "idb", "xcuitest")
 UI_BACKEND_ENV = "AUTONOM_UI_BACKEND"
 # Keys a CLI result and a flow event carry to say which backend served them.
 PROVENANCE_KEYS = ("ui_backend", "input_backend", "fallback_reason", "geometry")
+
+IDB_EMPTY_RETRY_S = 0.3
+IDB_PROBE_FIRST_S = 5.0
+IDB_PROBE_MAX_S = 60.0
+# A probe is an extra read on a session the runner already serves, so an idb
+# that hangs may cost it this long, not a whole read's budget.
+IDB_PROBE_TIMEOUT_S = 3.0
 
 _PREFERENCE: str | None = None
 _OBSERVATIONS: dict[str, dict] = {}
@@ -403,12 +415,64 @@ def selected_backend(target: Target) -> str:
     return "idb"
 
 
-def _xctest_snapshot(target: Target, reason: str | None = None) -> str:
+def _idb_read(target: Target, **options: Any) -> tuple[str, int, str | None]:
+    """One idb tree read: the payload, its meaningful nodes, and why it cannot
+    be used (None when it can; it is then recorded as the observation)."""
+    payload = ios_idb.describe_all(target, **options)
+    nodes = parse_all(payload)
+    count = sum(is_meaningful(n) for n in nodes)
+    size = screen_size_from_nodes(nodes)
+    if count and size:
+        # The root frame is the screen in points: kept, so a later tap
+        # or swipe guards against it without another full read (AL-01).
+        _record(target, "idb", meaningful_nodes=count, accessibility="available",
+                geometry=_idb_geometry(size))
+        return payload, count, None
+    return payload, count, "empty_accessibility_tree" if not count else "invalid_accessibility_geometry"
+
+
+def _probe_due(target: Target) -> bool:
+    """Should this read ask idb again on an auto session the runner serves?
+    Only the first read of a command, and only once the wait has passed."""
+    from . import session
+    if preference(target) != "auto" or target.target_id in _OBSERVATIONS:
+        return False
+    current = session.load_current() or {}
+    stored = (current.get("ui_observation") or {}) if current.get("target_id") == target.target_id else {}
+    try:
+        left = float(stored.get("idb_probe_at")) - time.time()
+    except (TypeError, ValueError):
+        return True
+    return left <= 0 or left > IDB_PROBE_MAX_S  # the clock was set back
+
+
+def _probe_wait(wait: float) -> dict[str, float]:
+    return {"idb_probe_wait_s": wait, "idb_probe_at": time.time() + wait}
+
+
+def _return_to_idb(target: Target) -> tuple[str | None, dict[str, float]]:
+    """Ask idb once more: its payload when it answers with a usable tree (the
+    session is on idb again), else None and when to ask next."""
+    from . import session
+    stored = (session.load_current() or {}).get("ui_observation") or {}
+    try:
+        payload, _, reason = _idb_read(target, timeout=IDB_PROBE_TIMEOUT_S)
+        if reason is None:
+            return payload, {}
+    except (errors.AutonomError, subprocess.TimeoutExpired):
+        pass
+    waited = stored.get("idb_probe_wait_s") or IDB_PROBE_FIRST_S / 2
+    return None, _probe_wait(min(waited * 2, IDB_PROBE_MAX_S))
+
+
+def _xctest_snapshot(target: Target, reason: str | None = None,
+                     probe: dict[str, float] | None = None) -> str:
     from . import ios_xctest
     result = ios_xctest.request(target, "snapshot")
     payload = json.dumps(result.get("nodes", []))
     count = sum(is_meaningful(n) for n in parse_all(payload))
-    details = {"fallback_reason": reason} if reason else {}
+    details: dict[str, Any] = {"fallback_reason": reason} if reason else {}
+    details.update(probe or {})
     _record(target, "xcuitest", meaningful_nodes=count, geometry=result.get("screen"),
             accessibility="available" if count else "degraded", **details)
     return payload
@@ -417,34 +481,37 @@ def _xctest_snapshot(target: Target, reason: str | None = None) -> str:
 def describe_all(target: Target) -> str:
     from . import ios_xctest, session
     if selected_backend(target) == "xcuitest":
-        return _xctest_snapshot(target)
+        if not _probe_due(target):
+            return _xctest_snapshot(target)
+        found, probe = _return_to_idb(target)
+        return found if found is not None else _xctest_snapshot(target, probe=probe)
+
+    def can_fallback() -> bool:
+        current = session.load_current() or {}
+        return bool(preference(target) == "auto" and current.get("target_id") == target.target_id
+                    and current.get("app_id") and Path(target.tool).name == "xcrun"
+                    and ios_xctest.available())
+
     reason = None
     backend_error = None
     count = 0
     payload = "[]"
     try:
-        payload = ios_idb.describe_all(target)
-        nodes = parse_all(payload)
-        count = sum(is_meaningful(n) for n in nodes)
-        size = screen_size_from_nodes(nodes)
-        if count and size:
-            # The root frame is the screen in points: kept, so a later tap
-            # or swipe guards against it without another full read (AL-01).
-            _record(target, "idb", meaningful_nodes=count, accessibility="available",
-                    geometry=_idb_geometry(size))
+        payload, count, reason = _idb_read(target)
+        if reason and can_fallback():
+            # A tree caught between two screens is empty for a moment; one
+            # more read is far cheaper than starting the runner.
+            time.sleep(IDB_EMPTY_RETRY_S)
+            payload, count, reason = _idb_read(target)
+        if reason is None:
             return payload
-        reason = "empty_accessibility_tree" if not count else "invalid_accessibility_geometry"
     except errors.AutonomError as exc:
         reason = exc.code
         backend_error = exc
         if preference(target) == "idb":
             raise
-    current = session.load_current() or {}
-    can_fallback = (preference(target) == "auto" and current.get("target_id") == target.target_id
-                    and current.get("app_id") and Path(target.tool).name == "xcrun"
-                    and ios_xctest.available())
-    if can_fallback:
-        return _xctest_snapshot(target, reason)
+    if can_fallback():
+        return _xctest_snapshot(target, reason, _probe_wait(IDB_PROBE_FIRST_S))
     _record(target, "idb", meaningful_nodes=count, accessibility="degraded", fallback_reason=reason)
     if backend_error:
         raise backend_error
