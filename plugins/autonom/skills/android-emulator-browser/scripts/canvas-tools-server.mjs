@@ -20,7 +20,7 @@
  * through createCanvasTools is written to the Canvas command log when one is given.
  */
 import { spawn } from "node:child_process";
-import { createReadStream, constants as fsConstants } from "node:fs";
+import { constants as fsConstants } from "node:fs";
 import { open } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { basename, resolve } from "node:path";
@@ -860,7 +860,9 @@ async function sendCapture(tools, { url, origin, request, response }) {
     return { handled: true };
   }
   await new Promise((resolvePromise) => {
-    const stream = createReadStream(null, { fd: handle.fd, start, end, autoClose: false });
+    // The stream gets the handle, not its number: destroy() closes a bare descriptor
+    // itself, and the second close could then hit another file that got the same number.
+    const stream = handle.createReadStream({ start, end, autoClose: false });
     const finish = () => {
       handle.close().catch(() => {});
       resolvePromise();

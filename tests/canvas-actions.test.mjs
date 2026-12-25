@@ -8,12 +8,14 @@ import { themeStyles } from "../plugins/autonom/skills/android-emulator-browser/
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import fsPromises, { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import test, { describe } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { Script, createContext } from "node:vm";
 
 import {
@@ -245,6 +247,53 @@ test("file route: streams an indexed capture with safe headers, single ranges an
     await refused.arrayBuffer();
   }
   assert.equal(calls.length, 7, "names that cannot be captures never reach the tools process");
+});
+
+test("file route: each download closes its file once, also when the client leaves early", async (t) => {
+  const directory = await tempDir(t);
+  const path = join(directory, "a.mp4");
+  await writeFile(path, Buffer.alloc(8 * 1024 * 1024, 1));
+  // A second close of the same descriptor can hit another file that got its number.
+  const realOpen = fsPromises.open;
+  const handles = [];
+  fsPromises.open = async (...args) => {
+    const handle = await realOpen(...args);
+    if (args[0] !== path) return handle;
+    const realClose = handle.close;
+    const entry = { handle, errors: [] };
+    handles.push(entry);
+    handle.close = () => {
+      const closing = realClose.call(handle);
+      closing.catch((error) => entry.errors.push(error.code));
+      return closing;
+    };
+    return handle;
+  };
+  syncBuiltinESMExports();
+  t.after(() => {
+    fsPromises.open = realOpen;
+    syncBuiltinESMExports();
+  });
+  const { origin } = await fileServer(t, () => ({ status: 200,
+    body: { ok: true, result: { name: "a.mp4", path, content_type: "video/mp4" } } }));
+  const address = `${origin}/tools/captures/a.mp4`;
+
+  for (let index = 0; index < 5; index += 1) {
+    const part = await fetch(address, { headers: { Range: "bytes=2-5" } });
+    assert.equal(part.status, 206);
+    assert.equal((await part.arrayBuffer()).byteLength, 4);
+  }
+  const leaving = new AbortController();
+  const whole = await fetch(address, { signal: leaving.signal });
+  assert.equal(whole.status, 200);
+  leaving.abort();
+
+  assert.equal(handles.length, 6);
+  const deadline = performance.now() + 5000;
+  while (handles.some(({ handle }) => handle.fd !== -1) && performance.now() < deadline) await delay(10);
+  await delay(20);
+  assert.deepEqual(handles.map(({ handle }) => handle.fd), Array(6).fill(-1), "every file is closed");
+  assert.deepEqual(handles.flatMap(({ errors }) => errors), [], "no file is closed twice");
 });
 
 test("file route: without a response object it answers 501; a lookup that is not a file is 502", async () => {
