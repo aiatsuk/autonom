@@ -23,6 +23,13 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   `optional_tools.node` entry reports the version and path, and the warning
   `ios_daemon_node_unavailable` gives the fix. `--strict` is unchanged.
 
+### Fixed
+
+- **Canvas closes a downloaded capture once.** Each download of a screenshot or
+  recording closed its file twice. When another file had already got the same
+  number, the second close shut that one instead, and a download could answer
+  404 (`capture_not_found`) for a file that was there.
+
 ## [0.40.2] - 2026-12-14
 
 ### Changed

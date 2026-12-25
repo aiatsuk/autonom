@@ -1,6 +1,6 @@
 # Autonom privacy policy
 
-Last updated: September 30, 2026.
+Last updated: December 25, 2026.
 
 Autonom is an open-source mobile testing and debugging tool maintained by
 Andrei Iatsuk. This policy covers the Autonom skills and CLI. Your AI assistant,
@@ -38,15 +38,32 @@ and apply your own backup and retention rules to copies and exported reports.
 
 Network interception is optional and requires explicit consent. The proxy binds
 to localhost. Captured traffic can include hostnames, URLs, headers, timing,
-status codes, and body previews. Full-body capture is off by default and can be
-enabled explicitly.
+status codes, and request and response bodies.
 
-Recognized credential headers, URL parameters, and credential-shaped fields are
-redacted in network artifacts; the command journal also masks sensitive
-arguments. Redaction cannot guarantee removal of every kind of personal or
-sensitive information. Screenshots, recordings, logs, and application files can
-still contain sensitive data. Use test accounts and sample data, and review
-artifacts before sharing them.
+While capture runs, bodies are saved in the session's `network/` directory in up
+to three forms:
+
+- **Previews.** The first 2 KiB of each body, with recognized credential fields
+  redacted.
+- **Redacted copies.** Since version 0.37.0, the complete text of request and
+  response bodies up to 4 MiB each, with the same fields redacted, in
+  `network/copy-bodies/`. Canvas uses these copies when you copy a body. They
+  are saved during every capture, and no setting turns them off. Binary and
+  larger bodies are not copied.
+- **Full bodies, not redacted.** Only when you start capture with
+  `--capture-bodies`, which is off by default. Bodies are then also saved in
+  `network/bodies/` exactly as they were sent and can contain passwords, tokens,
+  and personal data. Autonom warns you when this capture starts.
+
+Except in full bodies saved with `--capture-bodies`, recognized credential
+headers, URL parameters, and credential-shaped fields are redacted in network
+artifacts; the command journal also masks sensitive arguments. Redaction works
+from a list of known field names. A credential under any other name stays
+readable, and so does personal data such as an address or a message. Redaction
+cannot guarantee removal of every kind of personal or sensitive information.
+Screenshots, recordings, logs, and application files can still contain sensitive
+data. Use test accounts and sample data, and review artifacts before sharing
+them.
 
 ## Recipients and external services
 
@@ -62,7 +79,7 @@ device-control bridge publicly.
 
 ## Your controls and contact
 
-You control the test target, commands, network capture, optional body capture,
+You control the test target, commands, network capture, unredacted body capture,
 exports, and sharing. You can stop capture, detach the proxy, stop sessions, and
 delete local artifacts and app knowledge. Consult
 [Security](https://github.com/aiatsuk/autonom/blob/main/SECURITY.md) before
