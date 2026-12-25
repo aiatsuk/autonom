@@ -5075,8 +5075,8 @@ async function postDisplay(canvas, preset, origin = "agent") {
 }
 
 /** Ask for a preset on a control socket; resolves with its answer, a display or an error. */
-function wsDisplay(ws, preset) {
-  const answer = ws.reply((message) => message.t === "display" || (message.t === "error" && message.for === "display"));
+function wsDisplay(ws, preset, timeoutMs) {
+  const answer = ws.reply((message) => message.t === "display" || (message.t === "error" && message.for === "display"), timeoutMs);
   ws.send({ t: "display", preset });
   return answer;
 }
@@ -5306,8 +5306,9 @@ waitingTest("display: a socket that connects once the last reading is over 2 s o
 });
 
 waitingTest("display: while a change runs, /status and state messages never name its preset before both its commands took effect", async (t) => {
-  // Each wm command takes 1.5 s, so a /status reading falls between the two.
-  const { world, canvas, control } = await connectedControl(t, { env: { FAKE_WM_SET_MS: "1500" } });
+  // Each wm command takes 3 s, twice DISPLAY_WATCH_AGE_MS, so a whole /status reading falls
+  // between the two even when adb is slow.
+  const { world, canvas, control } = await connectedControl(t, { env: { FAKE_WM_SET_MS: "3000" } });
   await settledDisplay(control);
   await sleep(DISPLAY_READ_MAX_AGE_MS + 100);
   const tabletInEffect = () => {
@@ -5319,7 +5320,7 @@ waitingTest("display: while a change runs, /status and state messages never name
     if (message.json?.t === "state" && message.json.preset === "tablet" && !tabletInEffect()) early.push("state");
   });
   let answered = null;
-  wsDisplay(control, "tablet").then((answer) => { answered = answer; });
+  wsDisplay(control, "tablet", 15_000).then((answer) => { answered = answer; });
   const seen = [];
   while (!answered) {
     // A new connection per poll: a reused fetch connection can stall for seconds here.
