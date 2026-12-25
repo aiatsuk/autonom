@@ -1189,10 +1189,12 @@ async function floodSetup(t, options = {}) {
 /**
  * Messages on one connection are handled in order, so this pong means all before it were.
  * A slow machine can take a long time over a flood, so the wait goes on while the client
- * still receives something (the states a flood of handoff changes sends it), and fails
- * after `stillMs` without anything new, or after `limitMs` in all.
+ * still receives something (the states a flood of handoff changes sends it) or `device`,
+ * when given, still reads input: most input is not answered, so only the device shows that
+ * the Canvas works through it. Fails after `stillMs` without either, or after `limitMs` in all.
  */
-async function allHandled(ws, stillMs = 20_000, limitMs = 90_000) {
+async function allHandled(ws, { device = null, stillMs = 20_000, limitMs = 90_000 } = {}) {
+  const moved = () => ws.received + (device?.controlBytes ?? 0);
   const ts = -Date.now();
   const started = Date.now();
   let listener;
@@ -1203,21 +1205,22 @@ async function allHandled(ws, stillMs = 20_000, limitMs = 90_000) {
     ws.on("message", listener);
   });
   ws.send({ t: "ping", ts });
-  let seen = ws.received;
+  let seen = moved();
   let movedAt = started;
   try {
     for (;;) {
       const timer = sleep(100).then(() => false);
       if (await Promise.race([pong, timer])) return;
-      if (ws.received !== seen) {
-        seen = ws.received;
+      if (moved() !== seen) {
+        seen = moved();
         movedAt = Date.now();
       }
       const now = Date.now();
       if (now - movedAt > stillMs || now - started > limitMs) {
         const states = ws.counts.has("state") ? `, ${ws.count("state")} states among them` : "";
         throw new Error(`timed out waiting for the pong after the messages before it: ${now - started} ms, ` +
-          `the client read ${ws.received} bytes${states}, the last ${now - movedAt} ms ago`);
+          `the client read ${ws.received} bytes${states}` +
+          `${device ? `, the device ${device.controlBytes} bytes` : ""}, the last ${now - movedAt} ms ago`);
       }
     }
   } finally {
@@ -1225,9 +1228,9 @@ async function allHandled(ws, stillMs = 20_000, limitMs = 90_000) {
   }
 }
 
-async function warmUp(ws, messageAt) {
+async function warmUp(ws, messageAt, device = null) {
   await ws.flood(FLOOD_WARM_UP, messageAt);
-  await allHandled(ws);
+  await allHandled(ws, { device });
 }
 
 /** The slow side stops completely for a while as the flood starts, then goes on. */
@@ -4386,12 +4389,12 @@ test("input flood: 200k touch messages to a device that stops reading keep Canva
     const a = step === 0 ? "down" : step === moves + 1 ? "up" : "move";
     return JSON.stringify({ t: "touch", a, id: 7, x: step / 64, y: 0.5 });
   };
-  await warmUp(control, message);
+  await warmUp(control, message, device);
   const watched = await watchCanvas(canvas, async () => {
     const flooding = control.flood(count, (i) => message(FLOOD_WARM_UP + i));
     const socket = device.running.control;
     await stallDuring(flooding, () => socket.pause(), () => socket.resume());
-    await allHandled(control);
+    await allHandled(control, { device });
   });
   assertBounded(t, watched, `${count} touch messages`);
   assert.equal(control.count("error"), 0, "touch input was refused");
@@ -4409,12 +4412,12 @@ test("input flood: 200k scroll messages to a device that stops reading keep Canv
   const count = 200_000;
   const total = FLOOD_WARM_UP + count;
   const message = (i) => JSON.stringify({ t: "scroll", x: (i % 50) / 50, y: 0.5, dx: 0, dy: i % 2 ? 1 : -1 });
-  await warmUp(control, message);
+  await warmUp(control, message, device);
   const watched = await watchCanvas(canvas, async () => {
     const flooding = control.flood(count, (i) => message(FLOOD_WARM_UP + i));
     const socket = device.running.control;
     await stallDuring(flooding, () => socket.pause(), () => socket.resume());
-    await allHandled(control);
+    await allHandled(control, { device });
   });
   assertBounded(t, watched, `${count} scroll messages`);
   assert.equal(control.count("error"), 0, "scroll input was refused");
@@ -4441,11 +4444,11 @@ test("input flood: 200k key messages against a journal that stops answering keep
     return JSON.stringify({ t: "key", a: "down", code, repeat: step });
   };
   const hold = `${world.bridgeLog}.hold`;
-  await warmUp(control, message);
+  await warmUp(control, message, device);
   const watched = await watchCanvas(canvas, async () => {
     const flooding = control.flood(count, (i) => message(FLOOD_WARM_UP + i));
     await stallDuring(flooding, () => writeFileSync(hold, ""), () => rmSync(hold));
-    await allHandled(control);
+    await allHandled(control, { device });
   });
   assertBounded(t, watched, `${count} key messages`);
   assert.equal(control.count("error"), 0, "key input was refused");
@@ -4466,11 +4469,11 @@ test("input flood: 100k text messages against a journal that stops answering kee
   const run = 500;
   const hold = `${world.bridgeLog}.hold`;
   const message = (i) => JSON.stringify({ t: "text", text: Math.floor(i / run) % 2 ? "b" : "a" });
-  await warmUp(control, message);
+  await warmUp(control, message, device);
   const watched = await watchCanvas(canvas, async () => {
     const flooding = control.flood(count, (i) => message(FLOOD_WARM_UP + i));
     await stallDuring(flooding, () => writeFileSync(hold, ""), () => rmSync(hold));
-    await allHandled(control);
+    await allHandled(control, { device });
   });
   assertBounded(t, watched, `${count} text messages`);
   assert.equal(control.count("error"), 0, "text input was refused");
@@ -4551,11 +4554,11 @@ test("input flood: 100k system messages against a journal that stops answering k
   const run = 1000;
   const hold = `${world.bridgeLog}.hold`;
   const message = (i) => JSON.stringify({ t: "system", op: Math.floor(i / run) % 2 ? "back" : "home" });
-  await warmUp(control, message);
+  await warmUp(control, message, device);
   const watched = await watchCanvas(canvas, async () => {
     const flooding = control.flood(count, (i) => message(FLOOD_WARM_UP + i));
     await stallDuring(flooding, () => writeFileSync(hold, ""), () => rmSync(hold));
-    await allHandled(control);
+    await allHandled(control, { device });
   });
   assertBounded(t, watched, `${count} system messages`);
   assert.equal(control.count("error"), 0, "system actions were refused");
