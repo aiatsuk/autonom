@@ -21,11 +21,13 @@ are enforced in code, not merely documented:
 3. **Credentials are redacted before they are written**, not before they are
    displayed. Sensitive headers (`authorization`, `cookie`, `set-cookie`,
    `x-api-key`, …) and credential-shaped body fields (`password`, `token`,
-   `api_key`, …) are masked at capture time, so an archived artifact directory has
-   never contained them.
-4. **Full bodies are opt-in.** `--capture-bodies` is off by default because bodies
-   are the densest source of secrets and personal data. When enabled, the command
-   warns.
+   `api_key`, …) are masked at capture time. Masking works from a list of known
+   names, so a credential under any other name stays readable. The exception is
+   `--capture-bodies`, which saves bodies without masking.
+4. **Unredacted full bodies are opt-in.** `--capture-bodies` is off by default
+   because bodies are the densest source of secrets and personal data. When
+   enabled, the command warns. A redacted copy of text bodies up to 4 MiB each is
+   saved in `network/copy-bodies/` during every capture (since 0.37.0).
 5. **The CA private key never enters session artifacts.** mitmproxy's confdir is a
    machine-level store (`$AUTONOM_HOME`, else `$XDG_STATE_HOME/autonom`, else
    `~/.local/state/autonom`) with mode `0700`; only `mitmproxy-ca-cert.{cer,pem}`
