@@ -209,7 +209,7 @@ function cliConstant(name) {
   return Number(match[1]) * 1000;
 }
 
-test("REV-029: the daemon answers an input before the CLI stops waiting for it, plain and observed", () => {
+test("the daemon answers an input before the CLI stops waiting for it, plain and observed", () => {
   const plainBudget = cliConstant("DAEMON_INPUT_BUDGET_S");
   const actMargin = cliConstant("ACT_MARGIN_S");
   assert.equal(plainBudget, 20_000);
@@ -235,7 +235,7 @@ test("REV-029: the daemon answers an input before the CLI stops waiting for it, 
     `${DEFAULT_HID_WAIT_MS} + ${INPUT_REPLY_SLACK_MS} + ${FIRST_TOUCH_CONFIRM_MS} + ${GRACE_MS} < ${actMargin}`);
 });
 
-test("REV-055/REV-056: a stuck check's probes and the replacement fit inside an input's deadline and leave the input its spare", () => {
+test("a stuck check's probes and the replacement fit inside an input's deadline and leave the input its spare", () => {
   // Before a touch: every silent probe of the proof at full length, then the wait for the
   // replacement, and ARM_WAIT_SPARE_MS for the input itself, inside the default deadline.
   assert.ok(STUCK_SILENT_PROBES * QUIET_STUCK_PROBE_MS + RESTART_WAIT_MS + ARM_WAIT_SPARE_MS < DEFAULT_HID_WAIT_MS,
@@ -243,11 +243,11 @@ test("REV-055/REV-056: a stuck check's probes and the replacement fit inside an 
   // A healthy companion's probe stream reported in 0.37-1.47 s live: the limit covers it.
   assert.ok(QUIET_STUCK_PROBE_MS > 1470);
   assert.ok(STUCK_PROBE_FRESH_MS <= QUIET_STUCK_MS, "a probe's answer never outlives one silence window");
-  // REV-056: one silent probe is no proof (about 5 % of a healthy companion's probes are silent).
+  // One silent probe is no proof (about 5 % of a healthy companion's probes are silent).
   assert.ok(STUCK_SILENT_PROBES >= 2);
 });
 
-test("REV-056: silent probe answers count in a row only while the last one is silent and fresh", () => {
+test("silent probe answers count in a row only while the last one is silent and fresh", () => {
   assert.equal(freshSilentRun(null, 0), 0);
   assert.equal(freshSilentRun({}, 0), 0);
   assert.equal(freshSilentRun({ probe: { result: "ok", at: 100, silentRun: 0 } }, 200), 0, "an ok answer ends a run");
@@ -290,7 +290,7 @@ test("the stuck-replacement interval is 30 s, shortened by AUTONOM_IOSD_STUCK_IN
   assert.equal(stuckRestartInterval({ AUTONOM_IOSD_STUCK_INTERVAL_MS: "soon" }), STUCK_RESTART_INTERVAL_MS);
 });
 
-test("r523: stuck replacements in a row without a sign of health need 30 s, 30 s, 60 s, 120 s, ... at most 10 minutes", () => {
+test("stuck replacements in a row without a sign of health need 30 s, 30 s, 60 s, 120 s, ... at most 10 minutes", () => {
   const interval = STUCK_RESTART_INTERVAL_MS;
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 50].map((streak) => stuckRestartGap(interval, streak)),
     [30_000, 30_000, 60_000, 120_000, 240_000, 480_000, 600_000, 600_000, 600_000]);
@@ -301,13 +301,13 @@ test("r523: stuck replacements in a row without a sign of health need 30 s, 30 s
   assert.equal(stuckRestartGap(1000, Number.NaN), 1000);
 });
 
-test("r523: the host counts as overloaded above 6 per CPU of 1-minute load (60 on 10 CPUs); a test file may stand in for os.loadavg()", (t) => {
+test("the host counts as overloaded above 6 per CPU of 1-minute load (60 on 10 CPUs); a test file may stand in for os.loadavg()", (t) => {
   const ten = { cpuCount: () => 10 };
   assert.deepEqual(hostLoad({}, { ...ten, loadavg: () => [60, 1, 1] }), { load_1m: 60, cpus: 10, load_limit: 60, overloaded: false });
   assert.deepEqual(hostLoad({}, { ...ten, loadavg: () => [60.016, 1, 1] }), { load_1m: 60.02, cpus: 10, load_limit: 60, overloaded: true });
-  // The r523 loop (205-510 on 10 CPUs) is overloaded, and so is the untested 60-100 band; the
-  // loads at which a replacement fixed a stuck companion (17.6, 27.6) and a healthy probe
-  // answered in 1.47 s (29) are not.
+  // The load of a live replacement loop (205-510 on 10 CPUs) is overloaded, and so is the untested
+  // 60-100 band; the loads at which a replacement fixed a stuck companion (17.6, 27.6) and a healthy
+  // probe answered in 1.47 s (29) are not.
   for (const load of [205, 424, 510, 60.5, 61, 80, 100]) assert.equal(hostLoad({}, { ...ten, loadavg: () => [load] }).overloaded, true, String(load));
   for (const load of [9, 17.6, 27.6, 29, 50, 59.9]) assert.equal(hostLoad({}, { ...ten, loadavg: () => [load] }).overloaded, false, String(load));
   assert.equal(hostLoad({}, { cpuCount: () => 8, loadavg: () => [48.5] }).overloaded, true, "6 per CPU on 8 CPUs too");
@@ -372,7 +372,7 @@ test("frame coverage counts the content rows below the status bar and skips cont
   assert.equal(frameCoverage([{ type: "Button", frame: { x: 0, y: "bad", width: 1, height: 1 } }]), null);
 });
 
-test("ID-09 rule: ax for native screens, axbridge for web apps, web views and low coverage", () => {
+test("read backend: ax for native screens, axbridge for web apps, web views and low coverage", () => {
   const native = chooseReadBackend(JSON.parse(SETTINGS));
   assert.equal(native.axbridge, false);
   assert.equal(native.reason, null);
@@ -558,9 +558,9 @@ const warmStreams = new Set();
 // with a new app that reports normally (target_changed, then QUIET), or on a companion
 // that is not stuck sends those two reports. SIGWINCH makes any companion process
 // healthy-silent at once, as healthySilentAfterMs does.
-// healthySilentAfterMs: a healthy companion (REV-055) sends that BUSY this long after it
-// started and then no state report, but a new stream gets its first event (QUIET, after
-// probeColdMs for every call after the first) and touches are reported as usual.
+// healthySilentAfterMs: a healthy companion sends that BUSY this long after it started and
+// then no state report, but a new stream gets its first event (QUIET, after probeColdMs for
+// every call after the first) and touches are reported as usual.
 const STUCK_EVENT = config.stuckEvent ?? { type: "state_changed", pid: 77, state: "BUSY", busySignals: ["ANIMATIONS_INACTIVE", "RUN_LOOP_IDLE"] };
 const stuckMarker = ${JSON.stringify(paths.events)} + ".stuck";
 let stuck = false;
@@ -596,7 +596,7 @@ process.on("SIGWINCH", () => {
   toWarm(STUCK_EVENT);
   log({ k: "healthy_silent" });
 });
-// stuckFromStart: every companion process is stuck from its start (r523: each new
+// stuckFromStart: every companion process is stuck from its start (each new
 // companion's first report was that BUSY). SIGHUP ends it silently: no report is sent,
 // the next touch is reported as usual.
 if (config.stuckFromStart) {
@@ -683,7 +683,7 @@ server.on("stream", (stream, headers) => {
     const first = () => {
       if (stream.destroyed) return;
       // probeSilentCalls: [n, ...]: the nth quiet call of a healthy companion never sends
-      // its first event (REV-056: a healthy companion's probe stream silent for 2 s at times).
+      // its first event (a healthy companion's probe stream is silent for 2 s at times).
       if (!stuck && config.probeSilentCalls?.includes(call)) {
         log({ k: "quiet_silent_call", call });
         return;
@@ -1076,10 +1076,10 @@ function tapPairs(events) {
 }
 
 // ---------------------------------------------------------------------------
-// ID-01: one daemon per simulator, found through the registry
+// One daemon per simulator, found through the registry
 // ---------------------------------------------------------------------------
 
-test("ID-01-S01: two clients at once get one daemon, one socket, a 0700 directory and a path of at most 103 bytes", async (t) => {
+test("two clients at once get one daemon, one socket, a 0700 directory and a path of at most 103 bytes", async (t) => {
   const world = harness(t);
   const [a, b] = await Promise.all([world.start(), world.start()]);
   assert.equal(a.status, "serving");
@@ -1110,7 +1110,7 @@ test("ID-01-S01: two clients at once get one daemon, one socket, a 0700 director
   assert.equal(world.idbCalls().filter((c) => c.argv[0] === "connect").length, 1);
 });
 
-test("ID-01-S01: concurrent starts in one process spawn one daemon, even with a slow idb connect", async (t) => {
+test("concurrent starts in one process spawn one daemon, even with a slow idb connect", async (t) => {
   const world = harness(t, { idb: { connectDelayMs: 1500 } });
   const spawns = join(world.paths.root, "spawns.txt");
   const nodePath = join(world.paths.bin, "counting-node");
@@ -1123,7 +1123,7 @@ test("ID-01-S01: concurrent starts in one process spawn one daemon, even with a 
   assert.equal(existsSync(daemonPaths(world.paths.base, UDID).startLock), false, "the start lock is released");
 });
 
-test("ID-01-S01: two daemon processes started at the same moment leave one serving, the other reports it", async (t) => {
+test("two daemon processes started at the same moment leave one serving, the other reports it", async (t) => {
   const world = harness(t);
   const launch = () => new Promise((resolve) => {
     const child = spawn(process.execPath, [DAEMON_SCRIPT, "--udid", UDID, "--state-base", world.paths.base],
@@ -1145,7 +1145,7 @@ test("ID-01-S01: two daemon processes started at the same moment leave one servi
   for (const { child } of results) child.stdout.destroy();
 });
 
-test("ID-03/RISK-003: a SIGTERM while idb connect runs stops the companion it started and leaves no files", async (t) => {
+test("a SIGTERM while idb connect runs stops the companion it started and leaves no files", async (t) => {
   const world = harness(t, { idb: { connectDelayMs: 2000 } });
   const child = spawn(process.execPath, [DAEMON_SCRIPT, "--udid", UDID, "--state-base", world.paths.base],
     { env: world.env, stdio: ["ignore", "pipe", "ignore"] });
@@ -1175,7 +1175,7 @@ test("ID-03/RISK-003: a SIGTERM while idb connect runs stops the companion it st
   assert.equal(existsSync(daemonPaths(world.paths.base, UDID).daemonLock), false);
 });
 
-test("ID-01-S02: a stale registry is replaced and its socket removed", async (t) => {
+test("a stale registry is replaced and its socket removed", async (t) => {
   const world = harness(t);
   const paths = daemonPaths(world.paths.base, UDID);
   mkdirSync(paths.dir, { recursive: true });
@@ -1209,7 +1209,7 @@ test("ID-01-S02: a stale registry is replaced and its socket removed", async (t)
   assert.equal(reply.ok, true);
 });
 
-test("RISK-009: a socket path over 103 bytes refuses the start with daemon_start_failed and creates nothing", async (t) => {
+test("a socket path over 103 bytes refuses the start with daemon_start_failed and creates nothing", async (t) => {
   const world = harness(t);
   const longTmp = join(world.paths.root, "t".repeat(120));
   const env = { ...world.env, TMPDIR: longTmp };
@@ -1222,10 +1222,10 @@ test("RISK-009: a socket path over 103 bytes refuses the start with daemon_start
 });
 
 // ---------------------------------------------------------------------------
-// ID-02: the daemon owns the companion of its simulator
+// The daemon owns the companion of its simulator
 // ---------------------------------------------------------------------------
 
-test("ID-02: idb connect runs under the companion environment allowlist only", async (t) => {
+test("idb connect runs under the companion environment allowlist only", async (t) => {
   const world = harness(t);
   await world.start();
   const connect = world.idbCalls().find((call) => call.argv[0] === "connect");
@@ -1237,7 +1237,7 @@ test("ID-02: idb connect runs under the companion environment allowlist only", a
   assert.ok(!connect.env.includes("AUTONOM_IOSD_IDLE_MS"));
 });
 
-test("ID-02/ID-03: a companion idb already started (found in the process table) is used, not owned, and left running on stop", async (t) => {
+test("a companion idb already started (found in the process table) is used, not owned, and left running on stop", async (t) => {
   const world = harness(t);
   // Another idb user started the companion first.
   execFileSync(world.paths.idb, ["connect", UDID], { env: world.env });
@@ -1255,7 +1255,7 @@ test("ID-02/ID-03: a companion idb already started (found in the process table) 
   assert.equal(world.registry(), null);
 });
 
-test("ID-02-S01: a crashed companion is replaced within 6 s, the next tree works and no input is sent again", async (t) => {
+test("a crashed companion is replaced within 6 s, the next tree works and no input is sent again", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const connection = await world.connect(status);
@@ -1356,10 +1356,10 @@ test("after a failed first scan the companion idb connect started is used but no
 });
 
 // ---------------------------------------------------------------------------
-// ID-03: idle stop
+// Idle stop
 // ---------------------------------------------------------------------------
 
-test("ID-03-S01: with no request for the idle limit the daemon stops and leaves nothing behind", async (t) => {
+test("with no request for the idle limit the daemon stops and leaves nothing behind", async (t) => {
   const world = harness(t, {}, { idleMs: 2000 });
   const status = await world.start();
   const companion = status.companion.pid;
@@ -1378,7 +1378,7 @@ test("ID-03-S01: with no request for the idle limit the daemon stops and leaves 
   assert.match(log, /"event":"stopping","reason":"idle"/);
 });
 
-waitingTest("ID-03-S02: an attached Canvas keeps the daemon alive past the idle limit; detach lets it stop", async (t) => {
+waitingTest("an attached Canvas keeps the daemon alive past the idle limit; detach lets it stop", async (t) => {
   const world = harness(t, {}, { idleMs: 2000 });
   const status = await world.start();
   const canvas = await world.connect(status);
@@ -1393,7 +1393,7 @@ waitingTest("ID-03-S02: an attached Canvas keeps the daemon alive past the idle 
   await waitFor(() => !pidAlive(status.pid), { timeoutMs: 6000, message: "idle stop after detach" });
 });
 
-test("ID-03: a Canvas whose connection drops no longer keeps the daemon alive", async (t) => {
+test("a Canvas whose connection drops no longer keeps the daemon alive", async (t) => {
   const world = harness(t, {}, { idleMs: 1000 });
   const status = await world.start();
   const canvas = await DaemonConnection.connect(status.socket);
@@ -1437,7 +1437,7 @@ async function rawConnection(t, socketPath) {
   return raw;
 }
 
-test("ID-03: an attach and a detach sent in one write run in order, so the idle stop still comes", async (t) => {
+test("an attach and a detach sent in one write run in order, so the idle stop still comes", async (t) => {
   const world = harness(t, {}, { idleMs: 1000 });
   const status = await world.start();
   const raw = await rawConnection(t, status.socket);
@@ -1454,7 +1454,7 @@ test("ID-03: an attach and a detach sent in one write run in order, so the idle 
   assert.deepEqual([closing.id, closing.ok, closing.error.code, closing.error.stage], [null, false, "daemon_unreachable", "before_send"]);
 });
 
-test("ID-03/ID-05: a request arriving while the daemon stops gets a before_send reply and reaches nothing", async (t) => {
+test("a request arriving while the daemon stops gets a before_send reply and reaches nothing", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const one = await world.connect(status);
@@ -1488,7 +1488,7 @@ test("ID-03/ID-05: a request arriving while the daemon stops gets a before_send 
   await waitFor(() => !pidAlive(status.pid), { timeoutMs: 6000, message: "daemon exit" });
 });
 
-test("ID-05: a client whose request the daemon never ran after its closing line sees before_send", async (t) => {
+test("a client whose request the daemon never ran after its closing line sees before_send", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const one = await world.connect(status);
@@ -1518,10 +1518,10 @@ test("ID-05: a client whose request the daemon never ran after its closing line 
 });
 
 // ---------------------------------------------------------------------------
-// ID-04: version gate
+// Version gate
 // ---------------------------------------------------------------------------
 
-test("ID-04-S01: a 1.1.8 companion without accessibility_quiescence makes the daemon unsupported", async (t) => {
+test("a 1.1.8 companion without accessibility_quiescence makes the daemon unsupported", async (t) => {
   const world = harness(t, { version: "1.1.8", quiescence: "unimplemented" });
   const status = await world.start();
   assert.equal(status.status, "unsupported");
@@ -1543,7 +1543,7 @@ test("ID-04-S01: a 1.1.8 companion without accessibility_quiescence makes the da
   assert.equal(world.hid().length, 0);
 });
 
-test("ID-04: a companion that answers accessibility_quiescence with UNIMPLEMENTED is unsupported and stopped", async (t) => {
+test("a companion that answers accessibility_quiescence with UNIMPLEMENTED is unsupported and stopped", async (t) => {
   const world = harness(t, { version: "1.6.4", quiescence: "unimplemented" });
   const status = await world.start();
   assert.equal(status.status, "unsupported");
@@ -1557,10 +1557,10 @@ test("ID-04: a companion that answers accessibility_quiescence with UNIMPLEMENTE
 });
 
 // ---------------------------------------------------------------------------
-// ID-05: request protocol
+// Request protocol
 // ---------------------------------------------------------------------------
 
-test("ID-05-S01: malformed and unknown requests get invalid_request and no connection closes", async (t) => {
+test("malformed and unknown requests get invalid_request and no connection closes", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const one = await world.connect(status);
@@ -1584,7 +1584,7 @@ test("ID-05-S01: malformed and unknown requests get invalid_request and no conne
   assert.equal(world.hid().filter((e) => e?.touch).length, 0, "nothing invalid reached the device");
 });
 
-test("ID-05: an oversized line is refused and the connection keeps working", async (t) => {
+test("an oversized line is refused and the connection keeps working", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const client = await world.connect(status);
@@ -1594,7 +1594,7 @@ test("ID-05: an oversized line is refused and the connection keeps working", asy
   assert.equal((await client.request({ id: "after", op: "status" })).ok, true);
 });
 
-test("ID-05-S02: two clients tapping at once get two complete down/up pairs, never interleaved", async (t) => {
+test("two clients tapping at once get two complete down/up pairs, never interleaved", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const one = await world.connect(status);
@@ -1624,7 +1624,7 @@ test("ID-05-S02: two clients tapping at once get two complete down/up pairs, nev
   assert.ok(tree.at < 900, `the read waited for the input (${tree.at} ms)`);
 });
 
-test("ID-05: button, key and swipe are sent in full and answered with sent: true", async (t) => {
+test("button, key and swipe are sent in full and answered with sent: true", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const client = await world.connect(status);
@@ -1644,10 +1644,10 @@ test("ID-05: button, key and swipe are sent in full and answered with sent: true
 });
 
 // ---------------------------------------------------------------------------
-// ID-09: ax by default, axbridge for web content
+// ax by default, axbridge for web content
 // ---------------------------------------------------------------------------
 
-test("ID-09: a native screen is read once with ax; a web page is read again with axbridge and the interactable filter", async (t) => {
+test("a native screen is read once with ax; a web page is read again with axbridge and the interactable filter", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const client = await world.connect(status);
@@ -1659,7 +1659,7 @@ test("ID-09: a native screen is read once with ax; a web page is read again with
   assert.deepEqual(world.reads().map((r) => [r.backend, r.filter, r.format]), [["AX", "ALL", "LEGACY"]]);
 });
 
-test("ID-09-S02: Safari's page text comes from axbridge", async (t) => {
+test("Safari's page text comes from axbridge", async (t) => {
   const world = harness(t, { ax: { AX: SAFARI_AX, AXBRIDGE: SAFARI_AXBRIDGE } });
   const status = await world.start();
   const client = await world.connect(status);
@@ -1676,7 +1676,7 @@ test("ID-09-S02: Safari's page text comes from axbridge", async (t) => {
   assert.deepEqual(world.reads().slice(2).map((r) => [r.backend, r.filter]), [["AX", "ALL"], ["AXBRIDGE", "ALL"]]);
 });
 
-test("ID-09: an ax read failing with 'No translation object' is read with axbridge", async (t) => {
+test("an ax read failing with 'No translation object' is read with axbridge", async (t) => {
   const world = harness(t, { axError: { AX: "No translation object returned for the frontmost application" } });
   const status = await world.start();
   const reply = await requestDaemon(status.socket, { id: "t", op: "tree" });
@@ -1687,10 +1687,10 @@ test("ID-09: an ax read failing with 'No translation object' is read with axbrid
 });
 
 // ---------------------------------------------------------------------------
-// ID-10: settle and confirmed input on the observe path
+// Settle and confirmed input on the observe path
 // ---------------------------------------------------------------------------
 
-test("ID-10: an act sends once, confirms through touches_completed, waits the grace period and reads once", async (t) => {
+test("an act sends once, confirms through touches_completed, waits the grace period and reads once", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const client = await world.connect(status);
@@ -1706,12 +1706,12 @@ test("ID-10: an act sends once, confirms through touches_completed, waits the gr
   assert.equal(reply.ax_backend, "ax");
   assert.equal(reply.json, SETTINGS);
   assert.ok(reply.waited_ms >= GRACE_MS - 20, `grace ${reply.waited_ms}`);
-  assert.ok(elapsed < 1000, `ID-10-S02: no quiet event, reply within 1 s (${elapsed} ms)`);
+  assert.ok(elapsed < 1000, `no quiet event, reply within 1 s (${elapsed} ms)`);
   await assertRecorded(() => tapPairs(world.hid()), ["down@50,400", "up@50,400"]);
   assert.equal(world.reads().length, 1);
 });
 
-test("ID-10: an app that turns busy after the touch is read only once it is quiet again", async (t) => {
+test("an app that turns busy after the touch is read only once it is quiet again", async (t) => {
   const world = harness(t, { busyMs: 600 });
   const status = await world.start();
   const reply = await requestDaemon(status.socket, { id: "a", op: "act", input: { op: "tap", x: 5, y: 5 } });
@@ -1729,7 +1729,7 @@ test("ID-10: an app that turns busy after the touch is read only once it is quie
   assert.ok(capped.json, "the screen is still returned");
 });
 
-test("ID-10-S03: input that never reaches the app keeps ok true, says input_unconfirmed and sends once", async (t) => {
+test("input that never reaches the app keeps ok true, says input_unconfirmed and sends once", async (t) => {
   const world = harness(t, { touches: false });
   const status = await world.start();
   const reply = await requestDaemon(status.socket, { id: "a", op: "act", input: { op: "tap", x: 10, y: 20 } });
@@ -1744,7 +1744,7 @@ test("ID-10-S03: input that never reaches the app keeps ok true, says input_unco
   assert.deepEqual(world.xcrunCalls(), [["simctl", "spawn", UDID, "notifyutil", "-g", DTUHIDD_FLAG]]);
 });
 
-test("ID-10: a touches_completed of an earlier tap does not confirm a later act", async (t) => {
+test("a touches_completed of an earlier tap does not confirm a later act", async (t) => {
   // The first tap is reported 150 ms after it ends; the act's own tap is never reported.
   const world = harness(t, { touchLimit: 1, touchDelayMs: 150 });
   const status = await world.start();
@@ -1756,11 +1756,11 @@ test("ID-10: a touches_completed of an earlier tap does not confirm a later act"
   assert.equal(reply.input_confirmed, false);
   assert.equal(reply.confirmed_by, null);
   assert.deepEqual(reply.warnings.map((w) => w.code), ["input_unconfirmed"]);
-  assert.equal(world.xcrunCalls().length, 1, "the ID-12 cause check ran");
+  assert.equal(world.xcrunCalls().length, 1, "the cause check ran");
   await assertRecorded(() => tapPairs(world.hid()), ["down@10,10", "up@10,10", "down@20,20", "up@20,20"]);
 });
 
-test("ID-05-S02/ID-10: an act queued behind another client's tap confirms only through its own touch", async (t) => {
+test("an act queued behind another client's tap confirms only through its own touch", async (t) => {
   const run = async (config) => {
     const world = harness(t, config);
     const status = await world.start();
@@ -1784,7 +1784,7 @@ test("ID-05-S02/ID-10: an act queued behind another client's tap confirms only t
 });
 
 // ---------------------------------------------------------------------------
-// ID-10: the first observed touch on a new companion (a cold quiet stream)
+// The first observed touch on a new companion (a cold quiet stream)
 // ---------------------------------------------------------------------------
 
 /** The daemon log's records of one event. */
@@ -1822,7 +1822,7 @@ async function replacedServing(world, n, timeoutMs) {
   return records[n - 1].pid;
 }
 
-test("ID-10: the start waits for the quiet stream's first event, so the first act right after it is confirmed", async (t) => {
+test("the start waits for the quiet stream's first event, so the first act right after it is confirmed", async (t) => {
   // The companion's stream reports no touch before its first event, 700 ms after the call opened.
   const world = harness(t, { quietColdMs: 700 });
   const startedAt = Date.now();
@@ -1840,7 +1840,7 @@ test("ID-10: the start waits for the quiet stream's first event, so the first ac
   assert.deepEqual(world.events().filter((e) => e.k === "touch_up").map((e) => e.warm), [1], "the touch met a warm stream");
 });
 
-test("ID-10: a touch that finds the quiet stream reopened and cold waits for its first event and is confirmed", async (t) => {
+test("a touch that finds the quiet stream reopened and cold waits for its first event and is confirmed", async (t) => {
   // The first call ends after 1 s; every call sends its first event 600 ms after it opened.
   const world = harness(t, { quietEndMs: 1000, quietColdMs: 600 });
   const status = await world.start();
@@ -1855,7 +1855,7 @@ test("ID-10: a touch that finds the quiet stream reopened and cold waits for its
   await assertRecorded(() => tapPairs(world.hid()), ["down@6,6", "up@6,6"], "sent once");
 });
 
-test("ID-10: a touch still waiting for a cold quiet stream when the companion dies is refused unsent (before_send)", { timeout: 20_000 }, async (t) => {
+test("a touch still waiting for a cold quiet stream when the companion dies is refused unsent (before_send)", { timeout: 20_000 }, async (t) => {
   const world = harness(t, { quietEndMs: 1000, quietColdMs: 600 });
   const status = await world.start();
   await waitFor(() => world.events().filter((e) => e.k === "quiet_open").length === 2, { message: "the quiet stream to reopen" });
@@ -1871,7 +1871,7 @@ test("ID-10: a touch still waiting for a cold quiet stream when the companion di
   assert.deepEqual(tapPairs(world.hid()), [], "the tap was never sent");
 });
 
-test("ID-10: a stop while the start waits for a silent quiet stream ends the wait at once", { timeout: 20_000 }, async (t) => {
+test("a stop while the start waits for a silent quiet stream ends the wait at once", { timeout: 20_000 }, async (t) => {
   const world = harness(t, { quietSilent: true });
   const child = spawn(process.execPath, [DAEMON_SCRIPT, "--udid", UDID, "--state-base", world.paths.base],
     { env: world.env, stdio: ["ignore", "ignore", "ignore"] });
@@ -1885,7 +1885,7 @@ test("ID-10: a stop while the start waits for a silent quiet stream ends the wai
   assert.ok(Date.now() - stoppedAt < QUIET_WARM_MS - 500, `stopped in ${Date.now() - stoppedAt} ms`);
 });
 
-waitingTest("ID-10: a quiet stream that never sends an event is waited for once; its touches stay unconfirmed, never confirmed by default", { timeout: 20_000 }, async (t) => {
+waitingTest("a quiet stream that never sends an event is waited for once; its touches stay unconfirmed, never confirmed by default", { timeout: 20_000 }, async (t) => {
   const world = harness(t, { quietSilent: true });
   const startedAt = Date.now();
   const status = await world.start();
@@ -1909,7 +1909,7 @@ waitingTest("ID-10: a quiet stream that never sends an event is waited for once;
   await assertRecorded(() => tapPairs(world.hid()), ["down@1,1", "up@1,1", "down@2,2", "up@2,2"], "each tap once");
 });
 
-test("ID-10: the first touch on a new companion has the longer confirmation window, later touches the 500 ms one", { timeout: 20_000 }, async (t) => {
+test("the first touch on a new companion has the longer confirmation window, later touches the 500 ms one", { timeout: 20_000 }, async (t) => {
   // The app reports the first touch 900 ms after it ended (cold), the second 900 ms too.
   const world = harness(t, { touchDelays: [900, 900] });
   const status = await world.start();
@@ -1931,7 +1931,7 @@ test("ID-10: the first touch on a new companion has the longer confirmation wind
   assert.deepEqual(windows, [FIRST_TOUCH_CONFIRM_MS, CONFIRM_MS]);
 });
 
-test("ID-10: the first touch after the quiet stream reports a new target gets the longer window again; a late report is logged", { timeout: 20_000 }, async (t) => {
+test("the first touch after the quiet stream reports a new target gets the longer window again; a late report is logged", { timeout: 20_000 }, async (t) => {
   // The first touch is reported at once; then another app comes to the front (target_changed);
   // the app reports the first touch in it 900 ms late, the next one too (outside CONFIRM_MS).
   const world = harness(t, { touchDelays: [30, 900, 900], targetChangeAfterTouch: 1 });
@@ -1957,7 +1957,7 @@ test("ID-10: the first touch after the quiet stream reports a new target gets th
   await assertRecorded(() => tapPairs(world.hid()), ["down@3,3", "up@3,3", "down@4,4", "up@4,4", "down@5,5", "up@5,5"], "each tap once");
 });
 
-waitingTest("ID-10: a stuck quiet stream gets its owned companion replaced while idle once two probes in a row stay silent; the next touch is reported", { timeout: 30_000 }, async (t) => {
+waitingTest("a stuck quiet stream gets its owned companion replaced while idle once two probes in a row stay silent; the next touch is reported", { timeout: 30_000 }, async (t) => {
   const world = harness(t, { stuckAfterMs: 300 });
   const status = await world.start();
   const first = status.companion.pid;
@@ -1992,7 +1992,7 @@ waitingTest("ID-10: a stuck quiet stream gets its owned companion replaced while
   await assertRecorded(() => tapPairs(world.hid()), ["down@4,4", "up@4,4"], "sent once");
 });
 
-waitingTest("ID-10: a touch that finds the stream stuck probes it and, silent twice in a row, replaces the owned companion before it is written", { timeout: 30_000 }, async (t) => {
+waitingTest("a touch that finds the stream stuck probes it and, silent twice in a row, replaces the owned companion before it is written", { timeout: 30_000 }, async (t) => {
   // This time the stuck companion's new stream sends nothing at all (seen live too).
   const world = harness(t, { stuckAfterMs: 300, stuckProbeSilent: true });
   const status = await world.start();
@@ -2025,7 +2025,7 @@ waitingTest("ID-10: a touch that finds the stream stuck probes it and, silent tw
   await waiting.catch(() => {});
 });
 
-waitingTest("REV-055: a healthy companion silent after BUSY with RUN_LOOP_IDLE pending answers the probe: kept while idle, and the next tap is confirmed at once", { timeout: 30_000 }, async (t) => {
+waitingTest("a healthy companion silent after BUSY with RUN_LOOP_IDLE pending answers the probe: kept while idle, and the next tap is confirmed at once", { timeout: 30_000 }, async (t) => {
   // The probe stream's first event comes late (1 s), still within QUIET_STUCK_PROBE_MS.
   const world = harness(t, { healthySilentAfterMs: 300, probeColdMs: 1000 });
   const status = await world.start();
@@ -2057,7 +2057,7 @@ waitingTest("REV-055: a healthy companion silent after BUSY with RUN_LOOP_IDLE p
   await assertRecorded(() => tapPairs(world.hid()), ["down@6,6", "up@6,6"], "sent once");
 });
 
-waitingTest("REV-055: a report on the open stream while a probe waits ends the probe as healthy: no replacement", { timeout: 30_000 }, async (t) => {
+waitingTest("a report on the open stream while a probe waits ends the probe as healthy: no replacement", { timeout: 30_000 }, async (t) => {
   // The probe stream would answer only after 5 s (past QUIET_STUCK_PROBE_MS); a new app
   // reports on the open stream 0.5 s into the probe.
   const world = harness(t, { healthySilentAfterMs: 300, probeColdMs: 5000 });
@@ -2075,7 +2075,7 @@ waitingTest("REV-055: a report on the open stream while a probe waits ends the p
   assert.equal(world.registry().companion.pid, first);
 });
 
-waitingTest("REV-055: a touch on a healthy companion whose probe just answered is not probed again", { timeout: 30_000 }, async (t) => {
+waitingTest("a touch on a healthy companion whose probe just answered is not probed again", { timeout: 30_000 }, async (t) => {
   const world = harness(t, { healthySilentAfterMs: 300 });
   const status = await world.start();
   await loggedAtLeast(world, "quiet_probe", 1, { timeoutMs: QUIET_STUCK_MS + QUIET_STUCK_PROBE_MS + 3000 });
@@ -2087,7 +2087,7 @@ waitingTest("REV-055: a touch on a healthy companion whose probe just answered i
   assert.equal(logged(world, "companion_restarted").length, 0);
 });
 
-waitingTest("REV-056: a touch whose deadline leaves no room for both probes and a replacement is not probed: sent once on the current companion, reported as it is; the idle check replaces it after", { timeout: 45_000 }, async (t) => {
+waitingTest("a touch whose deadline leaves no room for both probes and a replacement is not probed: sent once on the current companion, reported as it is; the idle check replaces it after", { timeout: 45_000 }, async (t) => {
   const limit = 2500;
   const world = harness(t, { stuckAfterMs: 300, stuckProbeSilent: true });
   world.env[HID_WAIT_ENV] = String(limit);
@@ -2123,7 +2123,7 @@ waitingTest("REV-056: a touch whose deadline leaves no room for both probes and 
   await assertRecorded(() => tapPairs(world.hid()), ["down@5,5", "up@5,5"], "never sent again");
 });
 
-waitingTest("REV-056: a stuck check before a touch runs both probes at full length inside the deadline; a replacement that then does not fit refuses the touch unsent", { timeout: 60_000 }, async (t) => {
+waitingTest("a stuck check before a touch runs both probes at full length inside the deadline; a replacement that then does not fit refuses the touch unsent", { timeout: 60_000 }, async (t) => {
   // Room for two full probes and RESTART_WAIT_MS with 1 s to spare at each step.
   const limit = ARM_WAIT_SPARE_MS + STUCK_SILENT_PROBES * QUIET_STUCK_PROBE_MS + RESTART_WAIT_MS + 1000;
   // The new companion's idb connect returns only after 9 s: longer than what the deadline
@@ -2157,7 +2157,7 @@ waitingTest("REV-056: a stuck check before a touch runs both probes at full leng
   await waiting.catch(() => {});
 });
 
-waitingTest("REV-056: one silent probe and then an ok one keep a healthy companion while idle: no replacement", { timeout: 30_000 }, async (t) => {
+waitingTest("one silent probe and then an ok one keep a healthy companion while idle: no replacement", { timeout: 30_000 }, async (t) => {
   // The healthy companion's first probe stream (its second quiet call) stays silent; the next answers.
   const world = harness(t, { healthySilentAfterMs: 300, probeSilentCalls: [2] });
   const status = await world.start();
@@ -2179,7 +2179,7 @@ waitingTest("REV-056: one silent probe and then an ok one keep a healthy compani
   assert.equal(logged(world, "companion_restarted").length, 0);
 });
 
-waitingTest("REV-056: before a touch, one silent probe and then an ok one keep a healthy companion; the touch is confirmed on it", { timeout: 30_000 }, async (t) => {
+waitingTest("before a touch, one silent probe and then an ok one keep a healthy companion; the touch is confirmed on it", { timeout: 30_000 }, async (t) => {
   const world = harness(t, { healthySilentAfterMs: 300, probeSilentCalls: [2] });
   const status = await world.start();
   const first = status.companion.pid;
@@ -2207,7 +2207,7 @@ waitingTest("REV-056: before a touch, one silent probe and then an ok one keep a
   await waiting.catch(() => {});
 });
 
-waitingTest("REV-055: a request that arrives while an idle probe runs is let finish before a silent probe replaces the companion", { timeout: 30_000 }, async (t) => {
+waitingTest("a request that arrives while an idle probe runs is let finish before a silent probe replaces the companion", { timeout: 30_000 }, async (t) => {
   const world = harness(t, { stuckAfterMs: 300 });
   const status = await world.start();
   const first = status.companion.pid;
@@ -2232,7 +2232,7 @@ function stuckAt(world, pid) {
   return world.events().filter((e) => e.k === "stuck" && (pid === undefined || e.pid === pid));
 }
 
-waitingTest("REV-043: target changes from a stuck companion keep it stuck; it is replaced while idle and the next touch is reported", { timeout: 30_000 }, async (t) => {
+waitingTest("target changes from a stuck companion keep it stuck; it is replaced while idle and the next touch is reported", { timeout: 30_000 }, async (t) => {
   // Stuck 300 ms after start, then two apps launched on it, 1 s and 1.5 s after the stuck report.
   const world = harness(t, { stuckAfterMs: 300, stuckTargetChanges: [1000, 1500] });
   const status = await world.start();
@@ -2261,7 +2261,7 @@ waitingTest("REV-043: target changes from a stuck companion keep it stuck; it is
   assert.deepEqual(touches.map((e) => [e.pid !== first, e.stuck]), [[true, false]], "written once, on the new companion only");
 });
 
-waitingTest("REV-055: apps launched on a stuck companion, each with one BUSY report, neither end its silence nor void its probe", { timeout: 30_000 }, async (t) => {
+waitingTest("apps launched on a stuck companion, each with one BUSY report, neither end its silence nor void its probe", { timeout: 30_000 }, async (t) => {
   // As live: every app launched on the stuck companion reports target_changed and one BUSY
   // with RUN_LOOP_IDLE pending, every 1.5 s; none of them ends the suspicion.
   // They go on far past the expected replacement (about 300 + QUIET_STUCK_MS + 2 probes = 7.3 s
@@ -2284,7 +2284,7 @@ waitingTest("REV-055: apps launched on a stuck companion, each with one BUSY rep
   assert.equal(reply.input_confirmed, true, "reported on the new companion");
 });
 
-waitingTest("REV-043: a touch after target changes from a stuck companion replaces it before it is written", { timeout: 30_000 }, async (t) => {
+waitingTest("a touch after target changes from a stuck companion replaces it before it is written", { timeout: 30_000 }, async (t) => {
   const world = harness(t, { stuckAfterMs: 300, stuckTargetChanges: [800, 1300] });
   const status = await world.start();
   const first = status.companion.pid;
@@ -2312,7 +2312,7 @@ waitingTest("REV-043: a touch after target changes from a stuck companion replac
   await waiting.catch(() => {});
 });
 
-waitingTest("REV-043: a new app that reports normally after the stuck report clears it: no probe, no replacement", { timeout: 30_000 }, async (t) => {
+waitingTest("a new app that reports normally after the stuck report clears it: no probe, no replacement", { timeout: 30_000 }, async (t) => {
   const world = harness(t, { stuckAfterMs: 300 });
   const status = await world.start();
   const first = status.companion.pid;
@@ -2332,7 +2332,7 @@ waitingTest("REV-043: a new app that reports normally after the stuck report cle
   assert.equal(logged(world, "quiet_probe").length, 0);
 });
 
-waitingTest("REV-044: a BUSY report without RUN_LOOP_IDLE pending, then silence (a busy main thread), is neither probed nor replaced", { timeout: 30_000 }, async (t) => {
+waitingTest("a BUSY report without RUN_LOOP_IDLE pending, then silence (a busy main thread), is neither probed nor replaced", { timeout: 30_000 }, async (t) => {
   const world = harness(t, {
     stuckAfterMs: 300, stuckEvent: { type: "state_changed", pid: 77, state: "BUSY", busySignals: ["ANIMATIONS_INACTIVE"] },
   });
@@ -2352,7 +2352,7 @@ waitingTest("REV-044: a BUSY report without RUN_LOOP_IDLE pending, then silence 
   assert.ok(pidAlive(first));
 });
 
-waitingTest("REV-046: a stuck episode within the interval is neither probed nor replaced until the interval has passed; then it is", { timeout: 60_000 }, async (t) => {
+waitingTest("a stuck episode within the interval is neither probed nor replaced until the interval has passed; then it is", { timeout: 60_000 }, async (t) => {
   const interval = 8000;
   const world = harness(t, { stuckAfterMs: 300 });
   world.env[STUCK_INTERVAL_ENV] = String(interval);
@@ -2392,7 +2392,7 @@ waitingTest("REV-046: a stuck episode within the interval is neither probed nor 
   assert.equal(reply.input_confirmed, true, "reported on the third companion");
 });
 
-waitingTest("r523: on an overloaded host a stuck companion is neither probed nor replaced, a touch goes once and is reported as it is; once the load drops it is", { timeout: 45_000 }, async (t) => {
+waitingTest("on an overloaded host a stuck companion is neither probed nor replaced, a touch goes once and is reported as it is; once the load drops it is", { timeout: 45_000 }, async (t) => {
   const interval = 1000;
   const world = harness(t, { stuckAfterMs: 300 });
   world.env[STUCK_INTERVAL_ENV] = String(interval);
@@ -2431,7 +2431,7 @@ waitingTest("r523: on an overloaded host a stuck companion is neither probed nor
   await assertRecorded(() => tapPairs(world.hid()), ["down@5,5", "up@5,5", "down@6,6", "up@6,6"], "each sent once");
 });
 
-waitingTest("r523: a load that rises while a touch's probes run stops the replacement; the touch goes once on the current companion", { timeout: 45_000 }, async (t) => {
+waitingTest("a load that rises while a touch's probes run stops the replacement; the touch goes once on the current companion", { timeout: 45_000 }, async (t) => {
   const world = harness(t, { stuckAfterMs: 300, stuckProbeSilent: true });
   const status = await world.start();
   const first = status.companion.pid;
@@ -2461,7 +2461,7 @@ waitingTest("r523: a load that rises while a touch's probes run stops the replac
   assert.equal(logged(world, "companion_restarted").length, 0);
 });
 
-waitingTest("r523: stuck replacements in a row with no sign of health double the gap (5, 5, 10, 20 s here); a confirmed touch resets it", { timeout: 120_000 }, async (t) => {
+waitingTest("stuck replacements in a row with no sign of health double the gap (5, 5, 10, 20 s here); a confirmed touch resets it", { timeout: 120_000 }, async (t) => {
   const interval = 5000;
   // Every companion is stuck from its start, as live: its first report is that BUSY.
   const world = harness(t, { stuckFromStart: true });
@@ -2498,12 +2498,12 @@ waitingTest("r523: stuck replacements in a row with no sign of health double the
   assert.equal(logged(world, "quiet_stuck").length, 4, "the stuck companions were each logged once");
 });
 
-// REV-059: the companions in these tests are healthy at start (their first event, QUIET,
-// comes while the daemon still warms them up, so it says nothing); SIGUSR2 makes one stuck
-// once it serves, as 3 of 6 new companions did in the live r523 run.
+// The companions in these tests are healthy at start (their first event, QUIET, comes
+// while the daemon still warms them up, so it says nothing); SIGUSR2 makes one stuck once
+// it serves, as 3 of 6 new companions did in one live run.
 const STUCK_PROOF_MS = QUIET_STUCK_MS + STUCK_SILENT_PROBES * QUIET_STUCK_PROBE_MS;
 
-waitingTest("REV-059: a replacement's stuck BUSY and its target changes while it serves are no sign of health: the backoff is kept and doubles", { timeout: 120_000 }, async (t) => {
+waitingTest("a replacement's stuck BUSY and its target changes while it serves are no sign of health: the backoff is kept and doubles", { timeout: 120_000 }, async (t) => {
   const interval = 2000;
   // Each episode: that BUSY on the open stream, then an app launched and one that exits.
   const world = harness(t, { stuckTargetChanges: [[300, "target_changed"], [600, "target_exited"]] });
@@ -2525,7 +2525,7 @@ waitingTest("REV-059: a replacement's stuck BUSY and its target changes while it
   assert.deepEqual(logged(world, "quiet_probe").map((p) => p.result), Array(6).fill("silent"));
 });
 
-waitingTest("REV-059: after a replacement, a state report while the new companion serves resets the backoff, and so does a probe that answers", { timeout: 120_000 }, async (t) => {
+waitingTest("after a replacement, a state report while the new companion serves resets the backoff, and so does a probe that answers", { timeout: 120_000 }, async (t) => {
   const interval = 2000;
   const world = harness(t);
   world.env[STUCK_INTERVAL_ENV] = String(interval);
@@ -2551,7 +2551,7 @@ waitingTest("REV-059: after a replacement, a state report while the new companio
     [["idle", true, interval, 0], ["idle", true, interval, 0], ["idle", true, interval, 0]], JSON.stringify(stuck));
 });
 
-waitingTest("REV-059: a load that rises during the idle check's second probe stops the replacement: the idle check looks at the load before it replaces", { timeout: 60_000 }, async (t) => {
+waitingTest("a load that rises during the idle check's second probe stops the replacement: the idle check looks at the load before it replaces", { timeout: 60_000 }, async (t) => {
   const interval = 1000;
   const world = harness(t);
   world.env[STUCK_INTERVAL_ENV] = String(interval);
@@ -2578,7 +2578,7 @@ waitingTest("REV-059: a load that rises during the idle check's second probe sto
   assert.deepEqual(logged(world, "quiet_stuck").map((r) => [r.when, r.replace]), [["idle", true]]);
 });
 
-waitingTest("REV-059: a touch inside the backoff gap is not probed: sent at once on the current companion and reported as it is", { timeout: 60_000 }, async (t) => {
+waitingTest("a touch inside the backoff gap is not probed: sent at once on the current companion and reported as it is", { timeout: 60_000 }, async (t) => {
   const interval = 20_000;
   const world = harness(t);
   world.env[STUCK_INTERVAL_ENV] = String(interval);
@@ -2605,7 +2605,7 @@ waitingTest("REV-059: a touch inside the backoff gap is not probed: sent at once
   assert.ok(pidAlive(second));
 });
 
-waitingTest("REV-067: at streak 2 a touch inside the doubled gap but past the plain interval is not probed: too_soon with the doubled gap_ms, a quick reply, sent once", { timeout: 90_000 }, async (t) => {
+waitingTest("at streak 2 a touch inside the doubled gap but past the plain interval is not probed: too_soon with the doubled gap_ms, a quick reply, sent once", { timeout: 90_000 }, async (t) => {
   // The touch path must use the backoff gap (2 x interval at streak 2), not the plain interval:
   // at streak 1 the two are equal, so only a touch at streak >= 2 tells them apart.
   const interval = 8000;
@@ -2644,7 +2644,7 @@ waitingTest("REV-067: at streak 2 a touch inside the doubled gap but past the pl
   assert.ok(pidAlive(third));
 });
 
-waitingTest("ID-10: a stuck companion the daemon does not own is probed and left running; its touches stay unconfirmed", { timeout: 30_000 }, async (t) => {
+waitingTest("a stuck companion the daemon does not own is probed and left running; its touches stay unconfirmed", { timeout: 30_000 }, async (t) => {
   const world = harness(t, { stuckAfterMs: 300 });
   execFileSync(world.paths.idb, ["connect", UDID], { env: world.env });
   const [companion] = world.companionPids();
@@ -2668,7 +2668,7 @@ waitingTest("ID-10: a stuck companion the daemon does not own is probed and left
   process.kill(companion, "SIGTERM");
 });
 
-test("ID-10: the act's grace window runs while the companion's status is on its way, and the reply still waits for it", { timeout: 20_000 }, async (t) => {
+test("the act's grace window runs while the companion's status is on its way, and the reply still waits for it", { timeout: 20_000 }, async (t) => {
   // The companion answers each hid call 400 ms after it ended; the touch is reported in 30 ms.
   const world = harness(t, { hidEndDelayMs: 400 });
   const status = await world.start();
@@ -2687,7 +2687,7 @@ test("ID-10: the act's grace window runs while the companion's status is on its 
   await assertRecorded(() => tapPairs(world.hid()), ["down@8,8", "up@8,8"]);
 });
 
-test("ID-10: an act whose hid call the companion fails is not ok, even though the app reported the touch", { timeout: 20_000 }, async (t) => {
+test("an act whose hid call the companion fails is not ok, even though the app reported the touch", { timeout: 20_000 }, async (t) => {
   const world = harness(t, { hidEndDelayMs: 200, hidEndCode: 13 });
   const status = await world.start();
   const reply = await requestDaemon(status.socket, { id: "a", op: "act", input: { op: "tap", x: 9, y: 9 } }, { timeoutMs: 20_000 });
@@ -2700,7 +2700,7 @@ test("ID-10: an act whose hid call the companion fails is not ok, even though th
   await assertRecorded(() => tapPairs(world.hid()), ["down@9,9", "up@9,9"], "sent once, never again");
 });
 
-test("ID-10: ui wait --settled needs a quiet event after the busy one", async (t) => {
+test("ui wait --settled needs a quiet event after the busy one", async (t) => {
   // After the touch the app reports QUIET, then BUSY, then QUIET again 600 ms later.
   const world = harness(t, { touchDelayMs: 100, afterTouchStates: [[0, "QUIET"], [20, "BUSY"], [600, "QUIET"]] });
   const status = await world.start();
@@ -2713,7 +2713,7 @@ test("ID-10: ui wait --settled needs a quiet event after the busy one", async (t
   assert.ok(reply.waited_ms >= 450, `the earlier QUIET ended the wait at once (${reply.waited_ms} ms)`);
 });
 
-test("ID-10: ui wait --settled uses the open quiet stream", async (t) => {
+test("ui wait --settled uses the open quiet stream", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const reply = await requestDaemon(status.socket, { id: "q", op: "quiet", timeout_ms: 1000, quiet_ms: 100 });
@@ -2726,10 +2726,10 @@ test("ID-10: ui wait --settled uses the open quiet stream", async (t) => {
 });
 
 // ---------------------------------------------------------------------------
-// ID-11: input path warmed up at start
+// Input path warmed up at start
 // ---------------------------------------------------------------------------
 
-test("ID-11-S01: the daemon sends one harmless key-up before the first tap and logs it", async (t) => {
+test("the daemon sends one harmless key-up before the first tap and logs it", async (t) => {
   const world = harness(t);
   const status = await world.start();
   await assertRecorded(() => world.hid(), [{ key: PRIMING_KEYCODE, direction: "up" }], "primed at start, before any request");
@@ -2777,7 +2777,7 @@ async function otherClientHid(socketPath, events, { timeoutMs = 2000 } = {}) {
 
 const TEXT_EVENTS = [{ key: 11, direction: "down" }, { key: 11, direction: "up" }, { key: 12, direction: "down" }, { key: 12, direction: "up" }];
 
-test("ID-15: after a daemon tap another client's hid call (idb ui text) completes within 2 s", { timeout: 20_000 }, async (t) => {
+test("after a daemon tap another client's hid call (idb ui text) completes within 2 s", { timeout: 20_000 }, async (t) => {
   assert.equal(HID_IDLE_CLOSE_MS, 250);
   const world = harness(t);
   const status = await world.start();
@@ -2796,7 +2796,7 @@ test("ID-15: after a daemon tap another client's hid call (idb ui text) complete
   assert.equal(reply.hid_primed, true);
 });
 
-test("ID-11/ID-15: after priming with no input another client's hid call completes", { timeout: 20_000 }, async (t) => {
+test("after priming with no input another client's hid call completes", { timeout: 20_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   await assertRecorded(() => world.hid(), [{ key: PRIMING_KEYCODE, direction: "up" }], "primed at start");
@@ -2814,7 +2814,7 @@ test("ID-11/ID-15: after priming with no input another client's hid call complet
   ], "one priming key-up for the companion, not one per call");
 });
 
-test("ID-05/ID-10: inputs across idle closes each open a call, are confirmed by their own touch and go out once", { timeout: 20_000 }, async (t) => {
+test("inputs across idle closes each open a call, are confirmed by their own touch and go out once", { timeout: 20_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const client = await world.connect(status);
@@ -2857,7 +2857,7 @@ async function holdHid(t, world) {
   };
 }
 
-test("REV-024: a tap sent while another client holds the hid call past 2.5 s is performed once, in order, and only then answered", { timeout: 30_000 }, async (t) => {
+test("a tap sent while another client holds the hid call past 2.5 s is performed once, in order, and only then answered", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   await assertRecorded(() => world.hid(), [{ key: PRIMING_KEYCODE, direction: "up" }], "primed at start");
@@ -2891,7 +2891,7 @@ test("REV-024: a tap sent while another client holds the hid call past 2.5 s is 
   assert.doesNotMatch(readFileSync(daemonPaths(world.paths.base, UDID).log, "utf8"), /"event":"hid_(lost|unconfirmed)"/);
 });
 
-test("REV-024: a tap whose call is never served within the safety limit is answered input_unconfirmed after_send, never ok", { timeout: 30_000 }, async (t) => {
+test("a tap whose call is never served within the safety limit is answered input_unconfirmed after_send, never ok", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   world.env[HID_WAIT_ENV] = "600";
   const status = await world.start();
@@ -2920,7 +2920,7 @@ test("REV-024: a tap whose call is never served within the safety limit is answe
   assert.match(readFileSync(daemonPaths(world.paths.base, UDID).log, "utf8"), /"event":"hid_unconfirmed","events":2,"op":"tap"/);
 });
 
-test("REV-029: with a holder that never lets go, a tap, a queued key and an act are answered by their deadline and never performed later", { timeout: 30_000 }, async (t) => {
+test("with a holder that never lets go, a tap, a queued key and an act are answered by their deadline and never performed later", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const limit = 1200; // DEFAULT_HID_WAIT_MS scaled down; the default's relation is pinned above
   world.env[HID_WAIT_ENV] = String(limit);
@@ -2965,7 +2965,7 @@ test("REV-029: with a holder that never lets go, a tap, a queued key and an act 
   await assertRecorded(() => tapPairs(world.hid()), ["down@7,8", "up@7,8"], "the stream still works, the tap once");
 });
 
-waitingTest("REV-032: an input that starts late and then waits behind a holder is cancelled at its arrival deadline, not at the client's close wait, and never performed", { timeout: 30_000 }, async (t) => {
+waitingTest("an input that starts late and then waits behind a holder is cancelled at its arrival deadline, not at the client's close wait, and never performed", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   // DEFAULT_HID_WAIT_MS scaled down. The late start (PRESS_S) is longer than
   // INPUT_REPLY_SLACK_MS, so the companion client's own close wait, which counts from
@@ -3022,7 +3022,7 @@ waitingTest("REV-032: an input that starts late and then waits behind a holder i
   await assertRecorded(() => tapPairs(world.hid()), ["down@9,9", "up@9,9", "down@7,8", "up@7,8"], "the stream still works");
 });
 
-test("REV-029: a long press gets its own duration on top of the deadline", { timeout: 30_000 }, async (t) => {
+test("a long press gets its own duration on top of the deadline", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   world.env[HID_WAIT_ENV] = "300";
   const status = await world.start();
@@ -3035,10 +3035,10 @@ test("REV-029: a long press gets its own duration on top of the deadline", { tim
 });
 
 // ---------------------------------------------------------------------------
-// ID-12: lost input gets a cause
+// Lost input gets a cause
 // ---------------------------------------------------------------------------
 
-test("ID-12-S01: the dtuhidd flag set with no Device Hub turns the warning into ios_input_blocked", async (t) => {
+test("the dtuhidd flag set with no Device Hub turns the warning into ios_input_blocked", async (t) => {
   const world = harness(t, { touches: false, xcrun: { flag: 1 }, ps: { deviceHub: false } });
   const status = await world.start();
   const reply = await requestDaemon(status.socket, { id: "a", op: "act", input: { op: "tap", x: 3, y: 4 } });
@@ -3052,7 +3052,7 @@ test("ID-12-S01: the dtuhidd flag set with no Device Hub turns the warning into 
     "no simulator command other than the flag read");
 });
 
-test("ID-12: with Device Hub running the warning stays input_unconfirmed", async (t) => {
+test("with Device Hub running the warning stays input_unconfirmed", async (t) => {
   const world = harness(t, { touches: false, xcrun: { flag: 1 }, ps: { deviceHub: true } });
   const status = await world.start();
   const reply = await requestDaemon(status.socket, { id: "a", op: "act", input: { op: "tap", x: 3, y: 4 } });
@@ -3061,10 +3061,10 @@ test("ID-12: with Device Hub running the warning stays input_unconfirmed", async
 });
 
 // ---------------------------------------------------------------------------
-// ID-13: unlit display
+// Unlit display
 // ---------------------------------------------------------------------------
 
-test("ID-13-S01: a display that is not lit yet fails with ios_display_not_lit after at most two reads", async (t) => {
+test("a display that is not lit yet fails with ios_display_not_lit after at most two reads", async (t) => {
   const world = harness(t, { unlit: true });
   const status = await world.start();
   const reply = await requestDaemon(status.socket, { id: "t", op: "tree" });
@@ -3154,7 +3154,7 @@ test("an act whose read fails after the input reports after_send with the input 
 });
 
 // ---------------------------------------------------------------------------
-// CU-04: subscribe, and the orientation poll that runs only while watched
+// subscribe, and the orientation poll that runs only while watched
 // ---------------------------------------------------------------------------
 
 /** A subscribed connection and the events it got, in order. */
@@ -3171,10 +3171,10 @@ const statusOf = (status) => requestDaemon(status.socket, { id: "s", op: "status
 /** Reads start at least ORIENTATION_POLL_MS apart, so a span of `ms` holds at most this many. */
 const mostReads = (ms) => Math.floor(ms / ORIENTATION_POLL_MS) + 1;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-/** CU-04-S02's 3 s includes the Canvas, so the daemon's push has to leave it some of them. */
+/** The 3 s of a shutdown push includes the Canvas, so the daemon's push has to leave it some of them. */
 const SHUTDOWN_PUSH_MS = 2500;
 
-test("CU-04: subscribe answers first, then sends the current state and orientation, then what changes", async (t) => {
+test("subscribe answers first, then sends the current state and orientation, then what changes", async (t) => {
   const world = harness(t);
   world.setTarget({ orientation: "LANDSCAPE_LEFT" });
   const status = await world.start();
@@ -3201,7 +3201,7 @@ test("CU-04: subscribe answers first, then sends the current state and orientati
   assert.deepEqual([late.lines[0].watching, late.lines[0].subscribers, late.lines[0].watchers], [false, 2, 1]);
 });
 
-test("CU-04: subscribe refuses a watching that is not true or false, and the connection does not subscribe", async (t) => {
+test("subscribe refuses a watching that is not true or false, and the connection does not subscribe", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const connection = await world.connect(status);
@@ -3211,7 +3211,7 @@ test("CU-04: subscribe refuses a watching that is not true or false, and the con
   assert.deepEqual([after.subscribers, after.watchers], [0, 0]);
 });
 
-waitingTest("CU-04-S01: with nobody watching the daemon reads nothing on a timer, even with a subscriber that is not watching", async (t) => {
+waitingTest("with nobody watching the daemon reads nothing on a timer, even with a subscriber that is not watching", async (t) => {
   const world = harness(t);
   const status = await world.start();
   await new Promise((resolve) => setTimeout(resolve, ORIENTATION_POLL_MS + 200));
@@ -3222,7 +3222,7 @@ waitingTest("CU-04-S01: with nobody watching the daemon reads nothing on a timer
   assert.equal((await statusOf(status)).orientation_reads, 0);
 });
 
-waitingTest("CU-04-S01: two watchers share one poll of at most one read a second, and it stops when the last one leaves; no process is started", { timeout: 30_000 }, async (t) => {
+waitingTest("two watchers share one poll of at most one read a second, and it stops when the last one leaves; no process is started", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const idbBefore = world.idbCalls().length;
@@ -3251,7 +3251,7 @@ waitingTest("CU-04-S01: two watchers share one poll of at most one read a second
   assert.equal(world.idbCalls().length, idbBefore);
 });
 
-waitingTest("CU-04: a connection that closes stops watching, and a flapping watcher never reads faster than the poll", { timeout: 30_000 }, async (t) => {
+waitingTest("a connection that closes stops watching, and a flapping watcher never reads faster than the poll", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const t0 = Date.now();
@@ -3271,7 +3271,7 @@ waitingTest("CU-04: a connection that closes stops watching, and a flapping watc
   assert.equal(world.orientationReads().length, stopped);
 });
 
-waitingTest("CU-04: an orientation is pushed once when it changes; face up, face down, unknown and a failed read keep the last one", { timeout: 30_000 }, async (t) => {
+waitingTest("an orientation is pushed once when it changes; face up, face down, unknown and a failed read keep the last one", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status);
@@ -3291,7 +3291,7 @@ waitingTest("CU-04: an orientation is pushed once when it changes; face up, face
   assert.equal((await statusOf(status)).orientation, "LANDSCAPE_RIGHT");
 });
 
-waitingTest("CU-04-S02: a simulator that shuts down is pushed from describe within 3 s, the orientation is not read then, and a boot is pushed too", { timeout: 30_000 }, async (t) => {
+waitingTest("a simulator that shuts down is pushed from describe within 3 s, the orientation is not read then, and a boot is pushed too", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status);
@@ -3314,7 +3314,7 @@ waitingTest("CU-04-S02: a simulator that shuts down is pushed from describe with
   assert.equal(events.filter((event) => event.target_state === "Shutdown").length, 1, "one event per change");
 });
 
-waitingTest("CU-04: a failed describe keeps the last boot state", { timeout: 30_000 }, async (t) => {
+waitingTest("a failed describe keeps the last boot state", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status);
@@ -3326,7 +3326,7 @@ waitingTest("CU-04: a failed describe keeps the last boot state", { timeout: 30_
   assert.equal(events.filter((event) => event.event === "state").at(-1).booted, true);
 });
 
-waitingTest("CU-04-S02: a get_orientation that hangs from the shutdown on does not hold back the describe that answered", { timeout: 30_000 }, async (t) => {
+waitingTest("a get_orientation that hangs from the shutdown on does not hold back the describe that answered", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status);
@@ -3337,7 +3337,7 @@ waitingTest("CU-04-S02: a get_orientation that hangs from the shutdown on does n
   assert.ok(Date.now() - t0 < SHUTDOWN_PUSH_MS, `pushed after ${Date.now() - t0} ms`);
 });
 
-waitingTest("CU-04-S02: a shutdown that lands during a get_orientation that hangs is pushed by the next describe", { timeout: 30_000 }, async (t) => {
+waitingTest("a shutdown that lands during a get_orientation that hangs is pushed by the next describe", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status);
@@ -3356,7 +3356,7 @@ waitingTest("CU-04-S02: a shutdown that lands during a get_orientation that hang
   assert.equal(world.orientationReads().length, reads);
 });
 
-waitingTest("CU-04: while get_orientation hangs, describe keeps its pace, one orientation read waits for the last, and answers resume", { timeout: 30_000 }, async (t) => {
+waitingTest("while get_orientation hangs, describe keeps its pace, one orientation read waits for the last, and answers resume", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status);
@@ -3375,7 +3375,7 @@ waitingTest("CU-04: while get_orientation hangs, describe keeps its pace, one or
   await until(events, (event) => event.orientation === "LANDSCAPE_LEFT", "an answer after the hang");
 });
 
-waitingTest("CU-04: a describe that hangs does not hold back the orientation sent with it, holds the next read to its timeout, and keeps the last boot state", { timeout: 30_000 }, async (t) => {
+waitingTest("a describe that hangs does not hold back the orientation sent with it, holds the next read to its timeout, and keeps the last boot state", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status);
@@ -3393,7 +3393,7 @@ waitingTest("CU-04: a describe that hangs does not hold back the orientation sen
   assert.equal((await statusOf(status)).booted, true);
 });
 
-waitingTest("CU-04: once the last subscriber left, status and a later subscriber say unknown, never a stale value", { timeout: 30_000 }, async (t) => {
+waitingTest("once the last subscriber left, status and a later subscriber say unknown, never a stale value", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const first = await subscriber(t, world, status);
@@ -3421,7 +3421,7 @@ waitingTest("CU-04: once the last subscriber left, status and a later subscriber
   await waitFor(() => late.lines.some((line) => line.booted === false), { timeoutMs: 3000, message: "the shutdown" });
 });
 
-waitingTest("CU-04: answers that land after the last subscriber left are not kept", { timeout: 30_000 }, async (t) => {
+waitingTest("answers that land after the last subscriber left are not kept", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { connection, events } = await subscriber(t, world, status);
@@ -3436,7 +3436,7 @@ waitingTest("CU-04: answers that land after the last subscriber left are not kep
   assert.deepEqual([after.booted, after.target_state, after.orientation], [null, null, null]);
 });
 
-waitingTest("CU-04: the poll keeps its pace while the companion is replaced, with nothing to read, and never spins", { timeout: 30_000 }, async (t) => {
+waitingTest("the poll keeps its pace while the companion is replaced, with nothing to read, and never spins", { timeout: 30_000 }, async (t) => {
   const world = harness(t, { idb: { laterConnectDelayMs: 1500 } });
   const status = await world.start();
   const { events } = await subscriber(t, world, status);
@@ -3455,7 +3455,7 @@ waitingTest("CU-04: the poll keeps its pace while the companion is replaced, wit
   assert.ok(polls >= 1 && polls <= mostReads(spent) + 1, `${polls} ticks in ${spent} ms`);
 });
 
-waitingTest("CU-04: a lost companion is pushed with its boot state unknown, the replacement too, and the poll goes on through it", { timeout: 30_000 }, async (t) => {
+waitingTest("a lost companion is pushed with its boot state unknown, the replacement too, and the poll goes on through it", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status);
@@ -3470,7 +3470,7 @@ waitingTest("CU-04: a lost companion is pushed with its boot state unknown, the 
     { timeoutMs: 5000, message: "the poll on the new companion" });
 });
 
-waitingTest("CU-04: with nobody watching, a quiet stream that ends gets one describe, so a shutdown still reaches a subscriber", { timeout: 30_000 }, async (t) => {
+waitingTest("with nobody watching, a quiet stream that ends gets one describe, so a shutdown still reaches a subscriber", { timeout: 30_000 }, async (t) => {
   const world = harness(t, { quietEndMs: 4000 });
   const status = await world.start();
   const { events } = await subscriber(t, world, status, { watching: false });
@@ -3503,7 +3503,7 @@ async function assertStaysShutdown(world, status, events) {
   assert.deepEqual(logged(world, "target_read_stale").map((record) => record.target_state), ["Booted"]);
 }
 
-waitingTest("CU-04: while watched, a slow Booted from the poll never undoes the newer Shutdown read when a stream ended", { timeout: 30_000 }, async (t) => {
+waitingTest("while watched, a slow Booted from the poll never undoes the newer Shutdown read when a stream ended", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status);
@@ -3514,7 +3514,7 @@ waitingTest("CU-04: while watched, a slow Booted from the poll never undoes the 
   await assertStaysShutdown(world, status, events);
 });
 
-waitingTest("CU-04: a slow Booted never undoes a newer Shutdown after the subscriber stopped watching, when no later read would mend it", { timeout: 30_000 }, async (t) => {
+waitingTest("a slow Booted never undoes a newer Shutdown after the subscriber stopped watching, when no later read would mend it", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { connection, events } = await subscriber(t, world, status);
@@ -3527,7 +3527,7 @@ waitingTest("CU-04: a slow Booted never undoes a newer Shutdown after the subscr
   await assertStaysShutdown(world, status, events);
 });
 
-waitingTest("CU-04: a slow Booted from a stream ending never undoes the newer Shutdown of the poll", { timeout: 30_000 }, async (t) => {
+waitingTest("a slow Booted from a stream ending never undoes the newer Shutdown of the poll", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { connection, events } = await subscriber(t, world, status, { watching: false });
@@ -3537,7 +3537,7 @@ waitingTest("CU-04: a slow Booted from a stream ending never undoes the newer Sh
   await assertStaysShutdown(world, status, events);
 });
 
-waitingTest("CU-04: a read sent before the last subscriber left is not handed to the next one", { timeout: 30_000 }, async (t) => {
+waitingTest("a read sent before the last subscriber left is not handed to the next one", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { connection, events } = await subscriber(t, world, status);
@@ -3573,7 +3573,7 @@ async function reopens(world, count) {
   await waitFor(() => quietOpens(world) >= from + count, { timeoutMs: (count + 2) * 2000, message: `${count} reopens` });
 }
 
-waitingTest("CU-04: streams that keep ending at once are read once per QUIET_END_READ_MS, not once per reopen", { timeout: 40_000 }, async (t) => {
+waitingTest("streams that keep ending at once are read once per QUIET_END_READ_MS, not once per reopen", { timeout: 40_000 }, async (t) => {
   const world = harness(t, { quietEndEveryMs: 50 });
   world.setTarget({ state: "Shutdown" });
   const status = await world.start();
@@ -3591,7 +3591,7 @@ waitingTest("CU-04: streams that keep ending at once are read once per QUIET_END
   assert.equal(after.orientation_reads, 0);
 });
 
-waitingTest("CU-04: when streams keep ending at once on a Booted answer, a later Shutdown still reaches an unwatched subscriber and status", { timeout: 40_000 }, async (t) => {
+waitingTest("when streams keep ending at once on a Booted answer, a later Shutdown still reaches an unwatched subscriber and status", { timeout: 40_000 }, async (t) => {
   const world = harness(t, { quietEndEveryMs: 50 });
   const status = await world.start();
   const t0 = Date.now();
@@ -3611,7 +3611,7 @@ waitingTest("CU-04: when streams keep ending at once on a Booted answer, a later
   assert.ok(reads <= mostEndingReads(Date.now() - t0), `${reads} reads in ${Date.now() - t0} ms`);
 });
 
-waitingTest("CU-04: a describe with an empty state settles nothing and tells nobody, and the Booted and Shutdown after it still arrive", { timeout: 50_000 }, async (t) => {
+waitingTest("a describe with an empty state settles nothing and tells nobody, and the Booted and Shutdown after it still arrive", { timeout: 50_000 }, async (t) => {
   const world = harness(t, { quietEndEveryMs: 50 });
   world.setTarget({ state: "" });
   const status = await world.start();
@@ -3634,7 +3634,7 @@ waitingTest("CU-04: a describe with an empty state settles nothing and tells nob
   assert.ok(reads <= mostEndingReads(Date.now() - t0), `${reads} reads in ${Date.now() - t0} ms`);
 });
 
-waitingTest("CU-04: an ending inside the limit gets its describe even when no other stream ends after it", { timeout: 30_000 }, async (t) => {
+waitingTest("an ending inside the limit gets its describe even when no other stream ends after it", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status, { watching: false });
@@ -3654,7 +3654,7 @@ waitingTest("CU-04: an ending inside the limit gets its describe even when no ot
   assert.equal(world.describeReads().length, 2, "an ending is one read, and nothing reads after it");
 });
 
-waitingTest("CU-04: an ending during an ending's read gets the next read, sent once that one settled, never beside it", { timeout: 30_000 }, async (t) => {
+waitingTest("an ending during an ending's read gets the next read, sent once that one settled, never beside it", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status, { watching: false });
@@ -3681,7 +3681,7 @@ waitingTest("CU-04: an ending during an ending's read gets the next read, sent o
   assert.equal(world.describeReads().length, 2);
 });
 
-waitingTest("CU-04: a describe that failed at an ending is asked again at the next one, so the shutdown still arrives", { timeout: 30_000 }, async (t) => {
+waitingTest("a describe that failed at an ending is asked again at the next one, so the shutdown still arrives", { timeout: 30_000 }, async (t) => {
   const world = harness(t, { quietEndEveryMs: 50 });
   world.setTarget({ state: "Shutdown", describeError: "busy" });
   const status = await world.start();
@@ -3693,7 +3693,7 @@ waitingTest("CU-04: a describe that failed at an ending is asked again at the ne
   await endingReadBrings(events, (event) => event.booted === false, "the shutdown");
 });
 
-waitingTest("CU-04: a stream that ran is read at once, whatever the limit on endings at once, so an app quit just before a shutdown hides nothing", { timeout: 30_000 }, async (t) => {
+waitingTest("a stream that ran is read at once, whatever the limit on endings at once, so an app quit just before a shutdown hides nothing", { timeout: 30_000 }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const { events } = await subscriber(t, world, status, { watching: false });
@@ -3716,7 +3716,7 @@ waitingTest("CU-04: a stream that ran is read at once, whatever the limit on end
   assert.equal(world.companionPids().length, 1, "the read came from the ending, not from a new companion");
 });
 
-waitingTest("CU-04: a subscriber that connects during the start hears the daemon come up", async (t) => {
+waitingTest("a subscriber that connects during the start hears the daemon come up", async (t) => {
   const world = harness(t, { idb: { connectDelayMs: 1500 } });
   const starting = world.start();
   const socketPath = socketPathFor(world.paths.base, UDID).path;
@@ -3730,7 +3730,7 @@ waitingTest("CU-04: a subscriber that connects during the start hears the daemon
   await until(events, (event) => event.state === "serving" && event.booted === true, "the first read after the start");
 });
 
-waitingTest("CU-04: a subscriber keeps the daemon past the idle limit, and it stops once that connection closes", { timeout: 30_000 }, async (t) => {
+waitingTest("a subscriber keeps the daemon past the idle limit, and it stops once that connection closes", { timeout: 30_000 }, async (t) => {
   const world = harness(t, {}, { idleMs: 1000 });
   const status = await world.start();
   const { connection } = await subscriber(t, world, status, { watching: false });
@@ -3740,7 +3740,7 @@ waitingTest("CU-04: a subscriber keeps the daemon past the idle limit, and it st
   await waitFor(() => !pidAlive(status.pid), { timeoutMs: 5000, message: "idle stop after the subscriber left" });
 });
 
-test("CU-04: a daemon that stops says so, then the closing line ends the events", async (t) => {
+test("a daemon that stops says so, then the closing line ends the events", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const raw = await rawConnection(t, status.socket);
@@ -3752,7 +3752,7 @@ test("CU-04: a daemon that stops says so, then the closing line ends the events"
   assert.deepEqual(raw.lines.at(-2), { event: "state", udid: UDID, state: "stopping", booted: true, target_state: "Booted" });
 });
 
-test("CU-04: DaemonConnection hands event lines to its listener, never to a request or to replies, and keeps few replies", async (t) => {
+test("DaemonConnection hands event lines to its listener, never to a request or to replies, and keeps few replies", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const connection = await world.connect(status);
@@ -3768,7 +3768,7 @@ test("CU-04: DaemonConnection hands event lines to its listener, never to a requ
 });
 
 // ---------------------------------------------------------------------------
-// CU-05: the screenshot op
+// The screenshot op
 // ---------------------------------------------------------------------------
 
 // Serialized with fb-idb 1.6.5's idb_pb2.
@@ -3780,7 +3780,7 @@ const SCREENSHOT_GOLDEN = {
   oldResponse: "0a0489504e47",
 };
 
-test("CU-05: the screenshot request and response match idb's wire format", () => {
+test("the screenshot request and response match idb's wire format", () => {
   assert.equal(encodeScreenshotRequest({ format: "png", scale: null }).length, 0, "a plain PNG is an empty message");
   assert.equal(encodeScreenshotRequest({ format: "png", scale: 1 }).length, 0, "full size is the default");
   assert.equal(encodeScreenshotRequest().length, 0);
@@ -3795,7 +3795,7 @@ test("CU-05: the screenshot request and response match idb's wire format", () =>
   assert.equal(decodeScreenshotResponse(Buffer.alloc(0)).data.length, 0);
 });
 
-test("CU-05: screenshot options are checked before the companion is asked", async (t) => {
+test("screenshot options are checked before the companion is asked", async (t) => {
   assert.deepEqual(validateScreenshot({}), { format: "png", scale: null });
   assert.deepEqual(validateScreenshot(), { format: "png", scale: null });
   assert.deepEqual(validateScreenshot({ format: "jpeg", scale: 0.25 }), { format: "jpeg", scale: 0.25 });
@@ -3811,7 +3811,7 @@ test("CU-05: screenshot options are checked before the companion is asked", asyn
   assert.deepEqual(world.screenshots(), []);
 });
 
-test("CU-05-S01: a screenshot is one companion call at full size, a PNG, and starts no process", async (t) => {
+test("a screenshot is one companion call at full size, a PNG, and starts no process", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const idbBefore = world.idbCalls().length;
@@ -3828,7 +3828,7 @@ test("CU-05-S01: a screenshot is one companion call at full size, a PNG, and sta
   assert.ok(!log.includes(reply.image_base64.slice(0, 40)), "the image is not logged");
 });
 
-test("CU-05: format and scale reach the companion, and the reply reports the scaled size", async (t) => {
+test("format and scale reach the companion, and the reply reports the scaled size", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const reply = await requestDaemon(status.socket, { id: "a", op: "screenshot", format: "jpeg", scale: 1 / 3 });
@@ -3836,7 +3836,7 @@ test("CU-05: format and scale reach the companion, and the reply reports the sca
   assert.deepEqual(world.screenshots().map((record) => record.request), [SCREENSHOT_GOLDEN.jpegThird]);
 });
 
-test("CU-05: a companion error fails the screenshot with its gRPC status, and the daemon goes on", async (t) => {
+test("a companion error fails the screenshot with its gRPC status, and the daemon goes on", async (t) => {
   const world = harness(t, { screenshot: { error: "no display" } });
   const status = await world.start();
   const reply = await requestDaemon(status.socket, { id: "a", op: "screenshot" });
@@ -3847,7 +3847,7 @@ test("CU-05: a companion error fails the screenshot with its gRPC status, and th
   assert.equal((await statusOf(status)).status, "serving");
 });
 
-test("CU-05: an answer with no image, or not what was asked for, is a failure and never an image", async (t) => {
+test("an answer with no image, or not what was asked for, is a failure and never an image", async (t) => {
   const empty = harness(t, { screenshot: { empty: true } });
   const none = await requestDaemon((await empty.start()).socket, { id: "a", op: "screenshot" });
   assert.deepEqual([none.ok, none.error.code, none.error.stage], [false, "backend_failed", "after_send"]);
@@ -3859,7 +3859,7 @@ test("CU-05: an answer with no image, or not what was asked for, is a failure an
   assert.match(other.error.message, /encoding it as tiff/);
 });
 
-test("CU-05: a companion that reports no format gives a plain PNG only; asked for more it fails, as idb's client does", async (t) => {
+test("a companion that reports no format gives a plain PNG only; asked for more it fails, as idb's client does", async (t) => {
   const world = harness(t, { screenshot: { noFormat: true, noSizes: true } });
   const status = await world.start();
   const plain = await requestDaemon(status.socket, { id: "a", op: "screenshot", scale: 1 });
@@ -3871,7 +3871,7 @@ test("CU-05: a companion that reports no format gives a plain PNG only; asked fo
   }
 });
 
-test("CU-05: a screenshot waits for a companion being replaced, like the other reads", async (t) => {
+test("a screenshot waits for a companion being replaced, like the other reads", async (t) => {
   const world = harness(t);
   const status = await world.start();
   const [pid] = world.companionPids();
@@ -3883,7 +3883,7 @@ test("CU-05: a screenshot waits for a companion being replaced, like the other r
   assert.notEqual(world.screenshots()[0].pid, pid);
 });
 
-test("CU-05: the Python client gets every field of an image longer than the line limit from the real daemon", async (t) => {
+test("the Python client gets every field of an image longer than the line limit from the real daemon", async (t) => {
   const bytes = MAX_LINE_BYTES + 1024 * 1024;
   const world = harness(t, { screenshot: { bytes } });
   const status = await world.start();
@@ -3907,7 +3907,7 @@ test("CU-05: the Python client gets every field of an image longer than the line
   assert.deepEqual(world.screenshots().map((record) => record.request), [`${SCREENSHOT_GOLDEN.jpeg}${SCREENSHOT_GOLDEN.half}`]);
 });
 
-test("CU-05: the daemon answers a screenshot before the Python client stops waiting", () => {
+test("the daemon answers a screenshot before the Python client stops waiting", () => {
   const source = readFileSync(new URL("../scripts/autonom_lib/ios_daemon.py", import.meta.url), "utf8");
   const seconds = Number(/^SCREENSHOT_TIMEOUT_S = ([0-9.]+)$/m.exec(source)?.[1]);
   const limit = Number(/^MAX_SCREENSHOT_LINE_BYTES = (\d+) \* 1024 \* 1024$/m.exec(source)?.[1]) * 1024 * 1024;

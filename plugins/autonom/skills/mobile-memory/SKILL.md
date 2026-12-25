@@ -66,7 +66,7 @@ copied around: reference "log in as the test user", not an account or token.
   screens* table (screen → endpoint → flow), and gotchas already handled by the
   tool so a reader does not redo them.
 - **flows/<name>.md**: Goal · Endpoint · Schema source · Steps (exact CLI) ·
-  Verify · Gotchas. Reconstruct a response schema from the freezed model:
+  Verify · Gotchas. Reconstruct a response schema from the model class:
   `@JsonKey(name: ...)` is the JSON field, `required` without `?` is mandatory.
   These are prose runbooks, working knowledge. When one has become fully
   deterministic (stable selectors, no judgment calls), propose converting it

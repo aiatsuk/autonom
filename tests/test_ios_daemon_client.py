@@ -1,4 +1,4 @@
-"""The CLI's side of the iOS device daemon (ID-06, ID-07, ID-08, ID-10, ID-16).
+"""The CLI's side of the iOS device daemon.
 
 `ios_idb.run_idb` serves six `idb ui` subcommands through the simulator's
 device daemon and keeps everything else on the idb process. The oracles are
@@ -209,11 +209,11 @@ class CliStartTests(unittest.TestCase):
         self.assertEqual(result, [True, True, True, True, True])
 
 
-# --- ID-06: the daemon serves the six subcommands -------------------------------------
+# --- the daemon serves the six subcommands --------------------------------------------
 
 
 class SeamTests(DaemonCase):
-    def test_tree_read_through_the_daemon(self) -> None:  # ID-06-S01
+    def test_tree_read_through_the_daemon(self) -> None:
         off_env = {**self.env, "AUTONOM_IOS_DAEMON": "off"}
         code, through_idb = self.ios("ui", "tree", env=off_env)
         self.assertEqual(code, 0, through_idb)
@@ -232,7 +232,7 @@ class SeamTests(DaemonCase):
         strip = lambda payload: {k: v for k, v in payload.items() if k not in TRANSPORT}  # noqa: E731
         self.assertEqual(strip(through_daemon), strip(through_idb))
 
-    def test_text_stays_on_idb(self) -> None:  # ID-06-S02
+    def test_text_stays_on_idb(self) -> None:
         self.start_daemon()
         code, payload = self.ios("ui", "type", "hello", "--no-observe")
         self.assertEqual(code, 0, payload)
@@ -304,7 +304,7 @@ class SeamTests(DaemonCase):
 
 
 class XcuitestBackendTests(DaemonCase):
-    """ID-06: a session on the XCUITest backend never starts or uses a daemon."""
+    """A session on the XCUITest backend never starts or uses a daemon."""
 
     def test_button_on_xcuitest_starts_no_daemon(self) -> None:
         env = {**self.env, "AUTONOM_NODE": str(FAKE_IOSD), "AUTONOM_UI_BACKEND": "xcuitest",
@@ -366,8 +366,8 @@ class XcuitestBackendTests(DaemonCase):
 
 
 class ReadBudgetTests(DaemonCase):
-    """RISK-012: a read the daemon kept and never answered leaves the idb
-    process only what is left of the caller's budget."""
+    """A read the daemon kept and never answered leaves the idb process
+    only what is left of the caller's budget."""
 
     def test_stuck_quiet_is_not_waited_for_twice(self) -> None:
         self.start_daemon(delay_on={"quiet": 30})
@@ -412,11 +412,11 @@ class ReadBudgetTests(DaemonCase):
             ios_idb._remaining_budget(argv, 20, {"after_send_s": 1}, lambda: None)
 
 
-# --- ID-07: the reply says how it was served -----------------------------------------
+# --- the reply says how it was served ------------------------------------------------
 
 
 class TransportReasonTests(DaemonCase):
-    def test_disabled(self) -> None:  # ID-07-S01
+    def test_disabled(self) -> None:
         self.start_daemon()
         code, payload = self.ios("ui", "tree", env={**self.env, "AUTONOM_IOS_DAEMON": "off"})
         self.assertEqual(code, 0, payload)
@@ -425,7 +425,7 @@ class TransportReasonTests(DaemonCase):
         self.assertEqual(len(self.idb_calls("ui", "describe-all")), 1)
         self.assertEqual(self.daemon_requests(), [])
 
-    def test_no_node(self) -> None:  # ID-07-S02
+    def test_no_node(self) -> None:
         code, payload = self.ios("ui", "tap", "--x", "10", "--y", "20", "--no-observe")
         self.assertEqual(code, 0, payload)
         self.assertEqual(self.idb_calls("ui", "tap"), [["ui", "tap", "10", "20", "--udid", UDID]])
@@ -522,11 +522,11 @@ class StartTests(DaemonCase):
         self.assertIsNone(ios_daemon.live_registry(ios_daemon.state_base(), UDID))
 
 
-# --- ID-08: an input is never sent twice ------------------------------------------------
+# --- an input is never sent twice -------------------------------------------------------
 
 
 class NoResendTests(DaemonCase):
-    def test_daemon_dies_after_the_tap_was_written(self) -> None:  # ID-08-S01
+    def test_daemon_dies_after_the_tap_was_written(self) -> None:
         self.start_daemon(close_on=["tap"])
         code, payload = self.ios("ui", "tap", "--x", "10", "--y", "20", "--no-observe")
         self.assertEqual(code, 2, payload)
@@ -553,7 +553,7 @@ class NoResendTests(DaemonCase):
         self.assertEqual(len(self.idb_calls("ui", "tap")), 1)
         self.assertEqual(payload["transport_reason"], "daemon_unreachable")
 
-    def test_display_not_lit_is_reported_not_read_through_idb(self) -> None:  # ID-13 (CLI side)
+    def test_display_not_lit_is_reported_not_read_through_idb(self) -> None:
         self.start_daemon(replies={"tree": {"ok": False, "error": {
             "code": "ios_display_not_lit", "stage": "after_send", "reads": 2,
             "message": "The accessibility read hit a display that is not lit yet.",
@@ -575,7 +575,7 @@ UNCONFIRMED_REPLY = {"ok": False, "error": {
 
 
 class UnconfirmedInputTests(DaemonCase):
-    """REV-030: the daemon's `input_unconfirmed` (after_send) is the CLI's
+    """The daemon's `input_unconfirmed` (after_send) is the CLI's
     `input_unconfirmed`, with the daemon's message, hint and event count;
     the input is never sent again, through the daemon or idb."""
 
@@ -621,7 +621,7 @@ class UnconfirmedInputTests(DaemonCase):
 
 
 class InputBudgetTests(DaemonCase):
-    """REV-029: the CLI waits for a daemon input's reply at least
+    """The CLI waits for a daemon input's reply at least
     DAEMON_INPUT_BUDGET_S (plus the input's duration), longer than the
     daemon's deadline plus its reply slack, whatever the idb timeout."""
 
@@ -678,11 +678,11 @@ class InputBudgetTests(DaemonCase):
         self.assertIsNotNone(ios_idb.take_act(UDID))
 
 
-# --- ID-10: observed actions are one act ---------------------------------------------------
+# --- observed actions are one act ----------------------------------------------------------
 
 
 class ObservedActTests(DaemonCase):
-    def test_observed_tap_is_one_act(self) -> None:  # ID-10-S01 (CLI side)
+    def test_observed_tap_is_one_act(self) -> None:
         self.start_daemon()
         code, payload = self.ios("ui", "tap", "--desc", "General", "--observe")
         self.assertEqual(code, 0, payload)
@@ -698,7 +698,7 @@ class ObservedActTests(DaemonCase):
         self.assertEqual(self.idb_calls("ui"), [])
         self.assertNotIn("input_unconfirmed", json.dumps(payload.get("warnings", [])))
 
-    def test_unconfirmed_input_keeps_ok(self) -> None:  # ID-10-S03 (CLI side)
+    def test_unconfirmed_input_keeps_ok(self) -> None:
         self.start_daemon(replies={"act": {
             "input_confirmed": False, "confirmed_by": None,
             "warnings": [{"code": "input_unconfirmed", "hint": "Check the screen first.",
@@ -716,7 +716,7 @@ class ObservedActTests(DaemonCase):
                          ({"op": "tap", "x": 10, "y": 20}, 1500))
         self.assertEqual(self.idb_calls("ui", "tap"), [])
 
-    def test_blocked_input_names_the_cause(self) -> None:  # ID-12 (CLI side)
+    def test_blocked_input_names_the_cause(self) -> None:
         self.start_daemon(replies={"act": {
             "input_confirmed": False,
             "warnings": [{"code": "ios_input_blocked", "hint": "Reboot the simulator.",
@@ -755,11 +755,11 @@ class ObservedActTests(DaemonCase):
         self.assertIn("screen", payload)
 
 
-# --- ID-16: session stop leaves the daemon's companion alone ---------------------------
+# --- session stop leaves the daemon's companion alone ----------------------------------
 
 
 class SessionStopTests(DaemonCase):
-    def test_session_stop_with_a_live_daemon(self) -> None:  # ID-16-S01
+    def test_session_stop_with_a_live_daemon(self) -> None:
         companion = self.bin / "idb_companion"
         companion.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(60)\n",
                              encoding="utf-8")
@@ -864,7 +864,7 @@ class ChunkedSocket:
 
 
 class ScreenshotTests(DaemonCase):
-    """`ios_daemon.screenshot` against the fake daemon (CU-05, CLI side)."""
+    """`ios_daemon.screenshot` against the fake daemon (CLI side)."""
 
     IMAGE = b"\x89PNG\r\n\x1a\n" + b"pixels" * 10
     FIELDS = {"format": "png", "width": 1206, "height": 2622, "source_width": 1206,
@@ -1004,7 +1004,7 @@ class ScreenshotTests(DaemonCase):
 class LiveScriptLogFilterTests(unittest.TestCase):
     """`tests/live/ios_daemon_live.py` copies a fixed set of the daemon's log
     events into its report (the log is deleted with the temporary home); the
-    CASE-004 checks read the stuck-companion probes, suspects and backoff
+    checks read the stuck-companion probes, suspects and backoff
     resets from that copy. Importing the script runs nothing (main guard)."""
 
     @classmethod

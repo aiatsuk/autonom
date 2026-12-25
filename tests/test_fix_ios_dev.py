@@ -1,4 +1,4 @@
-"""iOS (and a few Android) device-control defects found on a live Flutter app.
+"""iOS (and a few Android) device-control regressions, mostly for Flutter apps.
 
 Each class reproduces one defect with the fake tools and asserts what the
 fakes received and what the verb answered:
@@ -100,7 +100,7 @@ def _element(kind: str, *, value=None, label=None, ident=None, role=None,
     }
 
 
-# A consent screen from a Flutter app, trimmed and relabelled: two
+# A consent screen: two
 # checkboxes (the first ticked), a switch, and a text whose value is "1".
 CONSENT_TREE = [
     _element("Application", label="Sample App", frame=(0, 0, 440, 956)),
@@ -601,6 +601,22 @@ class CrashListTests(Base):
                 self.set_state(idb_crash_list_stderr=line)
                 self.assertEqual(device_state.crash_list(self.ios_target()), [])
 
+    def test_json_lines_of_current_idb_become_distinct_entries(self) -> None:
+        def line(name: str, bundle: str, stamp: int) -> str:
+            return json.dumps({"name": name, "bundle_id": bundle, "process_name": "Runner",
+                               "parent_process_name": "launchd", "process_identifier": 7,
+                               "parent_process_identifier": 1, "timestamp": stamp})
+
+        self.set_state(idb_crash_list=line("Runner-1.ips", "com.example.sampleapp", 0) + "\n"
+                       + line("Runner-2.ips", "com.example.other", 60) + "\n")
+        entries = device_state.crash_list(self.ios_target())
+        self.assertEqual([entry["name"] for entry in entries], ["Runner-1.ips", "Runner-2.ips"])
+        self.assertEqual(entries[0]["bundle_id"], "com.example.sampleapp")
+        self.assertEqual(entries[0]["process"], "Runner")
+        self.assertEqual(entries[1]["date"], "1970-01-01T00:01:00+00:00")
+        only = device_state.crash_list(self.ios_target(), "com.example.sampleapp")
+        self.assertEqual([entry["name"] for entry in only], ["Runner-1.ips"])
+
     def test_a_listing_still_parses_and_an_empty_one_is_empty(self) -> None:
         self.set_state(idb_crash_list="Runner-2026-09-26-120000.ips com.example.sampleapp "
                                       "2026-09-26 12:00:00\n")
@@ -720,7 +736,7 @@ class StatusBarReadBackTests(Base):
 
     def test_free_text_keys_are_read_back_too(self) -> None:
         code, payload = self.ios("simulator", "status-bar", "pin", "--value", "time=9:41",
-                                 "--value", "operatorName=Example Mobile")
+                                 "--value", "operatorName=Demo Mobile")
         self.assertEqual(code, 0, payload)
         self.assertTrue(payload["verified"], payload)
         self.assertIn("time", payload["verified_keys"])

@@ -1,4 +1,4 @@
-"""Contracts introduced by the complete Autonom product blueprint."""
+"""Contracts for reports, teach, replay and CI."""
 from __future__ import annotations
 
 import json
@@ -6,7 +6,6 @@ import os
 import subprocess
 import tempfile
 import unittest
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -220,7 +219,7 @@ class TeachTests(unittest.TestCase):
             self.assertEqual(len(receipt["clean_replays"]), 3)
 
 
-class BlueprintCliEndToEndTests(unittest.TestCase):
+class ReportTeachReplayCliTests(unittest.TestCase):
     def test_bundle_agent_replay_and_supervised_ci(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -251,7 +250,7 @@ class BlueprintCliEndToEndTests(unittest.TestCase):
             flow = root / "flow.yaml"
             flow.write_text(
                 "schema: autonom.dev/flow/v1\nappId: com.example\n"
-                "name: Blueprint smoke\nid: blueprint-smoke\n"
+                "name: Report smoke\nid: report-smoke\n"
                 "sideEffects:\n  - app-data\n---\n- launchApp:\n"
                 "    postcondition:\n"
                 "      description: Flutter Save Button\n",

@@ -3,8 +3,7 @@
 Everything here works without `idb`: booting, installing, launching, deep
 links, permissions, location, media, screenshots, video, and logs. Only the
 accessibility tree and gestures need the companion (see `ios_idb.py`), so an
-operator without idb still gets a usable — if not clickable — iOS harness
-(RISK-016).
+operator without idb still gets a usable — if not clickable — iOS harness.
 """
 from __future__ import annotations
 
@@ -166,9 +165,9 @@ def find_simulator(xcrun: str, udid: str) -> Simulator | None:
 def boot(xcrun: str, udid: str, *, timeout: float = 120) -> bool:
     """Boot and wait. Returns True when this call performed the boot.
 
-    `bootstatus -b` boots if needed and blocks until the device is usable, which
-    is the behavior CAP-IOSS-001 specifies. One retry absorbs the transient
-    CoreSimulator failures that make cold boots flaky (RISK-012).
+    `bootstatus -b` boots if needed and blocks until the device is usable. One
+    retry absorbs the transient CoreSimulator failures that make cold boots
+    flaky.
     """
     simulator = find_simulator(xcrun, udid)
     if simulator and simulator.state == "Booted":
@@ -249,8 +248,8 @@ def launch(
 ) -> int | None:
     """Launch and return the pid when simctl reports one.
 
-    Child environment travels through `SIMCTL_CHILD_*`, which is also the
-    mechanism CAP-ATTACH-004 uses for the per-process iOS proxy.
+    Child environment travels through `SIMCTL_CHILD_*`, which is also how the
+    per-process iOS proxy is set.
     """
     if not is_installed(xcrun, udid, bundle_id):
         raise errors.AutonomError(
@@ -303,17 +302,16 @@ def app_container(xcrun: str, udid: str, bundle_id: str, kind: str = "data") -> 
 #
 # The log predicate matches the app's process by image. The bundle id's last
 # component is only a guess at its name, and for a Flutter app it is always
-# wrong: every Flutter iOS app's executable is `Runner`, so a live Flutter
-# session (`com.example.sampleapp`) filtered on "sampleapp" and returned no line at
-# all. The executable name alone is not enough either — every other Flutter
+# wrong: every Flutter iOS app's executable is `Runner`, so a session of
+# `com.example.sampleapp` filtered on "sampleapp" and returned no line at all. The executable name alone is not enough either — every other Flutter
 # app on the simulator is a `Runner` too.
 #
 # The installed bundle's path cannot tell them apart in the log either. The
 # unified log keeps the path at which it first saw a binary's UUID: after
 # the same build is uninstalled and installed again, every record still
 # names the first, deleted container (measured on iOS 26.5 / Xcode 27: the
-# app ran from `…/BBBBBBBB-…/Runner-1.0.app/Runner` while all of its
-# 817 records said `…/AAAAAAAA-…/Runner-1.0.app/Runner`). What does
+# app ran from `…/BBBBBBBB-…/Runner-1.0.app/Runner` while every
+# record said `…/AAAAAAAA-…/Runner-1.0.app/Runner`). What does
 # identify the app is the binary's own Mach-O UUID (LC_UUID), which every
 # record carries as `processImageUUID` / `senderImageUUID`. `log` predicates
 # cannot compare it, so the server-side predicate names the executable
@@ -885,11 +883,6 @@ def read_status_bar(xcrun: str, udid: str) -> tuple[dict[str, str] | None, str |
     return overrides, None
 
 
-def status_bar_overrides(xcrun: str, udid: str) -> dict[str, str] | None:
-    """The live overrides, or None when they cannot be listed."""
-    return read_status_bar(xcrun, udid)[0]
-
-
 def read_notify_state(xcrun: str, udid: str, name: str) -> tuple[int | None, str | None]:
     """``(state, None)`` for a Darwin notification inside the simulator
     (`notifyutil -g <name>` prints ``<name> <value>``), or ``(None,
@@ -902,11 +895,6 @@ def read_notify_state(xcrun: str, udid: str, name: str) -> tuple[int | None, str
         if len(fields) >= 2 and fields[0] == name and fields[-1].lstrip("-").isdigit():
             return int(fields[-1]), None
     return None, f"notifyutil -g printed no state for {name}"
-
-
-def notify_state(xcrun: str, udid: str, name: str) -> int | None:
-    """The notification's state value, or None."""
-    return read_notify_state(xcrun, udid, name)[0]
 
 
 def read_pasteboard(xcrun: str, udid: str) -> tuple[str | None, str | None]:

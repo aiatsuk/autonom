@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Live check of the whole Android path through the CLI (VER-003).
+"""Live check of the whole Android path through the CLI.
 
 Not part of the unit suite. It drives one private bench emulator and nothing
 else, through the Autonom CLI plus independent adb reads:
 
     python3 tests/live/android_helper_live.py --serial emulator-5612 \\
-        --avd Autonom_Live_API36 [--boot] --evidence-dir DIR
+        --avd <AVD> [--boot] --evidence-dir DIR
 
 Before anything else it refuses unless ``adb -s SERIAL emu avd name`` is
 --avd (exit 2; nothing on the device is touched). A serial that is not
@@ -158,7 +158,7 @@ HOME_LABELS = {"Network & internet", "Connected devices"}
 NETWORK_ROW = "Network & internet"
 NETWORK_LABEL = "Airplane mode"
 # Above the fold of the About page on a 1080x2400 AVD: 'Build number' is below
-# it and 'Android version' is the clipped last row (2026-10-25).
+# it and 'Android version' is the clipped last row.
 ABOUT_LABELS = {"Device name", "Model"}
 # s08: a framework AlertDialog is `alert`, a Compose or other modal dialog
 # (no framework ids) is `window`.
@@ -282,7 +282,7 @@ def shell_words(rest: list[str]) -> list[str]:
 
 
 def is_size_call(rest: list[str]) -> bool:
-    """`wm size` and the rotation sources: the per-tap lookups AU-04 removes."""
+    """`wm size` and the rotation sources: the per-tap lookups the helper makes unnecessary."""
     words = shell_words(rest)
     return (words[:2] == ["wm", "size"] or words[:2] == ["dumpsys", "input"]
             or words[:2] == ["dumpsys", "window"]

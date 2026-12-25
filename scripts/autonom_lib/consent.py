@@ -1,4 +1,4 @@
-"""The one gate for privileged operations (CAP-ATTACH-001, C-05, INV-04).
+"""The one gate for privileged operations.
 
 Installing a CA, changing a device's proxy, or widening the proxy bind are
 state-changing security operations. They require **separate, explicit, informed

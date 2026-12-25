@@ -1,5 +1,5 @@
-"""Observe after an action (AL-11): `ui tap|type|swipe|key` return the screen
-they lead to.
+"""Observe after an action: `ui tap|type|swipe|key` return the screen they
+lead to.
 
 The oracle is what the fakes executed. Each CLI case runs the real CLI in a
 subprocess against `fake_adb.py` or `fake_idb.py` through a small wrapper
@@ -288,7 +288,7 @@ class AndroidObserveTests(ObserveCase):
         return sum(1 for argv in self.calls("adb") if argv[-3:] == ["uiautomator", "dump",
                                                                        "/dev/tty"])
 
-    def test_tap_in_an_agent_session_returns_the_new_screen(self) -> None:  # AL-11-S01
+    def test_tap_in_an_agent_session_returns_the_new_screen(self) -> None:
         session = self.start("--profile", "agent")
         code, payload, stdout = self.android("ui", "tap", "--text", "General")
         self.assertEqual(code, 0, payload)
@@ -338,7 +338,7 @@ class AndroidObserveTests(ObserveCase):
                 self.assertIn("foreground", payload)
                 self.assertEqual(len(self.inputs()), 1, self.inputs())
 
-    def test_observe_fails_the_action_does_not(self) -> None:  # AL-11-S02
+    def test_observe_fails_the_action_does_not(self) -> None:
         self.start()
         state = json.loads(self.state.read_text(encoding="utf-8"))
         state["after_input"] = {"ui_dump_not_idle": 50}
@@ -363,7 +363,7 @@ class AndroidObserveTests(ObserveCase):
         self.assertIn("boom", payload["observe_error"]["message"])
         self.assertEqual(len(self.inputs()), 1)
 
-    def test_default_session_does_not_observe(self) -> None:  # AL-09-S02 for actions
+    def test_default_session_does_not_observe(self) -> None:
         self.start()
         code, payload, _ = self.android("ui", "tap", "--x", "100", "--y", "200")
         self.assertEqual(code, 0, payload)
@@ -754,7 +754,7 @@ class AndroidObserveTests(ObserveCase):
                          "no session of this target to keep a saved tree")
         self.assertEqual(len(self.inputs()), 1)
 
-    # --- which saved tree is a baseline (DEC-006, read_shape) ----------------------------------
+    # --- which saved tree is a baseline (read_shape) -------------------------------------------
 
     def unchanged_screen(self) -> None:
         """The input changes nothing: the read after it is the read before."""
@@ -872,7 +872,7 @@ class IosObserveTests(ObserveCase):
             return rest
         return [strip(argv)[:len(verb)] for argv in self.calls("idb")].count(list(verb))
 
-    def test_tap_in_an_agent_session_returns_the_new_screen(self) -> None:  # AL-11-S01
+    def test_tap_in_an_agent_session_returns_the_new_screen(self) -> None:
         code, payload, _ = self.ios("session", "start", "--profile", "agent")
         self.assertEqual(code, 0, payload)
         self.forget_calls()
@@ -888,7 +888,7 @@ class IosObserveTests(ObserveCase):
         # after the tap was observe's own (no read before it but the tap's)
         self.assertGreaterEqual(self.count("ui", "describe-all"), 2)
 
-    def test_quiet_then_exactly_one_read_after_the_tap(self) -> None:  # AL-08 + AL-11
+    def test_quiet_then_exactly_one_read_after_the_tap(self) -> None:
         state = json.loads(self.state.read_text(encoding="utf-8"))
         state["idb_quiet"] = "quiet"
         self.write_state(state)
@@ -904,7 +904,7 @@ class IosObserveTests(ObserveCase):
         self.assertNotIn("warnings", payload)
         self.assertEqual(payload["foreground"]["screen"], "General")
 
-    def test_observe_error_on_ios_keeps_the_tap(self) -> None:  # AL-11-S02
+    def test_observe_error_on_ios_keeps_the_tap(self) -> None:
         state = json.loads(self.state.read_text(encoding="utf-8"))
         state["after_input"] = {"idb_fail": {"ui describe-all": [1, "something broke"]}}
         self.write_state(state)
@@ -983,7 +983,7 @@ class IosObserveTests(ObserveCase):
 
     def test_recorded_geometry_means_no_read_and_the_saved_tree(self) -> None:
         """With the geometry recorded by `ui tree` the coordinate tap reads
-        nothing before the input (AL-01), so the saved tree is the baseline."""
+        nothing before the input, so the saved tree is the baseline."""
         code, started, _ = self.ios("session", "start")
         self.assertEqual(code, 0, started)
         code, tree, _ = self.ios("ui", "tree")

@@ -92,12 +92,19 @@ if [ "$os" = "Darwin" ]; then
     # third-party tap without it, and the resulting error names neither the tap
     # nor the fix. Leaving it out meant --install reliably tapped, then failed.
     # `--formula` keeps the grant to this one formula rather than the whole tap.
-    report idb 0 "brew tap facebook/fb && brew trust --formula facebook/fb/idb-companion && brew install idb-companion && pipx install fb-idb"
+    # The client is pinned to Python 3.12: fb-idb does not work on Python 3.14
+    # or newer, which is what pipx picks when left to itself (docs/INSTALL.md).
+    idb_client_cmd="brew install python@3.12 pipx && pipx install --python \"\$(brew --prefix python@3.12)/bin/python3.12\" fb-idb"
+    report idb 0 "brew tap facebook/fb && brew trust --formula facebook/fb/idb-companion && brew install idb-companion && $idb_client_cmd"
     if [ "$DO_INSTALL" = "1" ] && have brew; then
       run brew tap facebook/fb
       run brew trust --formula facebook/fb/idb-companion
       run brew install idb-companion
-      have pipx && run pipx install fb-idb || echo "         then: pipx install fb-idb" >&2
+      python312="$(brew --prefix python@3.12)/bin/python3.12"
+      [ -x "$python312" ] || run brew install python@3.12
+      if ! have pipx || ! run pipx install --python "$python312" fb-idb; then
+        echo "         then: $idb_client_cmd" >&2
+      fi
     fi
   fi
 fi

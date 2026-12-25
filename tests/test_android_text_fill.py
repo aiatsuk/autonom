@@ -1,5 +1,4 @@
-"""TEST-005: Android typing, `ui fill` and key names (AT-01..AT-03, RISK-005,
-RISK-011).
+"""Android typing, `ui fill` and key names.
 
 `ui type` through the on-device helper puts any Unicode text at the cursor;
 the uiautomator/adb way refuses what `adb shell input text` cannot send
@@ -8,8 +7,8 @@ replaces a field's whole text (helper: a focusing tap, `set_text` checked
 against the field's bounds, a read-back; adb: tap, delete keys, `input
 text`). Every Android key (`ui key`, Flow and `ui do` key steps, Mobile
 Canvas bridge keys) is a `KEYCODE_*` name, a bare upper-case name sent as
-`KEYCODE_<name>` (owner decision ODA-004), or a key number; anything else is
-`invalid_value` before any device call.
+`KEYCODE_<name>`, or a key number; anything else is `invalid_value` before any
+device call.
 
 Every case runs against `tests/fakes/fake_adb.py` (every adb argv is logged)
 and `tests/fakes/fake_android_helper.py` (protocol 1, with a model of the
@@ -240,11 +239,11 @@ class TextCase(EnvSandboxMixin, unittest.TestCase):
         return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-# --- AT-01: Unicode typing through the helper ------------------------------------------
+# --- Unicode typing through the helper -------------------------------------------------
 
 
 class HelperTypingTests(TextCase):
-    def test_mixed_scripts_reach_the_field_exactly(self) -> None:  # AT-01-S01
+    def test_mixed_scripts_reach_the_field_exactly(self) -> None:
         self.set_screen(form_xml(focused="email", email=""))
         self.model_fields(focused=0, email="")
         code, payload = self.cli("ui", "type", MIXED)
@@ -278,7 +277,7 @@ class HelperTypingTests(TextCase):
         self.assertEqual(payload["method"], "keys")
         self.assertEqual(self.helper.fields[0]["text"], "a%sb c")
 
-    def test_an_unreadable_field_is_not_overwritten(self) -> None:  # RISK-005, ODA-002
+    def test_an_unreadable_field_is_not_overwritten(self) -> None:
         """Only a password field's text cannot be read: text that needs
         set-text there is refused, the field untouched (also one whose node
         exposes no text at all, which is not known to be empty)."""
@@ -298,9 +297,9 @@ class HelperTypingTests(TextCase):
         self.assertEqual(self.helper.fields[1]["text"], "")
 
     def test_a_non_password_field_that_shows_no_text_is_typed_into_as_empty(self) -> None:
-        """ODA-002: a field that is not a password field and reports no text
-        counts as empty (Android reports an empty field without a hint the
-        same way), as Input.java reads it: the text is typed, not refused."""
+        """A field that is not a password field and reports no text counts as
+        empty (Android reports an empty field without a hint the same way),
+        as Input.java reads it: the text is typed, not refused."""
         self.set_screen(form_xml(focused="email", email=""))
         self.model_fields(focused=0, email="")
         self.helper.fields[0]["readable"] = False
@@ -392,7 +391,7 @@ class HelperTypingTests(TextCase):
         self.assertEqual(self.inputs(), [], "helper mode never types with adb")
 
 
-# --- AT-01: the uiautomator/adb way ------------------------------------------------------
+# --- the uiautomator/adb way -------------------------------------------------------------
 
 
 class AdbTypingTests(TextCase):
@@ -409,7 +408,7 @@ class AdbTypingTests(TextCase):
                 words.append(word)
         return words
 
-    def test_non_ascii_is_refused_before_any_input(self) -> None:  # AT-01-S02
+    def test_non_ascii_is_refused_before_any_input(self) -> None:
         code, envelope = self.cli("ui", "type", "café")
         self.assertEqual(code, 2, envelope)
         self.assertEqual(envelope["error_code"], errors.TEXT_NOT_TYPABLE)
@@ -432,7 +431,7 @@ class AdbTypingTests(TextCase):
         code, payload = self.cli("ui", "type", "hello world")
         self.assertEqual(code, 0, payload)
         self.assertEqual(self.inputs(), [["shell", "input", "text", "'hello%sworld'"]])
-        # the explicit opt-out keeps today's reply (ODA-001)
+        # the explicit opt-out adds no helper key to the reply
         self.assertEqual(sorted(key for key in payload if key not in ("target_id", "platform",
                                                                        "serial", "focused",
                                                                        "focus", "warnings")),
@@ -478,11 +477,11 @@ class AdbTypingTests(TextCase):
         self.assertEqual(caught.exception.code, errors.TEXT_NOT_TYPABLE)
 
 
-# --- AT-02: ui fill ----------------------------------------------------------------------
+# --- ui fill -----------------------------------------------------------------------------
 
 
 class HelperFillTests(TextCase):
-    def test_fill_replaces_the_text(self) -> None:  # AT-02-S01
+    def test_fill_replaces_the_text(self) -> None:
         self.model_fields(focused=None, email="abc")
         code, payload = self.cli("ui", "fill", "Привет", "--resource-id", f"{APP}:id/email")
         self.assertEqual(code, 0, payload)
@@ -514,7 +513,7 @@ class HelperFillTests(TextCase):
         self.assertEqual(self.ops("set_text")[0]["expect_bounds"], moved)
         self.assertEqual(self.helper.fields[0]["text"], "new")
 
-    def test_another_focused_field_is_never_filled(self) -> None:  # RISK-011
+    def test_another_focused_field_is_never_filled(self) -> None:
         self.model_fields(focused=1)
         self.helper.tap_focuses = False  # the tap missed: the password field keeps focus
         code, envelope = self.cli("ui", "fill", "x@example.com", "--resource-id",
@@ -754,7 +753,7 @@ class AdbFillTests(TextCase):
         self.assertEqual(len(self.inputs()), 3, "nothing more was sent")
 
 
-# --- AT-03, widened by ODA-004: key names -----------------------------------------------
+# --- key names --------------------------------------------------------------------------
 
 # Refused on Android with invalid_value before any device call, by every key
 # entry point (`ui key`, Flow and `ui do` key steps, Mobile Canvas bridge keys).
@@ -762,9 +761,9 @@ NOT_KEYS = ("back", "Back", "BACK; reboot", "KEYCODE_HOME; reboot", "", "KEYCODE
             "KEYCODE_back", "keycode_back", "_BACK", "BACK-1", "4a", "-4", " 4", "BACK\n",
             "KEYCODE_BACK\n", "KEYCODE_BACK KEYCODE_HOME", "$(reboot)", "`id`", "4|sh", "٤",
             "12345", "00004")
-# A key number has at most 4 digits (fix round 5): at 808a7b7 one of 4001
-# digits reached `adb shell input keyevent`, and one of 5000 digits made
-# int() raise (a malformed invalid_value; a Flow run aborted with no manifest).
+# A key number has at most 4 digits: one of 4001 digits used to reach `adb shell
+# input keyevent`, and one of 5000 digits made int() raise (a malformed
+# invalid_value; a Flow run aborted with no manifest).
 LONG_NUMBERS = ("4" * 4001, "4" * 5000)
 
 
@@ -787,16 +786,15 @@ class KeyNameTests(TextCase):
     def keyevents(self) -> list[list[str]]:
         return [call for call in self.inputs() if call[2:3] == ["keyevent"]]
 
-    def test_shell_text_is_refused_before_any_adb_call(self) -> None:  # AT-03-S01
+    def test_shell_text_is_refused_before_any_adb_call(self) -> None:
         code, envelope = self.cli("ui", "key", "KEYCODE_HOME; reboot")
         self.assertEqual(code, 2, envelope)
         self.assertEqual(envelope["error_code"], errors.INVALID_VALUE)
         self.assertEqual(envelope["value"], "KEYCODE_HOME; reboot")
         self.assertEqual(self.calls(), [], "no adb call ran")
 
-    def test_bare_back_and_home_reach_adb_as_their_keycodes(self) -> None:  # ODA-004
-        # at ccf98bb `adb shell input keyevent BACK` resolved the bare name;
-        # tree 22b8e11 refused it with invalid_value
+    def test_bare_back_and_home_reach_adb_as_their_keycodes(self) -> None:
+        # `adb shell input keyevent BACK` resolves the bare name, so it stays valid
         for key in ("BACK", "HOME"):
             with self.subTest(key=key):
                 self.clear_calls()
@@ -892,7 +890,7 @@ class KeyNameTests(TextCase):
 class HelperKeyNameTests(TextCase):
     """In auto mode, with the helper serving the target."""
 
-    def test_bare_back_and_home_reach_the_helper_as_their_keycodes(self) -> None:  # ODA-004
+    def test_bare_back_and_home_reach_the_helper_as_their_keycodes(self) -> None:
         for key, number in (("BACK", 4), ("HOME", 3)):
             with self.subTest(key=key):
                 code, payload = self.cli("ui", "key", key)
@@ -925,7 +923,7 @@ class HelperKeyNameTests(TextCase):
 
 
 class LongKeyNumberTests(TextCase):
-    """Item 4 of fix round 5: a decimal key has 1 to 4 digits; a longer one
+    """A decimal key has 1 to 4 digits; a longer one
     gets the normal invalid_value payload, before any device call, from
     every key entry point."""
 
@@ -989,11 +987,11 @@ class LongKeyNumberTests(TextCase):
 
 
 class SecretKeyWordTests(TextCase):
-    """Item 3 of fix round 5: a Flow key word taken from a secret
+    """A Flow key word taken from a secret
     (`- pressKey: ${PIN}` with `--secret PIN`) is in no file of the run's
     state directory, in auto mode (it goes through adb, with a
     fallback_reason) and in helper mode (it is refused with
-    invalid_value). At 808a7b7 the word was in the message and the
+    invalid_value). The word used to be in the message and the
     fallback_reason, so in the run's events, journal and manifest."""
 
     SECRET = "ZQXSECRET9"

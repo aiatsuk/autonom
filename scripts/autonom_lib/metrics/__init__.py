@@ -1,4 +1,4 @@
-"""Metrics: point-in-time load snapshots and directional series (Phase 4).
+"""Metrics: point-in-time load snapshots and directional series.
 
 The package answers "how is the app right now?" cheaply and honestly:
 

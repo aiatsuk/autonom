@@ -1,9 +1,9 @@
-"""TEST-006: keyboard and dialog signals of Android reads (AS-01, AS-02, RISK-012).
+"""Keyboard and dialog signals of Android reads.
 
 The signal rules run on fixtures (`tests/fixtures/android_helper/`): the
 runtime permission dialog, a framework alert (Settings' Force stop), an app's
 Compose dialog in its own window over the app's, Settings' modal Compose
-"Force stop?" dialog of the 2026-10-25 live run (`force_stop_compose_dialog.xml`:
+"Force stop?" dialog read on a live emulator (`force_stop_compose_dialog.xml`:
 only the dialog's window is listed, beside the system bars), and screens with
 no dialog, each with the windows list the helper reports for it
 (`signals_windows.json`) and the read's display size. The CLI
@@ -34,7 +34,7 @@ HOME_DUMP = FIXTURES / "settings_home_uiautomator.txt"
 PERMISSION_XML = (FIXTURES / "permission_dialog.xml").read_text(encoding="utf-8")
 ALERT_XML = (FIXTURES / "alert_dialog.xml").read_text(encoding="utf-8")
 COMPOSE_XML = (FIXTURES / "compose_dialog.xml").read_text(encoding="utf-8")
-# Settings' "Force stop?" dialog as the helper read it on 2026-10-25 (API 36):
+# Settings' "Force stop?" dialog as the helper read it (API 36):
 # Compose, no resource ids, each clickable button holds its text and a
 # label-less `android.widget.Button` node side by side
 FORCE_STOP_XML = (FIXTURES / "force_stop_compose_dialog.xml").read_text(encoding="utf-8")
@@ -98,8 +98,8 @@ def node(text: str = "", rid: str = "", cls: str = "android.widget.TextView",
 
 
 class PermissionDialogTests(unittest.TestCase):
-    """AS-02-S01: the runtime permission dialog is `permission`, with its
-    Allow and Deny buttons."""
+    """The runtime permission dialog is `permission`, with its Allow and
+    Deny buttons."""
 
     def test_the_permission_fixture_is_a_permission_dialog_with_its_buttons(self) -> None:
         dialog = signals(PERMISSION_XML, WINDOWS["permission"])["dialog"]
@@ -201,9 +201,9 @@ class WindowDialogTests(unittest.TestCase):
 
 
 class ModalDialogTests(unittest.TestCase):
-    """AS-02: a modal dialog leaves the app window beneath it out of the
+    """A modal dialog leaves the app window beneath it out of the
     windows list; it is seen from the active window leaving the screen
-    partly uncovered (CASE-003 s08, 2026-10-25)."""
+    partly uncovered."""
 
     def test_the_force_stop_compose_dialog_is_a_window_dialog_with_its_buttons(self) -> None:
         found = signals(FORCE_STOP_XML, WINDOWS["modal_dialog"], DISPLAY)
@@ -357,7 +357,7 @@ class NoDialogTests(unittest.TestCase):
 
 
 class KeyboardTests(unittest.TestCase):
-    def test_an_input_method_window_is_a_visible_keyboard(self) -> None:  # AS-01-S01
+    def test_an_input_method_window_is_a_visible_keyboard(self) -> None:
         self.assertEqual(signals(HOME_XML, WINDOWS["keyboard"])["keyboard"],
                          {"visible": True, "package": KEYBOARD, "bounds": [0, 1580, 1080, 2337]})
 
@@ -491,7 +491,7 @@ class SignalsCase(EnvSandboxMixin, unittest.TestCase):
 
 
 class TreeSignalTests(SignalsCase):
-    def test_keyboard_up_through_the_helper(self) -> None:  # AS-01-S01
+    def test_keyboard_up_through_the_helper(self) -> None:
         self.helper.windows = WINDOWS["keyboard"]
         code, payload = self.cli("ui", "tree")
         self.assertEqual(code, 0, payload)
@@ -504,7 +504,7 @@ class TreeSignalTests(SignalsCase):
         code, payload = self.cli("ui", "tree")
         self.assertFalse(payload["signals"]["keyboard"]["visible"])
 
-    def test_a_permission_dialog_is_reported_and_nothing_is_clicked(self) -> None:  # AS-02-S01
+    def test_a_permission_dialog_is_reported_and_nothing_is_clicked(self) -> None:
         self.helper.xml = PERMISSION_XML
         self.helper.windows = WINDOWS["permission"]
         code, payload = self.cli("ui", "tree")
@@ -516,7 +516,7 @@ class TreeSignalTests(SignalsCase):
         self.assertEqual(self.ops(), ["read"], "one read, no input to the helper")
         self.assertEqual(self.inputs(), [], "no adb input")
 
-    def test_a_modal_compose_dialog_is_a_window_dialog(self) -> None:  # AS-02, CASE-003 s08
+    def test_a_modal_compose_dialog_is_a_window_dialog(self) -> None:
         self.helper.xml = FORCE_STOP_XML
         self.helper.windows = WINDOWS["modal_dialog"]
         code, payload = self.cli("ui", "tree")
@@ -561,7 +561,7 @@ class TreeSignalTests(SignalsCase):
         self.assertEqual(code, 0, opted_out)
         self.assertEqual(self.calls(), fallback_calls)
 
-    def test_the_explicit_uiautomator_choice_keeps_todays_reply(self) -> None:  # DEC-018
+    def test_the_explicit_uiautomator_choice_keeps_todays_reply(self) -> None:
         self.set_env(AUTONOM_ANDROID_UI_BACKEND="uiautomator")
         self.state.write_text(json.dumps({**json.loads(self.state.read_text()),
                                           "ui_dump": str(FIXTURES / "alert_dialog.xml")}))

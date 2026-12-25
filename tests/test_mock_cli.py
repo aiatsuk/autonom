@@ -1,4 +1,4 @@
-"""`network mock` flags for request conditions and rewrite rules (MR-11, MR-12).
+"""`network mock` flags for request conditions and rewrite rules.
 
 Drives the real CLI in a subprocess against a temporary AUTONOM_HOME (and the
 fake adb where a session and its journal are needed), so the assertions are
@@ -431,7 +431,7 @@ class ListAndShowTests(CliBase):
 
 
 class SecretTests(CliBase):
-    """MR-12: a credential in a condition or an edit is not printed or journaled."""
+    """A credential in a condition or an edit is not printed or journaled."""
 
     # Printed masked by name: sensitive headers, secret-looking query names and
     # credential JSON fields. The free text of --body-contains and --replace is
@@ -561,7 +561,7 @@ class SecretTests(CliBase):
 
 
 class ReproTests(CliBase):
-    """MR-12: a pre-test step for a rule with the new fields stays runnable and masked."""
+    """A pre-test step for a rule with the new fields stays runnable and masked."""
 
     def session(self) -> dict:
         return {"artifacts_dir": self.tmp.name}

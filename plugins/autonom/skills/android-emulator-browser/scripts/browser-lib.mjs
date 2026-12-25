@@ -15,11 +15,11 @@ export const DEFAULT_FPS = 15;
 // the multipart default; an explicit --fps still applies to it.
 export const DEFAULT_SCRCPY_MAX_FPS = 60;
 export const SOFTWARE_ENCODER_MAX_FPS = 30;
-// The stream size without --max-size (DEC-005): scrcpy follows the device's H.264
-// encoder, SOFTWARE_ENCODER_MAX_SIZE on the long side for a software-only one
-// (compact desktop preview), native size (0) for a hardware one,
-// and DEFAULT_MAX_SIZE when the encoders cannot be read. screenrecord always uses
-// DEFAULT_MAX_SIZE unless --max-size says otherwise.
+// The stream size without --max-size: scrcpy follows the device's H.264 encoder,
+// SOFTWARE_ENCODER_MAX_SIZE on the long side for a software-only one (compact desktop
+// preview), native size (0) for a hardware one, and DEFAULT_MAX_SIZE when the encoders
+// cannot be read. screenrecord always uses DEFAULT_MAX_SIZE unless --max-size says
+// otherwise.
 export const DEFAULT_MAX_SIZE = 1280;
 export const SOFTWARE_ENCODER_MAX_SIZE = 1280;
 export const NATIVE_MAX_SIZE = 0;
@@ -89,9 +89,9 @@ export const SYSTEM_OPS = Object.freeze([
   "notifications", "quick-settings", "collapse", "rotate", "keyframe",
 ]);
 export const CONTROL_MODES = Object.freeze(["pause", "resume", "takeover", "release"]);
-// The Display menu's stream settings (QW-04): frame rates in menu order, where 0 sends frames
-// only when the screen changes (the idb companion's mode, so iOS only), and the sizes. A stream
-// message's fps may also be null: a Size picked alone keeps the stream's own frame rate.
+// The Display menu's stream settings: frame rates in menu order, where 0 sends frames only when
+// the screen changes (the idb companion's mode, so iOS only), and the sizes. A stream message's
+// fps may also be null: a Size picked alone keeps the stream's own frame rate.
 export const STREAM_FPS = Object.freeze([60, 30, 15, 0]);
 export const STREAM_FPS_ANDROID = Object.freeze([60, 30, 15]);
 export const STREAM_SIZES = Object.freeze(["full", "half"]);
@@ -139,7 +139,7 @@ function asInt(flag, raw) {
   return n;
 }
 
-// Workspace and multi-device options (contract 3.5).
+// Workspace and multi-device options.
 export const MAX_BOOTABLE = 8;
 export const WORKSPACE_NAME = /^[A-Za-z0-9._-]{1,40}$/;
 const AVD_NAME = /^[A-Za-z0-9._-]{1,100}$/;
@@ -195,7 +195,7 @@ export function parseArgs(argv) {
     devices: [],
     bootable: [],
     installRoots: [],
-    // Seconds without human input after which the Canvas hands its control lease back (DEC-014).
+    // Seconds without human input after which the Canvas hands its control lease back.
     controlIdle: DEFAULT_CONTROL_IDLE_S,
   };
 
@@ -354,7 +354,7 @@ export function parseArgs(argv) {
 }
 
 /**
- * Mode selection (contract 3.1): a workspace with --workspace, --split or two or more
+ * Mode selection: a workspace with --workspace, --split or two or more
  * --device; otherwise the single-device Canvas of before, where one --device stands for
  * --platform and --target. Sets `mode` and, in workspace mode, `workspace`.
  */
@@ -406,11 +406,11 @@ export function streamMaxFps(options, probe, cap = DEFAULT_SCRCPY_MAX_FPS) {
 }
 
 /**
- * The scrcpy stream size (DEC-005) from the options and the encoder probe
- * (probeVideoEncoders: {encoder, name} or null): {maxSize, source, encoder, encoderName}.
- * An explicit --max-size wins (0 is native) and needs no probe; otherwise a hardware
- * H.264 encoder streams native size, a software-only one SOFTWARE_ENCODER_MAX_SIZE, and
- * a failed probe DEFAULT_MAX_SIZE. `source` is "explicit", "encoder" or "default".
+ * The scrcpy stream size from the options and the encoder probe (probeVideoEncoders:
+ * {encoder, name} or null): {maxSize, source, encoder, encoderName}. An explicit
+ * --max-size wins (0 is native) and needs no probe; otherwise a hardware H.264 encoder
+ * streams native size, a software-only one SOFTWARE_ENCODER_MAX_SIZE, and a failed probe
+ * DEFAULT_MAX_SIZE. `source` is "explicit", "encoder" or "default".
  */
 export function streamMaxSize(options, probe = null) {
   const encoder = probe?.encoder === "hardware" || probe?.encoder === "software" ? probe.encoder : null;
@@ -443,16 +443,6 @@ export function encodeAdbText(value) {
     );
   }
   return value.replaceAll("%", "%25").replaceAll(" ", "%s");
-}
-
-export function parseWmSize(value) {
-  const re = /(?:Physical|Override) size:\s*(\d+)x(\d+)/g;
-  let last = null;
-  let match;
-  while ((match = re.exec(String(value))) !== null) {
-    last = { width: Number(match[1]), height: Number(match[2]) };
-  }
-  return last;
 }
 
 export function extractJpegFrames(chunk, carry = Buffer.alloc(0)) {

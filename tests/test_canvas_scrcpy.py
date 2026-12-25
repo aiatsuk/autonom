@@ -1,6 +1,6 @@
 """Mobile Canvas scrcpy and idb: the bridge `record` op, including display
 changes and the iOS idb transport, `canvas serve` flags, and the optional
-scrcpy in doctor and bootstrap (CANVAS-009, CANVAS-013, DISPLAY-006, IOSF-004).
+scrcpy in doctor and bootstrap.
 
 Fakes only. The device tool handed to the bridge and the CLI is a sentinel
 that logs any call, `node`, `scrcpy`, `uname`, `brew`, `sudo` and `apt-get`
@@ -96,7 +96,7 @@ ONE_OF_EACH = [
 
 
 class BridgeRecordTests(EnvSandboxMixin, unittest.TestCase):
-    """CANVAS-009: one journal entry per completed action, nothing actuated."""
+    """One journal entry per completed action, nothing actuated."""
 
     def setUp(self) -> None:
         self.sandbox_home()
@@ -138,7 +138,6 @@ class BridgeRecordTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(caught.exception.code, errors.FLOW_COMMAND_INVALID)
 
     def test_one_drag_with_forty_moves_is_one_gesture_entry(self) -> None:
-        """CANVAS-009-S01."""
         result = self.send(GESTURE)
         self.assertEqual(result, {"ok": True, "recorded": "gesture", "via": "scrcpy",
                                   "detail": "actions/0001_canvas-gesture.json"})
@@ -251,7 +250,7 @@ class BridgeRecordTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(self.journal(), [])
 
     def test_ios_idb_records_of_every_streamed_kind_name_idb(self) -> None:
-        """IOSF-004: one entry per completed action on the iOS fast transport."""
+        """One entry per completed action on the iOS fast transport."""
         for payload, origin in ONE_OF_EACH:
             if payload["kind"] == "display":
                 continue
@@ -273,7 +272,7 @@ class BridgeRecordTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(self.send(GESTURE), {"ok": True, "recorded": "gesture",
                                               "via": "scrcpy"})
 
-    # --- DISPLAY-006: `ui display` records --------------------------------------------
+    # --- `ui display` records ---------------------------------------------------------
 
     def test_a_display_change_is_one_entry_with_its_preset_and_size(self) -> None:
         result = self.send(DISPLAY)
@@ -290,7 +289,7 @@ class BridgeRecordTests(EnvSandboxMixin, unittest.TestCase):
             "preset": "tablet", "width": 2560, "height": 1600, "density": 320}])
 
     def test_two_changes_are_exactly_two_entries_with_their_presets_and_sizes(self) -> None:
-        """DISPLAY-006-S01: the owner applies `small`, then `tablet`."""
+        """The user applies `small`, then `tablet`."""
         self.send({**DISPLAY, "preset": "small", "width": 720, "height": 1280,
                    "density": 320})
         self.send(DISPLAY)
@@ -499,8 +498,8 @@ class BridgeSessionTargetTests(EnvSandboxMixin, unittest.TestCase):
 
 
 class BridgeIosTextTests(EnvSandboxMixin, unittest.TestCase):
-    """IOSF-004: text from the idb transport's control socket goes through the
-    bridge `text` op, which types it and journals one `ui text` entry naming idb."""
+    """Text from the idb transport's control socket goes through the bridge `text`
+    op, which types it and journals one `ui text` entry naming idb."""
 
     def setUp(self) -> None:
         self.sandbox_home()
@@ -680,7 +679,7 @@ def flag_values(argv: list[str]) -> dict[str, str]:
 
 
 class CanvasServeFlagsTests(EnvSandboxMixin, unittest.TestCase):
-    """CANVAS-013: `canvas serve` accepts the scrcpy options and forwards them."""
+    """`canvas serve` accepts the scrcpy options and forwards them."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -776,7 +775,7 @@ class CanvasServeFlagsTests(EnvSandboxMixin, unittest.TestCase):
                 self.assertEqual((values["--transport"], values["--fps"]), (transport, "30"))
 
     def test_max_size_zero_is_native_and_is_forwarded(self) -> None:
-        """lo-005-S04: 0 asks the Canvas for native size; it is not refused as out of bounds."""
+        """0 asks the Canvas for native size; it is not refused as out of bounds."""
         self.env["AUTONOM_SCRCPY_SERVER"] = str(self.server)
         for transport in ("auto", "scrcpy", "screenrecord"):
             with self.subTest(transport=transport):
@@ -811,7 +810,7 @@ class CanvasServeFlagsTests(EnvSandboxMixin, unittest.TestCase):
         self.assertIn("brew install scrcpy", payload["hint"])
 
     def test_bit_rate_default_is_12_mbit_in_hint_and_help(self) -> None:
-        """A60-003: the CLI states the canvas server's 12 Mbit/s default."""
+        """The CLI states the canvas server's 12 Mbit/s default."""
         payload = self.refused(self.serve("--bit-rate", "10"))
         self.assertEqual(payload["hint"], "The default is 12000000.")
         completed = subprocess.run(
@@ -823,7 +822,7 @@ class CanvasServeFlagsTests(EnvSandboxMixin, unittest.TestCase):
         self.assertNotIn("8000000", completed.stdout)
 
     def test_scrcpy_without_any_server_fails_naming_canvas_scrcpy(self) -> None:
-        """CANVAS-013-S01: no flag, no variable, no scrcpy on PATH."""
+        """No flag, no variable, no scrcpy on PATH."""
         payload = self.refused(self.serve("--transport", "scrcpy"))
         self.assertEqual((payload["error_code"], payload["capability"], payload["tool"]),
                          (errors.TOOL_MISSING, "canvas.scrcpy", "scrcpy"))
@@ -859,7 +858,7 @@ class CanvasServeFlagsTests(EnvSandboxMixin, unittest.TestCase):
                                  (errors.UNSUPPORTED_ON_PLATFORM, "canvas.scrcpy"))
 
     def test_idb_on_ios_forwards_an_explicit_companion_as_an_absolute_path(self) -> None:
-        """IOSF-001: `--transport idb` and `--idb-companion` reach the canvas server."""
+        """`--transport idb` and `--idb-companion` reach the canvas server."""
         companion = write_script(self.root / "tools" / "idb_companion", "#!/bin/sh\nexit 0\n")
         argv = self.node_argv(self.serve("--transport", "idb", "--idb-companion",
                                          "tools/idb_companion", ios=True))
@@ -881,7 +880,7 @@ class CanvasServeFlagsTests(EnvSandboxMixin, unittest.TestCase):
         self.assertNotIn("--idb-companion", argv)
 
     def test_idb_without_any_companion_fails_naming_canvas_idb(self) -> None:
-        """IOSF-005: no flag, no AUTONOM_IDB_COMPANION_BIN, nothing on PATH.
+        """No flag, no AUTONOM_IDB_COMPANION_BIN, nothing on PATH.
         AUTONOM_IDB_COMPANION is the remote companion of idb calls: neither a
         `host:port` nor a file path there is the Canvas's binary."""
         binary = write_script(self.root / "elsewhere" / "idb_companion", "#!/bin/sh\nexit 0\n")
@@ -1064,7 +1063,7 @@ class CanvasIdbLookupAgreementTests(unittest.TestCase):
 
 
 class DoctorScrcpyTests(EnvSandboxMixin, unittest.TestCase):
-    """CANVAS-013: doctor reports scrcpy as optional, capability canvas.scrcpy."""
+    """Doctor reports scrcpy as optional, capability canvas.scrcpy."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -1285,6 +1284,36 @@ class BootstrapScrcpyTests(unittest.TestCase):
                 completed = self.bootstrap("--install", "--with-scrcpy", system=system)
                 self.assertEqual(completed.returncode, 0, completed.stderr)
                 self.assertEqual(self.installs(), expected)
+
+    def test_the_idb_client_is_installed_with_python_3_12(self) -> None:
+        # bootstrap.sh prints doctor's own command, and --install runs it with
+        # python@3.12 installed first when it is missing.
+        (self.bin / "idb").unlink()
+        completed = self.bootstrap(system="Darwin")
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn(f"{doctor.BREW_TRUST_FIX} && {doctor.IDB_CLIENT_FIX}", completed.stdout)
+        self.assertEqual(self.installs(), [])
+        opt = self.root / "opt/python@3.12"
+        write_script(self.bin / "brew", (
+            "#!/bin/sh\n"
+            f'if [ "$1" = "--prefix" ]; then echo "{opt}"; exit 0; fi\n'
+            f'echo "brew $*" >> "{self.trace}"\n'))
+        sentinel(self.bin / "pipx", self.trace, code=0)
+        idb = ["brew tap facebook/fb", "brew trust --formula facebook/fb/idb-companion",
+               "brew install idb-companion"]
+        pipx = f"pipx install --python {opt}/bin/python3.12 fb-idb"
+        completed = self.bootstrap("--install", system="Darwin")
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(self.installs(), [*idb, "brew install python@3.12", pipx])
+        write_script(opt / "bin/python3.12", "#!/bin/sh\nexit 0\n")
+        self.trace.unlink()
+        completed = self.bootstrap("--install", system="Darwin")
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(self.installs(), [*idb, pipx])
+        (self.bin / "pipx").unlink()
+        completed = self.bootstrap("--install", system="Darwin")
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn(f"then: {doctor.IDB_CLIENT_FIX}", completed.stderr)
 
     def test_an_unknown_argument_is_refused(self) -> None:
         completed = self.bootstrap("--bogus")

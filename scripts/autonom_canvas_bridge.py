@@ -95,14 +95,12 @@ MAX_SCROLL = 1_000_000.0
 MAX_TEXT = 64 * 1024
 # The operations that send input to the device.
 INPUT_OPS = ("tap", "swipe", "key", "text")
-# The pre-test guard's refusals: journaled with their code (tp-006). A damaged
-# active pre-test record refuses every guarded input the same way.
+# The pre-test guard's refusals: journaled with their code. A damaged active
+# pre-test record refuses every guarded input the same way.
 GUARD_REFUSALS = (errors.BUDGET_EXHAUSTED, errors.FORBIDDEN_ACTION, errors.APP_NOT_ALLOWED,
                   errors.PRETEST_DAMAGED)
-# The ops that drive the device and therefore pass the host lease admission.
-LEASED_OPS = ("tap", "swipe", "key", "text")
-# The lease ops of the Canvas (contract 4.3): they use the bridge's own target,
-# need no session and journal nothing.
+# The lease ops of the Canvas: they use the bridge's own target, need no
+# session and journal nothing.
 CONTROL_OPS = ("control-acquire", "control-release", "control-renew", "control-status")
 
 
@@ -379,7 +377,7 @@ def _session_refusal(code: str, message: str, hint: str, session_id: str,
 def bound_session(target: Target, session_id: str | None) -> dict[str, Any] | None:
     """The session a request is bound to, checked before any device action.
 
-    None: today's lookup (`journal_session`). Otherwise the named session
+    None: the default lookup (`journal_session`). Otherwise the named session
     must exist (`session_not_found`), must not have stopped
     (`session_stopped`) and must be on this bridge's target
     (`session_target_mismatch`); it is then selected exactly like
@@ -460,7 +458,7 @@ def parse_claim(value: Any) -> control.Claim | None:
 def admit_input(target: Target, claim: control.Claim | None) -> dict[str, Any] | None:
     """Admit one device input on the target's lease (raises on refusal).
     Returns the attribution `{generation, operation_id}` when the claim holds
-    the lease, else None (no lease involved: today's answer)."""
+    the lease, else None (no lease involved)."""
     admitted = control.admit(target.platform, target.target_id, claim)
     if not admitted.get("leased"):
         return None
@@ -527,7 +525,7 @@ def dispatch(target: Target, message: dict[str, Any]) -> dict[str, Any]:
     except errors.AutonomError as exc:
         if exc.code in GUARD_REFUSALS:
             # Only an active pre-test refuses with these codes: the refused
-            # input is journaled with its code (tp-006); nothing reached the device.
+            # input is journaled with its code; nothing reached the device.
             journal.record_action(
                 record, verb=f"ui {operation}", argv=["ui", str(operation), "<canvas>"],
                 payload=None, ok=False, error_code=exc.code, origin=origin,

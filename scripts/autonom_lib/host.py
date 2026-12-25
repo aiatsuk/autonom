@@ -1,4 +1,4 @@
-"""Stable local host identity (P3, contract section 1).
+"""Stable local host identity.
 
 One host id per Autonom state base, stored once:
 

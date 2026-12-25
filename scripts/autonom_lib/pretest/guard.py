@@ -24,12 +24,12 @@ never leaves the app stopped half way.
 
 Without an active pre-test (or inside ``exempt()``) it returns at once: it
 reads the session pointer and the small ``pretests/active.json`` file, never
-the device (tp-028).
+the device.
 
 When ``active.json`` names a pre-test whose record file is unreadable or
 invalid, every guarded action on any target refuses with ``pretest_damaged``
-and sends no input (RISK-042): the record holds the target, budget and
-forbid patterns, so nothing can be checked. The refusal is appended to
+and sends no input: the record holds the target, budget and forbid
+patterns, so nothing can be checked. The refusal is appended to
 ``budget.json.refusals`` (best effort). ``autonom pretest stop`` recovers.
 
 With an active pre-test on the same target it refuses, in this order:
@@ -43,7 +43,7 @@ With an active pre-test on the same target it refuses, in this order:
    and every node inside that control -- an Android row takes the tap while its
    label sits on a child. The tree is this thread's last snapshot of the target
    when the named node came from it, else a fresh read; when no tree can be
-   read the action is refused (DEC-007);
+   read the action is refused;
 3. ``app_not_allowed`` -- a launch, stop or clear-data of an app outside a
    non-empty allow list (an Android launch with a full ``pkg/.Activity``
    component is checked against that component's package), or an Android
@@ -69,8 +69,8 @@ error path journals it with its code.
 
 ``exempt()`` marks input that is not the agent's on this thread: human-origin
 Canvas input, and the read-only ``ui tree`` Flutter accessibility recovery
-(force-stop and relaunch), which the CLI wraps in it (contract section 9). It
-is neither counted nor refused. Read-only verbs are never counted or refused.
+(force-stop and relaunch), which the CLI wraps in it. It is neither counted
+nor refused. Read-only verbs are never counted or refused.
 
 Documented limits:
 
@@ -80,7 +80,7 @@ Documented limits:
    because iOS cannot report which app will take a URL.
 3. The Android ``autonom open`` CLI verb sends its own ``am start -a VIEW``;
    it is guarded only once its handler calls ``before_mutation("open",
-   target=..., url=...)`` first (cli task, contract section 9).
+   target=..., url=...)`` first.
 4. An iOS ``simctl terminate`` cannot tell a stop from the first half of a
    fresh launch, so its check is recorded under the verb ``stop``. A stop
    followed within ``FOLLOW_UP_SECONDS`` on the same thread, with no other
@@ -183,7 +183,7 @@ def _refuse_damaged(session: dict[str, Any], exc: errors.AutonomError,
                     verb: str) -> errors.AutonomError:
     """``pretest_damaged`` for a guarded action: the target, budget and
     forbid patterns live in the damaged record, so no action is checked and
-    none is sent (RISK-042)."""
+    none is sent."""
     damage = {"pretest_id": exc.extra.get("pretest_id"), "path": exc.extra.get("path"),
               "reason": exc.extra.get("reason")}
     error = store.damaged_error(damage, suffix="; no input was sent", verb=verb)
@@ -414,8 +414,8 @@ def _unreadable(record: Mapping[str, Any], verb: str, point: tuple[int, int] | N
     return errors.AutonomError(
         errors.FORBIDDEN_ACTION,
         f"could not read the screen to check what is {where}; no input was sent",
-        hint="While a pre-test is active a tap needs a readable UI tree "
-             "(DEC-007). Run 'autonom ui tree' and tap by selector "
+        hint="While a pre-test is active a tap needs a readable UI tree. "
+             "Run 'autonom ui tree' and tap by selector "
              "(--text/--desc/--resource-id) instead.",
         **payload)
 
@@ -461,11 +461,10 @@ def _forbid_error(record: Mapping[str, Any], verb: str, node: Mapping[str, Any] 
     """Refuse a tap whose target, enclosing control or the labels inside that
     control match a forbid pattern.
 
-    The node the caller names is checked first (no read). Then the tree it
-    came from (this thread's last snapshot of the target, else a fresh read;
-    unreadable or empty refuses, DEC-007) gives its surroundings, and the
-    point gives the smallest on-screen node under it, with the same
-    surroundings."""
+    The node the caller names is checked first (no read). Then the tree it came
+    from (this thread's last snapshot of the target, else a fresh read;
+    unreadable or empty refuses) gives its surroundings, and the point gives
+    the smallest on-screen node under it, with the same surroundings."""
     patterns = [str(p) for p in ((record.get("budget") or {}).get("forbid_text") or [])]
     if not patterns:
         return None
@@ -484,7 +483,7 @@ def _forbid_error(record: Mapping[str, Any], verb: str, node: Mapping[str, Any] 
     if located is None:
         try:
             nodes = _read_tree(target)
-        except Exception as exc:  # noqa: BLE001 - any read failure refuses (DEC-007)
+        except Exception as exc:  # noqa: BLE001 - any read failure refuses
             code = getattr(exc, "code", None) or type(exc).__name__
             return _unreadable(record, verb, point, str(code))
         if not any(_box(item.get("bounds")) for item in nodes or []):
@@ -652,7 +651,7 @@ def usage(session: dict[str, Any] | None,
           record: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The active (or given) pre-test's budget use, for ``pretest status``;
     ``{}`` when there is none, and ``{"status": "damaged", "pretest_id",
-    "path", "reason"}`` when the active record is damaged (RISK-042)."""
+    "path", "reason"}`` when the active record is damaged."""
     if record is None:
         damage = store.damaged_status(session)
         if damage is not None:

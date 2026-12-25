@@ -61,9 +61,23 @@ class VersionResolverTests(unittest.TestCase):
 class BundlePreflightTests(unittest.TestCase):
     def test_required_release_files_exist(self) -> None:
         """build_release.sh pre-flights these; keep them present in the repo."""
-        for name in ("LICENSE", "TERMS.md", "PRIVACY.md", "CHANGELOG.md", "README.md", "install.sh"):
+        for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "TERMS.md", "PRIVACY.md", "SECURITY.md",
+                     "CHANGELOG.md", "README.md", "AGENTS.md", "install.sh", "docs/INSTALL.md",
+                     "docs/USAGE.md", "docs/FLOW.md", "schemas"):
             with self.subTest(file=name):
                 self.assertTrue((ROOT / name).exists(), f"{name} is required by build_release.sh")
+
+    def test_bundle_carries_the_documents_it_names(self) -> None:
+        """README.md, CLI hints and the contract documents name files under
+        docs/ and schemas/: the bundle ships both."""
+        script = (ROOT / "scripts/build_release.sh").read_text(encoding="utf-8")
+        self.assertIn('cp docs/*.md "$stage/docs/"', script)
+        self.assertIn('cp -R schemas "$stage/schemas"', script)
+        self.assertNotIn("cp -R docs", script)
+        copied = script.split("cp README.md", 1)[1].split('"$stage/"', 1)[0]
+        for name in ("SECURITY.md", "AGENTS.md"):
+            with self.subTest(file=name):
+                self.assertIn(name, copied)
 
     def test_directory_png_icon_is_bundled(self) -> None:
         """The directory reads this image once, at the first saved listing."""

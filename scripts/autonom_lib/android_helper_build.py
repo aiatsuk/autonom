@@ -1,4 +1,4 @@
-"""Build the on-device Android helper on first use (AH-01, AH-02).
+"""Build the on-device Android helper on first use.
 
 The helper ships as Java source only (``native/android/helper/src``); no
 ``.dex``, ``.jar`` or ``.class`` file is committed or released. The first call

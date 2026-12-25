@@ -1,4 +1,4 @@
-"""Device verbs report real failures (CLI-003, CLI-005, CLI-007, CLI-008, CLI-010).
+"""Device verbs report real failures.
 
 Each case reproduces what a real device or simulator printed during the
 2026-09 sweep — with a scripted `run_adb`, a temp iOS container, or the fake
@@ -7,7 +7,6 @@ emulator — so no test here ever reaches adb, simctl, idb or an emulator.
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -77,7 +76,7 @@ def scripted(*rules: tuple[str, str, int]) -> ScriptedAdb:
     return ScriptedAdb(list(rules))
 
 
-# --- CLI-003 / CLI-010: permissions -----------------------------------------
+# --- permissions ------------------------------------------------------------
 
 DUMPSYS_PACKAGE = """\
 Packages:
@@ -182,7 +181,7 @@ class PermissionTests(unittest.TestCase):
         self.assertIn("location set", caught.exception.hint)
 
 
-# --- CLI-003: container files -------------------------------------------------
+# --- container files ----------------------------------------------------------
 
 
 class AndroidFileTests(unittest.TestCase):
@@ -287,7 +286,7 @@ class IosFileTests(unittest.TestCase):
         self.assertNotIn("(com.apple.*) expose no data container", caught.exception.hint)
 
 
-# --- CLI-007: launch ----------------------------------------------------------
+# --- launch -------------------------------------------------------------------
 
 BAD_ACTIVITY = ("Starting: Intent { cmp=com.example.app/.Bad }\nError type 3\n"
                 "Error: Activity class {com.example.app/.Bad} does not exist.\n")
@@ -351,7 +350,7 @@ class LaunchTests(unittest.TestCase):
         self.assertFalse(any("resolve-activity" in call for call in fake.joined()))
 
 
-# --- CLI-005: ui helpers ------------------------------------------------------
+# --- ui helpers ---------------------------------------------------------------
 
 
 def node(ref: str, **fields: Any) -> dict[str, Any]:
@@ -522,7 +521,7 @@ class FollowSourceTests(unittest.TestCase):
         self.assertIsNone(follow.default_source(self.record))
 
 
-# --- CLI-008: emulator ownership ---------------------------------------------
+# --- emulator ownership ------------------------------------------------------
 
 
 class EmulatorOwnershipTests(EnvSandboxMixin, unittest.TestCase):

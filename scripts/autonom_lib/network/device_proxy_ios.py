@@ -1,4 +1,4 @@
-"""iOS Simulator proxy attach (CAP-ATTACH-004, DEC-006, N-13).
+"""iOS Simulator proxy attach.
 
 The Simulator uses the **host Mac's** network stack, so the obvious way to route
 its traffic is to change macOS network-service settings. Autonom refuses to do

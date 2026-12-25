@@ -7,6 +7,35 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Canvas closes a downloaded capture once.** Each download of a screenshot or
+  recording closed its file twice. When another file had already got the same
+  number, the second close shut that one instead, and a download could answer
+  404 (`capture_not_found`) for a file that was there.
+- **The release bundle carries the files it points to.** `docs/`, `schemas/`,
+  `SECURITY.md`, `AGENTS.md` and `THIRD_PARTY_NOTICES.md` were only in the
+  repository, while the bundled README, the CLI's hints and the code named them.
+- **`./install.sh --tools` installs `fb-idb` with Python 3.12.** With Python
+  3.14 or newer every `idb` call failed. The commands that `doctor` and the
+  guided tour print pin the same version.
+- **`crash list` on iOS reads the JSON lines that current `idb` prints.** Every
+  crash used to get the same broken name, so the pre-test baseline could not
+  tell a new crash from a known one.
+- **The Canvas no longer tells you to use a Take over button that its page does
+  not have.** The documentation now says how to take a held device.
+- **The Android memory capture script of `android-memory-leaks` runs on the
+  bash 3.2 that macOS ships** when no serial is given.
+- **`media add` names the contacts service when a contact card cannot be
+  imported on a slimmed simulator** (`simulator_service_disabled`), as it does
+  for photos.
+- **The warnings about push and universal links on a slimmed simulator say what
+  was measured.** A push sent with `simulator push send` still arrives; the app
+  only gets no device token.
+- **`simulator slim restore` checks its values before it changes anything.** A
+  value that is not a boolean, such as `details=maybe`, was refused only after
+  everything had been put back and the record of it deleted.
+
 ### Changed
 
 - **iOS: an auto session returns from XCUITest to idb.** One empty idb tree used
@@ -15,6 +44,76 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   command asks idb again: after 5 s, then after twice as long per failure, up to
   once a minute. One command never mixes the two backends, an input alone never
   probes, and an explicit `--ui-backend` is never changed.
+- **`simulator slim` has a new service catalog, made from our own
+  measurements.** The services were switched off on iPhone 17 simulators with
+  iOS 27.3 while a test app and the usual testing tools were checked.
+  `simulator slim presets` says for each category what stops working without
+  it. Three minutes after a boot with no app open a stock simulator took about
+  1700 MB, `optimized` about 535 MB and `minimal` about 450 MB; the first boot
+  of a new simulator takes more. It replaces the catalog of 0.39.0
+  to 0.40.2, and these figures replace the ones given there.
+- **`optimized` switches off more than before.** Among others iCloud, the
+  Apple Account, access to Siri, Spotlight search, Wallet, Game Center,
+  MusicKit, ShazamKit, Focus and alarms, Managed Settings and the checks for
+  sensitive content are now off as well, and the document picker shows an
+  error in place of the recent documents. Purchases, photos, contacts,
+  calendars, website links, push and sharing stay on. `simulator slim presets`
+  lists every area. If your app uses one that is off, add it: `need=icloud`,
+  `need=sirikit`, `need=core-spotlight`, `need=passkit`, `need=game-center`,
+  `need=document-picker` and so on. An area without such an id is kept with its
+  category: `enable=focus-and-clock` for Focus, `enable=wallpaper` for the
+  wallpaper.
+- **`minimal` changed too.** The share sheet now opens blank, the document
+  picker is nearly empty, and access to Siri, passkeys, Game Center,
+  ShazamKit, Focus, alarms and Managed Settings are off. Add
+  `need=share-sheet`, `need=document-picker`, `need=authentication-services`
+  and so on for what your app uses.
+- **Most category and feature ids of `simulator slim` changed.** A profile
+  file or setting with an old id is refused with `slim_profile_invalid`, which
+  names the id, and so is a service in `keep` that the catalog no longer
+  lists. `simulator slim presets` lists the present ids, `show` and `suggest`
+  answer with them, and `suggest` writes a new profile for an app.
+- **Simulators slimmed by an earlier version are still handled.** `simulator
+  slim restore` puts back everything that was recorded, and `apply` puts back
+  the services that the new catalog no longer lists. What someone else changed
+  since is left alone, as before. Until you apply again, `verify` reports the
+  difference between the old and the new catalog (exit 1), and `--slim`
+  refuses a booted simulator. Run `simulator slim apply` with your settings
+  and `reboot=true` once.
+- **`simulator slim presets` lists the services that always stay on, with the
+  reasons.** They are the six without which the simulator or an Apple app
+  failed: `com.apple.geod`, `com.apple.navd` (Maps retries without pause),
+  `com.apple.translationd` (Messages and the Translation framework do),
+  `com.apple.sleepd`, `com.apple.nanoregistryd` and
+  `com.apple.managedconfiguration.profiled`.
+- **`simulator slim` warns when a setting splits two services that need each
+  other** (`slim_pair_split`), for example `disable ids=finance-kit`, which
+  leaves Wallet waiting for a service that is off.
+- **`simulator slim` keeps its record when a command stops halfway.** `enable`
+  and `disable` now write the record before they switch anything, so `restore`
+  works after launchd stopped answering, after Ctrl-C and after a kill. A
+  simulator that does not finish its shutdown is booted again before the error
+  comes, and only one command at a time changes its services.
+- **`simulator slim apply` checks the list for the next boot as well.** On a
+  booted simulator that is as asked already it used to answer `verified`
+  although that list could say something else, and the next boot undid the
+  slimming. Now it brings the list in line without a reboot (`store_updated`),
+  and so does `--slim`.
+- **`simulator slim` refuses a record or a service list it cannot read**
+  (`backend_failed`) before it changes anything. `apply`, `enable`, `disable`
+  and `--slim` used to write over a damaged record. `restore --value all=true`
+  clears a damaged record; a service list that cannot be read has to be moved
+  away, as the error says.
+- **`simulator slim enable` and `disable` warn about a service that should
+  always stay on and is off**, for example from an earlier version, when it
+  belongs to a feature you name (`slim_protected_off`). The warning gives the
+  commands that bring it back. `restore --value all=true` switches it on.
+- **The reply of `simulator slim presets` changed.** In `categories`,
+  `summary` replaces `description` and `downside`, `measured_mb` replaces
+  `approx_memory_mb`, and `optimized` is new. `total_labels` replaces
+  `catalog_labels`, `catalog_source` is gone, and `protected` and
+  `measured_on` are new; each feature says in `protected` how many of its
+  services always stay on.
 
 ### Added
 
@@ -22,13 +121,14 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   it every iOS read and input silently uses the slower idb process. The new
   `optional_tools.node` entry reports the version and path, and the warning
   `ios_daemon_node_unavailable` gives the fix. `--strict` is unchanged.
+- **`simulator slim suggest` recognizes more of what an app uses**, such as
+  CallKit, MusicKit, AlarmKit, Translation and Foundation Models. The share
+  sheet and the document picker leave no trace in an app, so add `share-sheet`
+  and `document-picker` to `need` yourself.
 
-### Fixed
+### Removed
 
-- **Canvas closes a downloaded capture once.** Each download of a screenshot or
-  recording closed its file twice. When another file had already got the same
-  number, the second close shut that one instead, and a download could answer
-  404 (`capture_not_found`) for a file that was there.
+- **The release bundle no longer carries `examples/`.**
 
 ## [0.40.2] - 2026-12-14
 
@@ -464,7 +564,7 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   itself (finding the target may list the attached devices first); only
   `session start` on Android still stores an iOS value, as before. The
   explicit `uiautomator` choice (flag, variable, a session started with it,
-  the test harness default) contacts no helper and keeps today's replies,
+  the test harness default) contacts no helper and keeps the earlier replies,
   without the provenance keys; they appear whenever the helper or `auto` is
   in play, an `auto` fall-back with its `fallback_reason` included. An
   observed input whose read after it failed is read again only within
@@ -528,15 +628,15 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   leaving the screen partly uncovered (Android leaves the app's window
   beneath a modal dialog out of the windows list), with its `package`,
   `title` and `buttons`; null when none. Reporting
-  only: nothing is clicked. The explicit `uiautomator` choice keeps today's
-  reply without `signals`.
+  only: nothing is clicked. The explicit `uiautomator` choice keeps the
+  earlier reply without `signals`.
 - **Small screenshots for agents.** `autonom screenshot --agent
   [--max-edge N]`, and a plain `screenshot` in an agent-profile session on
   Android, ask the on-device helper for a JPEG (quality 80) whose long edge
   is at most N pixels (default 1000, never upscaled), saved as `.jpg`. The
   reply adds `format`, `screen`, `scale` and a `coordinates` note that turns
   image pixels into `ui tap --x/--y` values (a 1080x2400 screen gives a
-  450x1000 image and `scale` 2.4). Without the helper it is today's PNG with
+  450x1000 image and `scale` 2.4). Without the helper it is the full-size PNG with
   `scale` 1 and `fallback_reason`; an `--out x.jpg` (or `.jpeg`) is then
   written as `x.png`, the reply's `path`/`copies` name that file, and a
   warning `out_renamed` gives `requested` and `written`. `--no-agent` keeps
@@ -1389,9 +1489,6 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   device's session id to its action bridge, tools process and log feed; a
   session stopped elsewhere refuses input (`session_stopped`) and shows as
   stopped instead of journaling into another session.
-- `tests/live/control_split_live.mjs`: the live acceptance of concurrent
-  sessions and shared control on the split test devices (base, `--ios`,
-  `--legacy`; `--dry-run` and `--self-test` need no device).
 
 ### Changed
 
@@ -1557,10 +1654,10 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   with its origin, without mock bodies, push payloads or log text. `/status`
   adds `tools`.
 - **Live check** `tests/live/canvas_tools_live.mjs` drives the real Canvas
-  `/tools` routes on emulator-5580 or the Autonom-Fast-Test Simulator with a
-  temporary `AUTONOM_HOME`, checks each panel's device effect, restores what
-  it changed, and with `--ui` checks the drawer in headless Chromium at
-  1440x900 and 390x844, light and dark.
+  `/tools` routes on a test emulator or Simulator with a temporary
+  `AUTONOM_HOME`, checks each panel's device effect, restores what it changed,
+  and with `--ui` checks the drawer in headless Chromium at 1440x900 and
+  390x844, light and dark.
 
 ### Changed
 - `autonom canvas serve` with no target or device flag now starts a workspace
@@ -1736,8 +1833,7 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   of device buttons and an inspector, light and dark themes, and a phone
   layout with 44 px targets; element ids and `window.autonomCanvas` are kept.
   Compatibility notes are in `docs/COMPATIBILITY.md`.
-- **iOS UI recovery through an optional XCUITest backend** — ported from the
-  September `fix/ios-ui-recovery` work onto the AXe input routing. A new
+- **iOS UI recovery through an optional XCUITest backend.** A new
   `--ui-backend auto|idb|xcuitest` (also `AUTONOM_UI_BACKEND`, and stored by
   `session start --ui-backend`) chooses who serves the iOS tree and input.
   `auto` (the default) keeps idb, with `--ios-hid auto|idb|axe` routing its
@@ -1783,9 +1879,9 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   `ui_bridge_in_use`, `xcuitest_unavailable`, `xcuitest_build_failed`,
   `xcuitest_start_failed`, `xcuitest_timeout`, `xcuitest_failed`,
   `stale_ui_element`, `no_focused_field`.
-- Example flows (`examples/flows/`), and `tests/live/ios_ui_recovery_live.py`,
-  the live check of the runner on an isolated simulator. The release archive
-  now carries `native/` and `examples/`.
+- `tests/live/ios_ui_recovery_live.py`, the live check of the runner on an
+  isolated simulator. The release archive now carries `native/` and
+  `examples/`.
 - The live check now also drives text entry, long press, swipe and Home
   through the runner in Settings, each with its own pass/fail field and an
   observed outcome (the field's value, the text edit menu, newly revealed
@@ -1851,19 +1947,20 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 Deterministic capture state and a repair hand-off: the noise that makes two
 captures of one screen differ is pinned before a capture.
 
-Then a hardening pass: every feature exercised again on this Mac's
-emulators and simulators and against fakes, with a regression test for each
-defect found. It brings AXe as an iOS input backend for Xcode 27 (where an
-older idb companion can no longer inject touches), agent ergonomics (`ui wait --settled`, an outline tree, ranked repair
-candidates, did-you-mean hints), honest `verified` read-backs on every
-simulator control, and a round of secret hygiene on device input, the
-journal, captured URLs, and approvals.
+Then a hardening pass: every feature exercised again on emulators and
+simulators and against fakes, with a regression test for each defect found.
+It brings AXe as an iOS input backend for Xcode 27 (where an older idb
+companion can no longer inject touches), agent ergonomics
+(`ui wait --settled`, an outline tree, ranked repair candidates,
+did-you-mean hints), honest `verified` read-backs on every simulator control,
+and stricter secret hygiene on device input, the journal, captured URLs, and
+approvals.
 
-Then a fix round from driving a real Flutter app on a dedicated
-Android emulator and iOS simulator: off-screen nodes, iOS logs of a Flutter
-`Runner`, process ownership, attachment evidence, flows, and metrics, each
-with a regression test against the fakes. The non-additive changes are
-listed in `docs/COMPATIBILITY.md`.
+Then fixes for Flutter apps on an Android emulator and an iOS
+simulator: off-screen nodes, iOS logs of a Flutter `Runner`, process
+ownership, attachment evidence, flows, and metrics, each with a regression
+test against the fakes. The non-additive changes are listed in
+`docs/COMPATIBILITY.md`.
 
 Then the Mobile Canvas scrcpy transport: on Android the Canvas streams the
 device's own H.264 from scrcpy-server 4.1 into a WebCodecs page and sends
@@ -1873,7 +1970,7 @@ without ffmpeg and without an npm dependency. Its compatibility notes are in
 
 ### Added
 - **Transparent Android network capture, no app change** — the fix for
-  a live Flutter app capturing zero requests: `dart:io` ignores
+  Flutter apps, whose requests were not captured: `dart:io` ignores
   Android's global `http_proxy` and apps targeting API 24+ do not trust
   user-store CAs, so the device-proxy + user-CA path saw nothing. Now
   `devices boot --avd X --http-proxy HOST:PORT` launches the emulator routed
@@ -2791,10 +2888,10 @@ without ffmpeg and without an npm dependency. Its compatibility notes are in
 
 ## [0.30.0] - 2026-08-28
 
-Autonom now implements the end-to-end product blueprint: strict portable
-flows, semantic provider preflight, teaching and reusable app skills,
-continuous step evidence, immutable report bundles, deterministic replay,
-campaign-level CI, and one Android/iOS Mobile Canvas control plane.
+Autonom now covers the whole loop end to end: strict portable flows, semantic
+provider preflight, teaching and reusable app skills, continuous step
+evidence, immutable report bundles, deterministic replay, campaign-level CI,
+and one Android/iOS Mobile Canvas control plane.
 
 ### Added
 - **Report Model v2 and immutable bundles:** canonical run, case, attempt,
@@ -2828,8 +2925,7 @@ campaign-level CI, and one Android/iOS Mobile Canvas control plane.
 
 ## [0.29.0] - 2026-08-28
 
-The evidence report now implements the step-level debugging loop promised by
-the product roadmap.
+The evidence report now covers the step-level debugging loop.
 
 ### Added
 - **Manifest v3 step records:** stable source/runtime IDs, source columns,
@@ -2861,7 +2957,7 @@ the product roadmap.
 
 ## [0.28.5] - 2026-08-20
 
-Codex review of PR #1: three remaining findings, each pinned by a regression.
+Three fixes, each pinned by a regression test.
 
 ### Fixed
 - **`when.envEquals` skip reasons leaked `--secret` values.** A mismatched
@@ -2873,16 +2969,14 @@ Codex review of PR #1: three remaining findings, each pinned by a regression.
   document) counted those retained failures. Superseded attempts are now
   `<skipped message="retried"/>` and do not increment `failures`.
 - **`requires.capabilities` was accepted and ignored.** The schema now
-  freezes the research vocabulary (`ui.accessibility`, `screenshots`,
-  `logs`, `network.capture`); preflight raises `flow_requirements_unmet`
-  before the first mutation when the session cannot provide a declared
-  facility.
+  freezes the capability names (`ui.accessibility`, `screenshots`, `logs`,
+  `network.capture`); preflight raises `flow_requirements_unmet` before the
+  first mutation when the session cannot provide a declared facility.
 
 ## [0.28.4] - 2026-08-17
 
-Manifest v2 and the evidence-integrity fixes an adversarial validation of the
-whole 0.28.x arc turned up. The manifest is the report protocol, and it was
-missing most of what a real report needs.
+Manifest v2 and evidence-integrity fixes for the 0.28.x releases. The manifest
+is the report protocol, and it was missing most of what a real report needs.
 
 ### Added
 - **Manifest `schema_version: 2`** (additive; v1 manifests still render):
@@ -2948,8 +3042,8 @@ missing most of what a real report needs.
 
 ## [0.28.3] - 2026-08-17
 
-Suite-level evidence: running 46 flows produced 46 separate reports and no
-way to see the run as a whole. Found by dogfooding a real app.
+Suite-level evidence: running many flows produced as many separate
+reports and no way to see the run as a whole.
 
 ### Added
 - `autonom report suite [--session ID] [--last N] [--out DIR] [--open]` —
@@ -2966,7 +3060,7 @@ way to see the run as a whole. Found by dogfooding a real app.
 - `report suite --relative-to DIR` strips that prefix from flow paths and
   reproduction commands, so a report committed to a repository carries
   repo-relative paths (`autonom flow run .autonom/flows/…`) instead of one
-  machine's home directory — found while committing a real report.
+  machine's home directory.
 - `report suite --detailed` writes a small static site instead of a single
   page: `index.html` linking to `runs/<run_id>.html` per flow, each step
   with its screenshots, the device-log window captured at the failure and a
@@ -2976,8 +3070,8 @@ way to see the run as a whole. Found by dogfooding a real app.
 
 ## [0.28.2] - 2026-08-17
 
-Selector fidelity for Maestro import, found by running a real Maestro flow
-against a real Flutter app: the imported file executed but matched nothing.
+Selector fidelity for Maestro import on Flutter apps: the imported file
+executed but matched nothing.
 
 ### Added
 - New selector field **`visibleText`** — the label a user or screen reader
@@ -2992,16 +3086,15 @@ against a real Flutter app: the imported file executed but matched nothing.
   (`Filters.kt`); importing it as our strict `text` attribute meant every
   Flutter and iOS flow converted cleanly and then matched nothing —
   precisely the "parses but means something else" failure the profile
-  exists to prevent. Verified end to end: a hand-written Maestro flow that
-  switches the app language now passes unchanged through `flow run`.
+  exists to prevent. A Maestro flow now passes unchanged through `flow run`.
   `flow export` maps `visibleText` back to Maestro `text`.
 
 ## [0.28.1] - 2026-08-17
 
-Maestro Core Profile v2, slice 2 of 4: engine-only commands — value
-extraction without a script engine, bounded iteration, and composition
-completion. No new device substrate; everything rides on the existing
-selector engine and gesture paths.
+Maestro Core Profile v2: engine-only commands — value extraction without a
+script engine, bounded iteration, and composition completion. No new device
+substrate; everything rides on the existing selector engine and gesture
+paths.
 
 ### Added
 - **Run-scope variables, no JS**: `copyTextFrom` (selector → node text,
@@ -3034,7 +3127,7 @@ selector engine and gesture paths.
   gone.
 
 ### Fixed
-Hardening from the slice's adversarial review, each pinned by a test:
+Hardening, each pinned by a test:
 - **Relational selector constraints were silently dropped in every
   assertion/condition path** (pre-existing since 0.20.1): `assertVisible`/
   `assertNotVisible`/`waitUntil`/`scrollUntilVisible` and `when:` conditions
@@ -3072,11 +3165,10 @@ Hardening from the slice's adversarial review, each pinned by a test:
 
 ## [0.28.0] - 2026-08-17
 
-Maestro Core Profile v2, slice 1 of 4:
-import courtesy. A real-world Maestro file now runs through Autonom without a
-separate conversion step, and the most common idioms that used to die as raw
-parse errors import cleanly — while the native Flow v1 grammar stays exactly
-as strict as before.
+Maestro Core Profile v2: import courtesy. A real-world Maestro file now runs
+through Autonom without a separate conversion step, and the most common idioms
+that used to die as raw parse errors import cleanly — while the native Flow v1
+grammar stays exactly as strict as before.
 
 ### Added
 - The strict parser accepts single-line flow mappings
@@ -3086,14 +3178,13 @@ as strict as before.
   `unterminated_flow_mapping`). Hand-written Flow v1 files still refuse
   `{...}` with reason `flow_mapping`.
 - `flow run|check|fmt|list` execute Maestro files directly: a flow file whose
-  header has no `schema:` field is converted on the fly through the importer
-  (decision D6) — same refusals as `flow import`, nested `runFlow` children
-  convert too. Converted runs carry `converted_from: maestro` in
-  `flow.run.started` and the run summary; `flow fmt` prints the canonical
-  Flow v1 text as the migration path — and `flow fmt --write` never rewrites
-  a Maestro source in place (the entry reports `converted_from` +
-  `write_skipped`; conversion to a file is always the explicit
-  `flow import --out`).
+  header has no `schema:` field is converted on the fly through the importer —
+  same refusals as `flow import`, nested `runFlow` children convert too.
+  Converted runs carry `converted_from: maestro` in `flow.run.started` and the
+  run summary; `flow fmt` prints the canonical Flow v1 text as the migration
+  path — and `flow fmt --write` never rewrites a Maestro source in place (the
+  entry reports `converted_from` + `write_skipped`; conversion to a file is
+  always the explicit `flow import --out`).
 - Import profile widened: header `properties`/`onFlowStart`/`onFlowComplete`
   (`url` refuses — no web target); map forms of `inputText` (`text`),
   `eraseText` (`charactersToErase`), `openLink` (`link`), `takeScreenshot`
@@ -3106,7 +3197,7 @@ as strict as before.
   `label` imports on every mapped command.
 
 ### Fixed
-Hardening from the slice's adversarial review, each pinned by a test:
+Hardening, each pinned by a test:
 - Non-integer values where the importer expects a number (`swipe.duration`,
   `extendedWaitUntil.timeout`, `eraseText`, selector `index`) refuse with a
   positioned `unsupported_flow_command` instead of an uncaught traceback —
@@ -3131,8 +3222,7 @@ Hardening from the slice's adversarial review, each pinned by a test:
 ## [0.27.3] - 2026-08-15
 
 ### Fixed
-Findings of the closing adversarial review of 0.26.0–0.27.2, each pinned
-by a regression test:
+Fixes for 0.26.0–0.27.2, each pinned by a regression test:
 
 - iOS pid resolution dropped its `pgrep -f <bundle-id>` fallback: the
   CLI's own command line contains the bundle id (`--app-id …`), so a dead
@@ -3173,7 +3263,7 @@ by a regression test:
 ## [0.27.2] - 2026-08-15
 
 ### Added
-- Metrics depth (research Phase 4 §2.4–2.6), closing the metrics phase:
+- Metrics depth:
   `metrics memory capture` writes the Android evidence pack (metadata,
   meminfo, proc status, gfxinfo, optional HPROF with `--no-hprof` for
   non-debuggable builds; the remote dump is always cleaned up) and
@@ -3195,18 +3285,17 @@ by a regression test:
   `android-runtime-performance`, `flutter-performance-audit`,
   `flutter-memory-leaks`, `ios-debugger-agent`, `mobile-session`,
   `autonom`); the standalone scripts remain for hosts without a session.
-- `docs/plans/PHASE_4_METRICS.md` renumbered to the shipped 0.27.0–0.27.2
-  lanes (DEC-015 amended): the 0.16–0.19 reservation lapsed unused.
+- Metrics shipped as 0.27.0–0.27.2; versions 0.16–0.19 were not released.
 
 ## [0.27.1] - 2026-08-15
 
 ### Added
-- Metrics foundation (research Phase 4 §2.2–2.3, §2.7). `metrics snapshot`
-  answers "how is the app right now": Android reads `dumpsys meminfo` +
-  `/proc/<pid>/status` + best-effort `cpuinfo`; iOS measures the Simulator
-  process **on the host** (`ps` RSS/CPU + data-container size) and carries
-  `metric_semantics` + `limitations` saying exactly that — the two are
-  never comparable 1:1. Partial data prefers `ok: true` with `warnings[]`.
+- Metrics foundation. `metrics snapshot` answers "how is the app right now":
+  Android reads `dumpsys meminfo` + `/proc/<pid>/status` + best-effort
+  `cpuinfo`; iOS measures the Simulator process **on the host** (`ps`
+  RSS/CPU + data-container size) and carries `metric_semantics` +
+  `limitations` saying exactly that — the two are never comparable 1:1.
+  Partial data prefers `ok: true` with `warnings[]`.
 - `metrics series` takes N spaced snapshots (or reads them back with
   `--from-dir`) and reports first/last/delta/slope per metric with
   `directional_growth_leads` — the algorithm is the proven one from the
@@ -3217,18 +3306,18 @@ by a regression test:
   `doctor` gains a `metrics` capability block (optional profilers never
   fail `--strict`). Snapshot artifacts land under session `metrics/`
   (0600), raw meminfo text beside the JSON.
-- Process identity helper: pid via `pidof -s` (Android) / `launchctl list`
-  + `pgrep` (iOS Simulator); failures carry `sources_tried`. New stable
+- Process identity helper: pid via `pidof -s` (Android) / `launchctl list` +
+  `pgrep` (iOS Simulator); failures carry `sources_tried`. New stable
   error codes: `app_not_running`, `tool_missing`, `preset_unavailable`,
   `trace_failed`.
 
 ## [0.27.0] - 2026-08-15
 
 ### Added
-- Live session observation (research Phase 4 §2L). `session outputs`
-  catalogs every followable session file — registered `streams[]` plus a
-  conventional scan of `output/`, `logs/`, `network/` — with `abs_path` and
-  a copy-pasteable `shell_hint` (`tail -f …`) for a human's second terminal.
+- Live session observation. `session outputs` catalogs every followable
+  session file — registered `streams[]` plus a conventional scan of `output/`,
+  `logs/`, `network/` — with `abs_path` and a copy-pasteable `shell_hint`
+  (`tail -f …`) for a human's second terminal.
 - `logs follow` streams a session file (`--path`, `--source output:<name>`,
   or a stream id) or the device log (`--source device`) as NDJSON lines,
   always bounded by `--max-seconds` / `--max-lines`, with `--grep`,
@@ -3287,7 +3376,7 @@ by a regression test:
 
 ## [0.23.0] - 2026-08-15
 
-The research doc's first flagship workflow: Session → Flow.
+Session → Flow: a recorded session becomes a replayable flow.
 
 ### Added
 - Instrumented `ui tap|type|find`: each action writes an owner-only detail
@@ -3321,8 +3410,7 @@ The research doc's first flagship workflow: Session → Flow.
 
 ## [0.21.0] - 2026-08-15
 
-Flow v1 surface completion; ten review-confirmed executor/language defects
-fixed (see the commit "Fix ten defects the adversarial review...").
+Flow v1 surface completion; ten executor/language defects fixed.
 
 ### Added
 - Relational selectors: `above`, `below`, `leftOf`, `rightOf` (pure edge
@@ -3343,7 +3431,7 @@ fixed (see the commit "Fix ten defects the adversarial review...").
 
 ## [0.20.2] - 2026-08-15
 
-Flow DSL v1, slice 3 of 3: composition, suites, packaging.
+Flow DSL v1: composition, suites, packaging.
 
 ### Added
 - `runFlow` execution: children run inline with the root `appId` inherited
@@ -3369,7 +3457,7 @@ Flow DSL v1, slice 3 of 3: composition, suites, packaging.
 
 ## [0.20.1] - 2026-08-15
 
-Flow DSL v1, slice 2 of 3: the executor.
+Flow DSL v1: the executor.
 
 ### Added
 - `autonom flow run <file>` — executes one flow against the active session:
@@ -3398,9 +3486,8 @@ Flow DSL v1, slice 2 of 3: the executor.
 
 ## [0.20.0] - 2026-08-15
 
-Flow DSL v1, slice 1 of 3: the language and its static tools
-(versions 0.16–0.19 stay reserved for the
-metrics phase).
+Flow DSL v1: the language and its static tools
+(versions 0.16–0.19 were not released).
 
 ### Added
 - `scripts/autonom_lib/flow/` — a stdlib-only strict YAML-subset flow

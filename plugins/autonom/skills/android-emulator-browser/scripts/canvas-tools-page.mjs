@@ -1,11 +1,11 @@
 import { canvasIcon as svg, canvasIconData, canvasTabList, canvasTabPanel, canvasDomScript } from "./canvas-ui.mjs";
 import { mockFormMarkup, mockFormScript, mockFormStyles } from "./canvas-mock-form.mjs";
 import { pushFormMarkup, pushFormScript, pushFormStyles } from "./canvas-push-form.mjs";
-// The Tools drawer of the Mobile Canvas page (contract section 3 of run canvas-web-controls):
-// permissions and location (App), device simulations, network capture, network mocks and the
-// live device log. Four pure functions return strings that renderPage inlines: the header
-// toggle, the drawer markup, its styles and its script. The markup holds no device or
-// network data; the script renders all of that with textContent, never innerHTML.
+// The Tools drawer of the Mobile Canvas page: permissions and location (App), device
+// simulations, network capture, network mocks and the live device log. Four pure functions return
+// strings that renderPage inlines: the header toggle, the drawer markup, its styles and its
+// script. The markup holds no device or network data; the script renders all of that with
+// textContent, never innerHTML.
 
 const LOG_ROW_LIMIT = 2000;
 const REQUEST_ROW_LIMIT = 500;
@@ -159,7 +159,7 @@ function networkPanel() {
         `<p class="tools-note" id="tools-net-fixtures" title="Matching responses use session fixtures instead of the backend." hidden></p>` +
         `<div class="tools-confirm" id="tools-net-confirm" role="alertdialog" aria-modal="false" aria-labelledby="tools-net-confirm-title" aria-describedby="tools-net-confirm-text" hidden>` +
           `<p class="tools-confirm-title" id="tools-net-confirm-title">Decrypt this session's traffic?</p>` +
-          `<p class="tools-confirm-text" id="tools-net-confirm-text">Start a local proxy on this Mac and connect this device to it. This decrypts and records the device's HTTP(S) traffic. Android may briefly lose connectivity while its proxy setting is applied. Stop capture restores the previous proxy. Certificates are not installed by this action.</p>` +
+          `<p class="tools-confirm-text" id="tools-net-confirm-text">Start a local proxy on this computer and connect this device to it. This decrypts and records the device's HTTP(S) traffic. Android may briefly lose connectivity while its proxy setting is applied. Stop capture restores the previous proxy. Certificates are not installed by this action.</p>` +
           `<div class="tools-actions"><button type="button" class="btn" id="tools-net-cancel">Cancel</button>` +
           `<button type="button" class="btn primary" id="tools-net-confirm-go" data-mutate>Start capture</button></div>` +
         `</div>` +
@@ -187,14 +187,14 @@ function networkPanel() {
 
 function mocksPanel() {
   return panel("mocks",
-    `<p class="tools-note tools-scope-note" id="tools-mocks-note">Mocks apply to every Autonom session on this Mac.</p>` +
+    `<p class="tools-note tools-scope-note" id="tools-mocks-note">Mocks apply to every Autonom session on this computer.</p>` +
     `<div class="tools-group">` +
       `<div class="tools-section-bar"><h3 id="tools-mocks-title">Mocks</h3><button type="button" class="btn small" id="tools-mock-clear" data-mutate>Clear all</button></div>` +
       `<ul class="tools-list" id="tools-mocks" aria-labelledby="tools-mocks-title"></ul>` +
       `<p class="tools-empty" id="tools-mocks-empty">No mocks yet.</p>` +
       `<div class="tools-confirm" id="tools-mock-confirm" role="alertdialog" aria-modal="false" aria-labelledby="tools-mock-confirm-title" aria-describedby="tools-mock-confirm-text" hidden>` +
         `<p class="tools-confirm-title" id="tools-mock-confirm-title">Remove every mock?</p>` +
-        `<p class="tools-confirm-text" id="tools-mock-confirm-text">This removes all mocks on this Mac, including those other sessions use.</p>` +
+        `<p class="tools-confirm-text" id="tools-mock-confirm-text">This removes all mocks on this computer, including those other sessions use.</p>` +
         `<div class="tools-actions"><button type="button" class="btn" id="tools-mock-cancel">Cancel</button>` +
         `<button type="button" class="btn danger" id="tools-mock-clear-go" data-mutate>Remove all</button></div>` +
       `</div>` +
@@ -482,7 +482,7 @@ function showOk(panel,value,hint){message(panel,"ok",value,hint||"")}
 
 // Device changes follow the page's control rule; the reason shows while they are off.
 function allowed(){try{return Boolean(canSendInput())}catch{return true}}
-function lockReason(){if(view.paused)return"Input is paused, so device changes are off. Resume input to change the device.";if(view.owner==="agent")return"An agent has control, so device changes are off. Take control to change the device.";return"Another client has control, so device changes are off."}
+function lockReason(){if(view.paused)return"Input is paused, so device changes are off until it is resumed.";if(view.owner==="agent")return"An agent has control, so device changes are off until it releases control.";return"Another client has control, so device changes are off."}
 function syncLock(){const ok=allowed();if(lock){lock.hidden=ok;if(!ok)text("tools-lock",lockReason())}for(const control of drawer.querySelectorAll("[data-mutate]")){const off=!ok||control.getAttribute("data-busy")==="1"||(state.locationBusy&&control.getAttribute("data-location-action")!==null);if(control.disabled!==off)control.disabled=off}}
 // A timed-out change may still have been applied and is never retried: say the outcome is unknown and
 // re-read what the change may have touched (permissions.list, location.get where the device can report

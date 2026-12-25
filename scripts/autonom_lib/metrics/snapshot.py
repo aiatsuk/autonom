@@ -1,4 +1,4 @@
-"""One point-in-time load summary per platform (§2.2).
+"""One point-in-time load summary per platform.
 
 Honesty rules baked into the payload shape:
 

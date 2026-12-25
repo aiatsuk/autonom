@@ -1006,13 +1006,6 @@ IOS_BIOMETRIC_MATCH = {
     "touch": {"match": "com.apple.BiometricKit_Sim.fingerTouch.match",
               "nonmatch": "com.apple.BiometricKit_Sim.fingerTouch.nomatch"},
 }
-# Kept for callers that read the table: the Touch ID names, as before.
-IOS_BIOMETRIC_NOTIFICATIONS = {
-    "enroll": (IOS_BIOMETRIC_ENROLLMENT, "1"),
-    "unenroll": (IOS_BIOMETRIC_ENROLLMENT, "0"),
-    "match": (IOS_BIOMETRIC_MATCH["touch"]["match"], None),
-    "nonmatch": (IOS_BIOMETRIC_MATCH["touch"]["nonmatch"], None),
-}
 
 
 def biometry_kind(device_type: str, name: str) -> str | None:

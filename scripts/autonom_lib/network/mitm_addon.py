@@ -218,8 +218,8 @@ def _glob_case(value: str, pattern: str) -> bool:
 
 # --- request conditions (match.query / match.headers / match.body) ------------
 
-# Bodies above this never satisfy a body condition (DEC-006); rewrite edits
-# give up on bodies above REWRITE_BODY_LIMIT and pass them through unchanged.
+# Bodies above this never satisfy a body condition; rewrite edits give up on
+# bodies above REWRITE_BODY_LIMIT and pass them through unchanged.
 MATCH_BODY_LIMIT = 1024 * 1024
 REWRITE_BODY_LIMIT = 8 * 1024 * 1024
 _MISSING = object()
@@ -297,8 +297,8 @@ def decoded_body(message, limit: int):
 class RequestFacts:
     """What request conditions look at, each part computed at most once per flow.
 
-    The body is read only when a rule with a body condition asks for it
-    (RISK-001); `body_reads` counts the reads for the tests.
+    The body is read only when a rule with a body condition asks for it;
+    `body_reads` counts the reads for the tests.
     """
 
     def __init__(self, url="", headers=None, body=None, body_loader=None) -> None:
@@ -738,7 +738,7 @@ def apply_rewrite(flow, rule, directory: str = "") -> dict:
     """Edit `flow.response` per the rule: `{"applied": [...], "error": str|None}`.
 
     Status and header edits always apply; a body edit that cannot apply
-    leaves the body exactly as the server sent it (DEC-007). Never raises.
+    leaves the body exactly as the server sent it. Never raises.
     """
     outcome = {"applied": [], "error": None}
     try:
@@ -776,7 +776,7 @@ def apply_rewrite(flow, rule, directory: str = "") -> dict:
                                    if plan[name]]
     except RewriteError as exc:
         outcome["error"] = exc.reason
-    except Exception:  # noqa: BLE001 - INV-2: never out of a hook
+    except Exception:  # noqa: BLE001 - never out of a hook
         outcome["error"] = "internal_error"
     return outcome
 
@@ -828,8 +828,8 @@ def flow_host(flow) -> str:
     """The host the client asked for: the Host header, not the CONNECT target.
 
     `request.host` is whatever the CONNECT named. Under the emulator's
-    `-http-proxy` every CONNECT names an IP, so it read `203.0.113.68` while the
-    app asked for `api.example.com` — and `requests list --host` and a
+    `-http-proxy` every CONNECT names an IP, so it read that IP while the
+    app asked for a name — and `requests list --host` and a
     `--host` mock both missed every flow. mitmproxy's `pretty_host` prefers the
     Host header (`:authority` on HTTP/2), which is the name. Falls back to
     `request.host` when a flow has no `pretty_host`.
@@ -1232,7 +1232,7 @@ class AutonomRecorder:
             else:
                 outcome = apply_rewrite(flow, rule, self.directory)
                 delay = rule_delay(rule)
-        except Exception:  # noqa: BLE001 - INV-2: never out of a hook
+        except Exception:  # noqa: BLE001 - never out of a hook
             outcome = {"applied": [], "error": "internal_error"}
         flow.metadata["autonom_rewrite"] = {"upstream_status": upstream, **outcome}
         return delay

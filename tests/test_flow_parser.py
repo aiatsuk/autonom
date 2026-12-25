@@ -3,7 +3,7 @@
 The rejection table is the contract: each case asserts the ``reason`` slug
 and the exact 1-based position, so error messages stay usable by agents and
 humans alike. The corpus files under ``tests/fixtures/flowdsl/`` are the
-accept cases — every construct §7 of the research document uses.
+accept cases.
 """
 from __future__ import annotations
 

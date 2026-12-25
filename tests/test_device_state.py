@@ -29,7 +29,7 @@ CANVAS_EMU = Target("android", "emulator-5580", FAKE_ADB, {"serial": "emulator-5
 
 
 class PathContainmentTests(unittest.TestCase):
-    """INV-09 / CAP-IOSDIAG-005 — file operations stay inside the app container."""
+    """File operations stay inside the app container."""
 
     def test_relative_paths_are_normalized_and_accepted(self) -> None:
         self.assertEqual(device_state.safe_relative("Documents/state.json"), "Documents/state.json")
@@ -51,7 +51,7 @@ class PathContainmentTests(unittest.TestCase):
 
 
 class UrlValidationTests(unittest.TestCase):
-    """CAP-IOSDIAG-003 — malformed URLs are rejected before any backend call."""
+    """Malformed URLs are rejected before any backend call."""
 
     def test_malformed_urls_are_rejected_locally(self) -> None:
         for candidate in ("not a url", "", "://missing-scheme", "just/a/path"):
@@ -74,7 +74,7 @@ class UrlValidationTests(unittest.TestCase):
 
 
 class CoordinateTests(unittest.TestCase):
-    """CAP-IOSDIAG-004 — coordinates are validated before dispatch."""
+    """Coordinates are validated before dispatch."""
 
     def test_valid_coordinates_parse(self) -> None:
         self.assertEqual(
@@ -91,7 +91,7 @@ class CoordinateTests(unittest.TestCase):
 
 
 class AndroidLocationTests(EnvSandboxMixin, unittest.TestCase):
-    """CAP-IOSDIAG-004 (Android) — the emulator console path for `geo fix`."""
+    """The emulator console path for `geo fix`."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

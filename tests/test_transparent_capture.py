@@ -1,6 +1,6 @@
 """Transparent Android MITM capture without modifying the app.
 
-Proven live on a Flutter app: the emulator is LAUNCHED routed
+The emulator is LAUNCHED routed
 through the proxy (`-http-proxy`, a launch-time flag), and the MITM CA is added
 to the SYSTEM trust store via root — reversibly (tmpfs + a bind into each zygote
 mount namespace), API-aware (APEX conscrypt on API>=34). This exercises those
@@ -541,9 +541,9 @@ class TransparentAttributionTests(EnvSandboxMixin, unittest.TestCase):
         lines = []
         for i in range(count):
             lines.append(json.dumps({
-                "id": f"f_{i:04d}", "host": "api.example.com",
+                "id": f"f_{i:04d}", "host": "backend.example.com",
                 "client_ip": "127.0.0.1", "started_at": now, "method": "GET",
-                "url": f"https://api.example.com/v1/item/{i}",
+                "url": f"https://backend.example.com/api/v1/item/{i}",
                 "path": f"/api/v1/item/{i}", "status": 200,
             }))
         (self.artifacts / "network" / "flows.jsonl").write_text(
@@ -616,13 +616,11 @@ class TransparentAttributionTests(EnvSandboxMixin, unittest.TestCase):
 
 class ConnectIpHostTests(EnvSandboxMixin, unittest.TestCase):
     """Under `-http-proxy` every CONNECT names an IP, so `request.host` is the
-    IP while the app asked for a name. Measured live: host `203.0.113.68`,
-    url `https://api.example.com/v1/items`, Host header
-    `api.example.com`. The record and host-based mocks must use the name."""
+    IP while the app asked for a name. The record and host-based mocks must use the name."""
 
-    NAME = "api.example.com"
+    NAME = "backend.example.com"
     IP = "203.0.113.68"
-    URL = "https://api.example.com/v1/items"
+    URL = "https://backend.example.com/v1/items"
 
     def setUp(self) -> None:
         self.home = self.sandbox_home()

@@ -9,8 +9,8 @@ the device.
 
 Covered: start (file and stdin ticket, redaction, the 1 MiB cap, refusals
 that create nothing), status/context/stop/list, attribution of journal
-entries, screenshots and saved trees (and none without a pre-test, tp-028),
-the budget refusal, checks and their refusals, findings and evidence refs,
+entries, screenshots and saved trees (and none without a pre-test), the
+budget refusal, checks and their refusals, findings and evidence refs,
 `pretest flows` (pass, a budget-blocked flow, pathless and invalid selected
 flows, refusals), health, pack and `report verify` (idempotent re-pack,
 tamper, finalized refusals), the QA review (approve, return-to-dev, the
@@ -304,7 +304,7 @@ class StartTests(PretestCliCase):
             self.assertEqual(payload["flag"], "--max-minutes")
             self.assertIn("finite number > 0", payload["error"])
             self.assertIn("--max-minutes 60", payload["hint"])
-        # fix round 5, item 3: --max-actions is refused as invalid_value too
+        # --max-actions is refused as invalid_value too
         for actions in ("nan", "inf", "-inf", "0", "-1", "1.5", "abc"):
             payload = self.refused("invalid_value", "pretest", "start", "--ticket",
                                    str(self.ticket), "--base", "main", "--repo", str(self.repo),
@@ -400,7 +400,7 @@ class StartTests(PretestCliCase):
         self.start_pretest()
 
 
-# --- attribution and tp-028 ---------------------------------------------------------
+# --- attribution --------------------------------------------------------------------
 
 
 class AttributionTests(PretestCliCase):
@@ -573,7 +573,7 @@ class CheckFindingTests(PretestCliCase):
         ended = self.ok("pretest", "check", "end", "chk-1", "--verdict", "fail",
                         "--note", "500 not handled")
         self.assertEqual((ended["state"], ended["verdict"]), ("ended", "fail"))
-        # an ended check is never ended again, same verdict or not (fix round 3)
+        # an ended check is never ended again, same verdict or not
         for verdict in ("fail", "pass"):
             again = self.refused("no_open_check", "pretest", "check", "end", "chk-1",
                                  "--verdict", verdict, "--note", "a later note")
@@ -688,7 +688,7 @@ class FlowsTests(PretestCliCase):
         run = payload["runs"][0]
         self.assertEqual((run["status"], run["verdict"]), ("passed", "pass"))
         self.assertTrue(run["run_id"])
-        # one line per flow (fix round 3, item 5)
+        # one line per flow
         self.assertEqual(payload["flows"], [{
             "flow": run["flow"], "check_id": "chk-1", "run_id": run["run_id"],
             "status": "passed", "verdict": "pass"}])
@@ -772,8 +772,8 @@ class FlowsInvalidSelectionTests(PretestCliCase):
 
 
 class FlowPlatformWarningTests(PretestCliCase):
-    """A.10: ``pretest start`` on an Android target with a pull-request flow
-    for iOS keeps it selected and shows the platform warning."""
+    """``pretest start`` on an Android target with a pull-request flow for
+    iOS keeps it selected and shows the platform warning."""
 
     def test_start_shows_flow_platform_warning(self) -> None:
         (self.repo / ".autonom/flows/ios.yaml").write_text(
@@ -813,7 +813,7 @@ class FlowsStoppedRunTests(PretestCliCase):
 
 
 class FlowVerdictMappingTests(unittest.TestCase):
-    """tp-008: passed->pass, failed->fail, broken->blocked, all skipped->inconclusive."""
+    """Passed->pass, failed->fail, broken->blocked, all skipped->inconclusive."""
 
     def test_mapping(self) -> None:
         cli = load_cli()
@@ -1160,7 +1160,7 @@ class PackReviewTests(PretestCliCase):
 
 
 class DamagedRecordCliTests(PretestCliCase):
-    """B.8 / RISK-042, the CLI part: `pretest status` reports a damaged
+    """The CLI part: `pretest status` reports a damaged
     active record and `pretest stop --force` stops it."""
 
     def test_status_reports_damage_and_stop_force_recovers(self) -> None:
@@ -1311,7 +1311,7 @@ class SmallerMessagesTests(PretestCliCase):
 
 
 class MockTimingCliTests(PretestCliCase):
-    """A.2 flags and A.5 Content-Type wiring of `network mock add|update`; no
+    """Flags and Content-Type wiring of `network mock add|update`; no
     session or device is needed (the registry is machine state)."""
 
     DELAY_HINT = "delay is seconds in (0, 120], e.g. 2.5"

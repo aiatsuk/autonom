@@ -1,4 +1,4 @@
-"""Stable host id and `autonom host info` (run ws-p3-mcp-adapter, contract 1).
+"""Stable host id and `autonom host info`.
 
 - the first call mints `<state base>/host.json` (0600, schema 1) and prints
   its id; a second call and a second process print the same id;

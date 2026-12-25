@@ -36,7 +36,7 @@ def _import(text: str) -> schema.Flow:
         maestro.import_flow(text, "m.yaml"), "imported.yaml"))
 
 
-# --- FLOW-004: Maestro export is faithful ------------------------------------
+# --- Maestro export is faithful ----------------------------------------------
 
 
 class MaestroFidelityTests(unittest.TestCase):
@@ -176,7 +176,7 @@ class MaestroFidelityTests(unittest.TestCase):
         self.assertEqual(back.properties, {"owner": "qa"})
 
 
-# --- FLOW-008: fmt never silently drops comments ------------------------------
+# --- fmt never silently drops comments ----------------------------------------
 
 
 class CommentDetectionTests(unittest.TestCase):
@@ -235,7 +235,7 @@ class CompilerConfidenceTests(unittest.TestCase):
             self.assertTrue(report["review_required"])
 
 
-# --- SEC-005: approvals bind flow content ------------------------------------
+# --- approvals bind flow content ---------------------------------------------
 
 
 _TAUGHT = ("schema: autonom.dev/flow/v1\nid: flow_taught\n"
@@ -352,7 +352,7 @@ class TeachBindingTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(caught.exception.code, errors.TEACH_APPROVAL_BLOCKED)
 
 
-# --- FLOW-007: proof follows subflows and new files ---------------------------
+# --- proof follows subflows and new files -------------------------------------
 
 
 _PARENT = ("schema: autonom.dev/flow/v1\nappId: com.example.app\nname: parent\n"
@@ -432,7 +432,7 @@ class ProofSelectionTests(unittest.TestCase):
         self.assertIn("partial pass", markdown)
 
 
-# --- FLOW-010: Atlas stays inside the app -------------------------------------
+# --- Atlas stays inside the app -----------------------------------------------
 
 
 def _nodes(package: str, text: str) -> list[dict]:

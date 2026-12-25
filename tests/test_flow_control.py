@@ -1,4 +1,4 @@
-"""Flows under the host-wide control lease (contract 5.5).
+"""Flows under the host-wide control lease.
 
 The executor admits every mutation against the target's lease immediately
 before each device actuator call, not only at step start. When the lease
@@ -58,7 +58,7 @@ AGENT = "agent:flow-1"
 
 
 def take_human_lease() -> dict:
-    """What a person's first Canvas input does (DEC-013): a human lease."""
+    """What a person's first Canvas input does: a human lease."""
     return control_mod.acquire("android", SERIAL, holder_id=HUMAN, kind="human",
                                label="Canvas 3277", ttl_s=3600)
 

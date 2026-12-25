@@ -1,4 +1,4 @@
-"""Atlas-lite (§10): fingerprint invariance and the observed graph cycle."""
+"""Atlas-lite: fingerprint invariance and the observed graph cycle."""
 from __future__ import annotations
 
 import json
@@ -15,7 +15,7 @@ UI_DUMP = ROOT / "tests/fixtures/ui_dump.xml"
 
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from autonom_lib.atlas import fingerprint, graph as atlas_graph  # noqa: E402
+from autonom_lib.atlas import fingerprint  # noqa: E402
 
 
 def _node(**kwargs) -> dict:

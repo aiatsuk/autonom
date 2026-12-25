@@ -1,4 +1,4 @@
-"""Analytics event checks against captured traffic (tp-026).
+"""Analytics event checks against captured traffic.
 
 ``run`` matches the app profile's ``events`` rules (``profile.py``) against the
 requests the proxy captured (``network/flows.jsonl``) inside one window: the

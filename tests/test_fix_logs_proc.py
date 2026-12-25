@@ -1,4 +1,4 @@
-"""Regressions from live runs: logs, processes, network, launch.
+"""Regressions for Flutter apps: logs, processes, network, launch.
 
 Each class names the defect it pins. Everything runs against fakes — the
 scripted fake adb, stubbed simctl calls, throwaway sleeper processes — never a
@@ -37,8 +37,6 @@ except ImportError:  # direct `python3 -m unittest tests.test_...` runs
 
 SERIAL = "emulator-5554"
 BUNDLE = "com.example.sampleapp"
-RUNNER_IMAGE = ("/Users/qa/Library/Developer/CoreSimulator/Devices/D/data/Containers/"
-                "Bundle/Application/A/Runner.app/Runner")
 
 
 def _udid() -> str:
@@ -46,7 +44,7 @@ def _udid() -> str:
 
 
 def _ios_line(image: str, message: str, subsystem: str = "") -> str:
-    return json.dumps({"timestamp": "2026-09-26 12:00:00.000000+0300",
+    return json.dumps({"timestamp": "2026-09-26 12:00:00.000000+0000",
                        "processImagePath": image, "senderImagePath": image,
                        "subsystem": subsystem, "messageType": "Default",
                        "eventMessage": message})
@@ -939,7 +937,7 @@ class FakeAdbStateTests(EnvSandboxMixin, unittest.TestCase):
                          ["state.json"])
 
 
-# --- review round 1 -----------------------------------------------------------
+# --- secrets in command lines, and the registry under load --------------------
 
 TOKEN = "SECRET-CANVAS-TOKEN-4242"
 TOKEN_SUPERVISOR = textwrap.dedent("""\
@@ -1025,7 +1023,7 @@ class VerifyBeforeKillTests(_RegistryCase):
                       "the row is kept for a later attempt")
 
     def _detached_worker(self) -> tuple[int, int]:
-        """The reviewer's shape: a leader in its own session spawns a worker
+        """A leader in its own session spawns a worker
         and exits (a double-forking daemon — the adb fork-server, ssh/gpg
         agents), leaving a live group whose leader is dead. Returns
         (pgid, worker pid); the test always kills the worker itself."""

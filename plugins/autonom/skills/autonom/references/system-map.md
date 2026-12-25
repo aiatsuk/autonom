@@ -236,10 +236,10 @@ Every reply you read is carried through the rest of the session, so read in slic
   input on a device nobody holds takes its control lease; from then on your
   device-changing commands are refused `control_held` (exit 2, nothing ran)
   and a running flow ends `interrupted`. Do not retry in a loop: wait until
-  `autonom control status` reads `free` (Hand back, idle release after 120 s,
+  `autonom control status` reads `free` (idle release after 120 s,
   or the page closed), then re-run. To keep a device for a longer job,
   `control acquire --holder agent:<name>` and pass the printed claim; a
-  person can still Take over, and your next action then fails
+  person can still take over, and your next action then fails
   `control_generation_stale`.
 
 ## Where things live
@@ -293,12 +293,14 @@ Android launcher failures can be handled with
 `session launch <app> --activity <component>`; normal launch now resolves the
 launcher Activity automatically.
 Use before/after trees or screenshots to verify the actual result. Fallback choices
-and flow steps remain in the session journal. See `docs/IOS_UI_RECOVERY.md` in the
-Autonom repository for implementation details.
+and flow steps remain in the session journal. Implementation details:
+<https://github.com/aiatsuk/autonom/blob/main/docs/IOS_UI_RECOVERY.md>.
 
 ## Related
 
 - [`../SKILL.md`](../SKILL.md) — the work loop; `../recipes/` — one step each.
 - `project-router` — narrows to the stack.
 - `mobile-session`, `mobile-screen`, `mobile-network`, `mobile-memory` — the verbs.
-- `docs/USAGE.md`, `docs/CAPABILITIES.md`, `AGENTS.md` — deeper reference.
+- [USAGE.md](https://github.com/aiatsuk/autonom/blob/main/docs/USAGE.md) and
+  [CAPABILITIES.md](https://github.com/aiatsuk/autonom/blob/main/docs/CAPABILITIES.md)
+  — deeper reference.

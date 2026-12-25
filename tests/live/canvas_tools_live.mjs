@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Live end-to-end check of the Mobile Canvas Tools drawer (requirement wc-010).
+ * Live end-to-end check of the Mobile Canvas Tools drawer.
  *
  * Not part of `node --test tests/*.test.mjs`: it starts this checkout's real Canvas on one
  * test device, calls the drawer's /tools routes panel by panel and checks each effect on the
@@ -9,12 +9,13 @@
  *   node tests/live/canvas_tools_live.mjs --platform android --serial emulator-5580 \
  *     [--ui] [--evidence-dir DIR] [--app-id PKG] [--location-app PKG] [--adb PATH] \
  *     [--python PATH] [--keep-home] [--dry-run]
- *   node tests/live/canvas_tools_live.mjs --platform ios --udid AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB \
- *     [--ui] [--evidence-dir DIR] [--app-id BUNDLE] [--push-app BUNDLE] [--xcrun PATH] [--python PATH] [--keep-home]
- *     [--dry-run]
+ *   node tests/live/canvas_tools_live.mjs --platform ios --udid <UDID> \
+ *     [--ui] [--evidence-dir DIR] [--app-id BUNDLE] [--push-app BUNDLE] [--xcrun PATH] \
+ *     [--python PATH] [--keep-home] [--dry-run]
  *   node tests/live/canvas_tools_live.mjs --self-test   (the pure helpers only; no Canvas or device)
  *
- * Android runs only on emulator-5580 and iOS only on the Autonom-Fast-Test Simulator; any
+ * Android runs only on emulator-5580 and iOS only on the Simulator named by IOS_UDID and
+ * IOS_NAME below (put the UDID of your own Simulator called Autonom-Fast-Test there); any
  * other target (emulator-5554 above all) is refused before a Canvas starts or a device is
  * touched. Every run gets its own temporary AUTONOM_HOME (sessions, journal, proxy, the mock
  * registry), removed at the end unless --keep-home, and starts an Autonom session on the
@@ -35,7 +36,7 @@
  *             reset (skipped when the device already had an override); biometric match;
  *             Android network offline/online read back from `settings` (skipped unless Wi-Fi
  *             and mobile data were both on); iOS push to --push-app (default com.apple.Preferences:
- *             the Simulator refuses pushes to Safari); refusals for push on Android, network on
+ *             the Simulator refuses pushes to Safari); refusals for a raw APNs payload on Android, network on
  *             iOS and a control outside the allowlist.
  *   network   status, a start without consent refused, start, attach (Android: the global
  *             http_proxy setting changes, and is back as found after detach), a plain request
@@ -58,7 +59,7 @@
  *
  * The session journal is then checked for `canvas <op>` records and for the absence of the
  * mock body marker. With --ui the page is driven in headless Chromium through Playwright
- * (from PLAYWRIGHT_ROOT, default /path/to/playwright) at 1440x900 and
+ * (from node_modules under PLAYWRIGHT_ROOT, default the repository root) at 1440x900 and
  * 390x844, light and dark: each tab opens, nothing scrolls sideways, on the desktop the
  * inspector is hidden and the device not covered; one screenshot per width, theme and tab.
  *
@@ -83,9 +84,9 @@ const CANVAS = join(ROOT, "plugins/autonom/skills/android-emulator-browser/scrip
 const AUTONOM = join(ROOT, "scripts/autonom.py");
 const ANDROID_SERIAL = "emulator-5580";
 const REFUSED_SERIAL = "emulator-5554";
+// A placeholder: put the UDID of your own test Simulator, named as in IOS_NAME, here.
 const IOS_UDID = "AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB";
 const IOS_NAME = "Autonom-Fast-Test";
-const DEFAULT_PLAYWRIGHT_ROOT = "/path/to/playwright";
 const EMULATOR_DEFAULT_FIX = { latitude: 37.422, longitude: -122.084 };
 const TEST_FIX = { latitude: 52.3702, longitude: 4.8952 };
 const PANELS = ["app", "simulate", "network", "mocks", "logs"];
@@ -94,7 +95,7 @@ const VIEWPORTS = [{ width: 1440, height: 900 }, { width: 390, height: 844 }];
 const SCHEMES = ["light", "dark"];
 const MOCK_HOST = "autonom-tools-test.example";
 const MOCK_STATUS = 418;
-// The plan's limits for an observation, and how long the script waits to say what happened.
+// The limits for an observation, and how long the script waits to say what happened.
 const CAPTURE_LIMIT_MS = 5000;
 const CAPTURE_WAIT_MS = 15_000;
 const MARKER_LIMIT_MS = 5000;
@@ -260,7 +261,7 @@ function findFlow(rows, marker) {
   return (rows ?? []).find((item) => String(item?.path ?? "").includes(marker)) ?? null;
 }
 
-/** A timed observation passes when it was made and inside the plan's limit. */
+/** A timed observation passes when it was made and inside its limit. */
 function withinLimit(found, elapsedMs, limitMs) {
   return Boolean(found) && Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs <= limitMs;
 }
@@ -375,7 +376,9 @@ if (platform === "android") {
   if (args.serial !== ANDROID_SERIAL) usage(`Android runs only on --serial ${ANDROID_SERIAL}, not ${args.serial ?? "(none)"}`);
 } else {
   if (args.serial) usage("--serial is for --platform android");
-  if (args.udid !== IOS_UDID) usage(`iOS runs only on ${IOS_NAME} (--udid ${IOS_UDID}), not ${args.udid ?? "(none)"}`);
+  if (args.udid !== IOS_UDID) {
+    usage(`iOS runs only on ${IOS_NAME} (IOS_UDID in this script, now ${IOS_UDID}), not ${args.udid ?? "(none)"}`);
+  }
 }
 const PACKAGE_ID = /^[A-Za-z0-9_][A-Za-z0-9_.]{0,254}$/;
 const appId = args["app-id"] ?? (platform === "android" ? "com.android.chrome" : "com.apple.mobilesafari");
@@ -383,7 +386,7 @@ if (!PACKAGE_ID.test(appId)) usage("--app-id must be a package or bundle id");
 if (!PACKAGE_ID.test(args["location-app"])) usage("--location-app must be a package id");
 if (!PACKAGE_ID.test(args["push-app"])) usage("--push-app must be a bundle id");
 const target = platform === "android" ? ANDROID_SERIAL : IOS_UDID;
-const playwrightRoot = process.env.PLAYWRIGHT_ROOT || DEFAULT_PLAYWRIGHT_ROOT;
+const playwrightRoot = process.env.PLAYWRIGHT_ROOT || ROOT;
 
 if (args["dry-run"]) {
   console.log(JSON.stringify({
@@ -714,9 +717,9 @@ async function androidSimulate(canvas, section) {
   } else {
     step(section, "network offline/online", true, { skipped: true, reason: "Wi-Fi and mobile data were not both on" });
   }
-  expectRefused(section, "push refused on Android",
+  expectRefused(section, "raw APNs payload refused on Android",
     await canvas.call("simulate", { control: "push", action: "send", values: { app_id: appId, payload: { aps: {} } } }),
-    409, "unsupported_capability");
+    400, "invalid_value");
   expectRefused(section, "control outside the allowlist refused",
     await canvas.call("simulate", { control: "clipboard", action: "set" }), 400, "flow_command_invalid");
 }
@@ -835,7 +838,7 @@ async function deviceGet(url, proxy) {
 /**
  * Send a device request for `url` and wait until network.requests (filtered by `host`) lists
  * its flow: the flow, the milliseconds from sending to the listing, and the device's answer.
- * The wait goes on past the plan's limit, up to CAPTURE_WAIT_MS, so a slow capture is told
+ * The wait goes on past the limit, up to CAPTURE_WAIT_MS, so a slow capture is told
  * apart from none.
  */
 async function deviceRequestCaptured(canvas, url, host, proxy) {

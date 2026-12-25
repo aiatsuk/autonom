@@ -67,6 +67,12 @@ ends. (`AUTONOM_HOME` relocates it; the legacy project-local `.autonom/` layout
 is still gitignored for checkouts that use it.) App-container file access is
 confined to the container, and pulled file contents are never echoed to stdout.
 
+Screenshots and recordings made in the Mobile Canvas are saved outside the
+session, under `~/Downloads/Autonom/<device>/`. While a session is live on the
+device, each screenshot is also copied into that session's `shots/`.
+`AUTONOM_HOME` does not move the Downloads folder; `--captures-dir` or
+`AUTONOM_CAPTURES_DIR` does. Treat it as sensitive too.
+
 ## Emulator browser bridge
 
 The bridge binds `127.0.0.1` and enables a random bearer token by default. Do not

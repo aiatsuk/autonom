@@ -1,8 +1,8 @@
-// Unit tests of the Canvas side of the host control lease (contract 6.1): the admission
-// table and the lease file names against the fixture the Python suite runs too, the file
-// cache, the session status, the --control-idle range, and the lease hooks of the tools
-// server (LEASED_TOOLS_OPS, the 409 mapping, the refusal and acquire hooks, the request
-// binding and the log feed's --session-id). No device, Canvas or bridge process is involved.
+// Unit tests of the Canvas side of the host control lease: the admission table and the lease
+// file names against the fixture the Python suite runs too, the file cache, the session
+// status, the --control-idle range, and the lease hooks of the tools server
+// (LEASED_TOOLS_OPS, the 409 mapping, the refusal and acquire hooks, the request binding and
+// the log feed's --session-id). No device, Canvas or bridge process is involved.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
@@ -216,11 +216,11 @@ test("--control-idle: 15 to 3600 seconds, default 120; anything else is a usage 
   }
   assert.throws(() => parseArgs(["--control-idle", "14"]), /--control-idle must be an integer from 15 to 3600/);
   assert.throws(() => parseArgs(["--control-idle"]), /Pass a value after --control-idle/);
-  // The timing constants of the contract.
+  // The timing constants.
   assert.deepEqual([LEASE_POLL_MS, HUMAN_LEASE_TTL_S, LEASE_RENEW_MS, AUTO_ACQUIRE_WAIT_MS], [250, 30, 10_000, 2000]);
 });
 
-test("LEASED_TOOLS_OPS is the list of contract 4.3 and the Python tools process's list", () => {
+test("LEASED_TOOLS_OPS is the expected list and the Python tools process's list", () => {
   const expected = ["permissions.set", "location.set", "location.clear", "simulate", "network.capture", "network.attach",
     "network.detach", "network.stop", "app.install", "app.launch", "app.open_url", "app.locale", "device.language.set"];
   assert.deepEqual([...LEASED_TOOLS_OPS], expected);

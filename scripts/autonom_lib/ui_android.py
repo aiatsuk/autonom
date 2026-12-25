@@ -1,16 +1,15 @@
 """Android UI: parse XML dumps, read the screen and actuate it.
 
 The parser and the uiautomator/adb actuation were extracted verbatim from the
-0.4.0 `ui.py` so Android behavior is unchanged by the platform refactor
-(INV-01). The compact node schema produced here is the contract iOS must
-match.
+0.4.0 `ui.py` so Android behavior is unchanged by the platform refactor.
+The compact node schema produced here is the contract iOS must match.
 
-Two backends serve the reads and the inputs (AU-01..AU-05, see "Backend"
-below): Autonom's on-device helper (`android_helper`, built on first use),
-whose `read` returns the same uiautomator XML, and today's `uiautomator dump`
-with `adb shell input`. `--ui-backend`, `AUTONOM_ANDROID_UI_BACKEND` or the
-session's stored choice picks one (`auto` by default: the helper when it can
-serve the call, else uiautomator and adb with a `fallback_reason`).
+Two backends serve the reads and the inputs (see "Backend" below): Autonom's
+on-device helper (`android_helper`, built on first use), whose `read` returns
+the same uiautomator XML, and `uiautomator dump` with `adb shell input`.
+`--ui-backend`, `AUTONOM_ANDROID_UI_BACKEND` or the session's stored
+choice picks one (`auto` by default: the helper when it can serve the call,
+else uiautomator and adb with a `fallback_reason`).
 """
 from __future__ import annotations
 
@@ -162,8 +161,8 @@ def parse_tree(
 
 # What `uiautomator dump` prints (exit 0, no XML) when the screen never went
 # idle: it waits for a quiet moment to read the tree, and an animation, a
-# video, a ticking timer or a spinner never gives it one. Seen 2026-10-21 on
-# an emulator's Settings > About emulated device.
+# video, a ticking timer or a spinner never gives it one. Seen on an emulator's
+# Settings > About emulated device.
 NOT_IDLE_TEXT = "could not get idle state"
 # A bad read (output without `</hierarchy>`: a document cut off while an
 # activity switches in, or the idle-state refusal above) is read again the
@@ -268,7 +267,7 @@ DUMP_SCREEN_MAX_EDGE = 100000
 
 
 def dump_screen(xml: str) -> tuple[int, int, int | None] | None:
-    """The screen a `uiautomator dump` lies on, from the dump itself (AU-04):
+    """The screen a `uiautomator dump` lies on, from the dump itself:
     ``(width, height, rotation)``, no device call.
 
     uiautomator clips every node's bounds to the display as it is now (its
@@ -477,34 +476,34 @@ def press_keys(adb: str, serial: str, keycodes: list[str]) -> None:
                         serial=serial, timeout=20, check=True)
 
 
-# --- Backend: the on-device helper, or uiautomator and adb (AU-01..AU-05) -------
+# --- Backend: the on-device helper, or uiautomator and adb ----------------------
 #
 # `preference` names what was asked for: `--ui-backend` (this invocation),
 # else AUTONOM_ANDROID_UI_BACKEND, else the session's stored choice
 # (`session start --ui-backend`), else `auto`.
 #
-# - `uiautomator`: today's `uiautomator dump` and `adb shell input`; no helper
-#   is built, pushed or contacted.
+# - `uiautomator`: `uiautomator dump` and `adb shell input`; no helper is
+#   built, pushed or contacted.
 # - `helper`: every read, tap, long press, swipe, key, typing and fill goes to
 #   the helper; one that cannot serve the call is `android_helper_unavailable`
 #   before anything is sent.
 #
-# Typing (AT-01, AT-02): through the helper any Unicode text (`type`: key
-# events where the keyboard map has them, set-text insertion at the cursor
-# for the rest; `set_text` for `ui fill`). The uiautomator/adb way takes
-# printable ASCII only (`adb shell input text`): other text is
-# `text_not_typable` before anything is sent, whoever asked (`ui type`,
-# `ui fill`, a Flow `inputText`, Mobile Canvas text).
+# Typing: through the helper any Unicode text (`type`: key events where
+# the keyboard map has them, set-text insertion at the cursor for the
+# rest; `set_text` for `ui fill`). The uiautomator/adb way takes printable
+# ASCII only (`adb shell input text`): other text is `text_not_typable`
+# before anything is sent, whoever asked (`ui type`, `ui fill`, a Flow
+# `inputText`, Mobile Canvas text).
 # - `auto`: the helper when it can serve the call; when it cannot (no JDK or
 #   SDK, a failed build, a device where it cannot run, a read it failed),
 #   the rest of this invocation uses uiautomator and adb, and the reply says
 #   why (`fallback_reason`, `fallback_hint`). An input written to the helper
 #   and not acknowledged is `ui_action_uncertain` and is never sent again,
-#   by the helper or by adb (AH-06).
+#   by the helper or by adb.
 #
 # Before any uiautomator dump on a device whose helper is alive (the explicit
 # `uiautomator` backend, a fallback, the sparse-tree recovery's reads), the
-# helper is stopped first (AH-07, INV-3): only one UiAutomation holder.
+# helper is stopped first: only one UiAutomation holder.
 #
 # Every helper call holds the device's use lock (`android_helper.use`), and so
 # do that stop and the dump after it, together. When another Autonom process
@@ -516,7 +515,7 @@ def press_keys(adb: str, serial: str, keycodes: list[str]) -> None:
 # Autonom state directory forwards to it (`helper_shared_forward`): that
 # directory's lock is not this one's, so the silence may be its call.
 #
-# Geometry (AU-04): a helper read carries the display (`width`, `height`,
+# Geometry: a helper read carries the display (`width`, `height`,
 # `rotation`, input coordinates as they are now); it is recorded for the
 # target in this invocation and in the session that owns the target
 # (`android_geometry`), as is the `screen` `ui tree` reports. A uiautomator
@@ -666,15 +665,14 @@ def provenance(target_id: str, since: int = 0) -> dict[str, Any]:
     helper for one of them, ``fallback_reason`` and ``fallback_hint``. Empty
     when nothing was read or sent."""
     state = _STATE.get(target_id) or {}
-    # The opt-out rule, ODA-001 in spec/owner-decisions-after-approval.md:
-    # under the explicit ``uiautomator`` choice -- ``--ui-backend
-    # uiautomator``, AUTONOM_ANDROID_UI_BACKEND=uiautomator (the test harness
-    # default), or a session started with it -- a reply is exactly today's,
-    # with no ui_backend, input_backend or fallback_reason (and no settled or
-    # settle_ms: those come only from a helper read). The keys appear
-    # whenever the helper or the automatic choice is in play: a helper read
-    # or input, and auto falling back to uiautomator and adb (then with
-    # fallback_reason and fallback_hint).
+    # The opt-out rule: under the explicit ``uiautomator`` choice --
+    # ``--ui-backend uiautomator``, AUTONOM_ANDROID_UI_BACKEND=uiautomator (the
+    # test harness default), or a session started with it -- a reply is exactly
+    # what it was before the helper existed, with no ui_backend, input_backend
+    # or fallback_reason (and no settled or settle_ms: those come only from a
+    # helper read). The keys appear whenever the helper or the automatic choice
+    # is in play: a helper read or input, and auto falling back to uiautomator
+    # and adb (then with fallback_reason and fallback_hint).
     if state.get("preference") == UIAUTOMATOR:
         return {}
 
@@ -880,10 +878,10 @@ def read(target: Any) -> str:
 
 
 def stop_helper_before_dump(target: Any) -> dict[str, Any] | None:
-    """INV-3: a helper that holds UiAutomation on this device is stopped
-    before uiautomator reads (quit, a kill of its verified pid, its own
-    forward removed). No helper record (a file check), or a record without
-    a running helper: nothing, and no device call.
+    """A helper that holds UiAutomation on this device is stopped before
+    uiautomator reads (quit, a kill of its verified pid, its own forward
+    removed). No helper record (a file check), or a record without a
+    running helper: nothing, and no device call.
 
     The stop waits for the device's use lock like any helper call, so it
     never cuts another Autonom process's request; holding the lock, a helper
@@ -926,7 +924,7 @@ def uiautomator_read(target: Any) -> str:
     """``uiautomator dump``, after a live helper was stopped. The screen the
     dump's root covers (``dump_screen``) is recorded as ``target``'s
     geometry for this invocation, so the coordinate guard of the command
-    that made the read asks the device nothing (AU-04).
+    that made the read asks the device nothing.
 
     On a device this state directory ever started a helper on (its record),
     the stop and the dump run under one hold of the use lock, so no other
@@ -958,16 +956,16 @@ def uiautomator_read(target: Any) -> str:
     return xml
 
 
-# --- signals (AS-01, AS-02) ------------------------------------------------------------
+# --- signals ---------------------------------------------------------------------------
 #
 # What a read shows besides its nodes, for reporting only: nothing is clicked,
-# dismissed or sent because of it (C-5, NG-5).
+# dismissed or sent because of it.
 #
 # ``keyboard``: from the helper's windows list (an ``input_method`` window
 # with an area: ``visible`` true, its ``package`` and ``bounds``; none:
 # ``visible`` false). A read uiautomator served has no windows list, and
 # asking the device for one (``dumpsys input_method``) would add a call to
-# every read (DEC-014): ``keyboard`` is null there, meaning unknown.
+# every read: ``keyboard`` is null there, meaning unknown.
 #
 # ``dialog``, the first that applies, else null:
 # - ``permission``: a node of the permission controller
@@ -990,7 +988,7 @@ def uiautomator_read(target: Any) -> str:
 #     dialog-themed activity) accounts for its whole task area, so Android
 #     leaves the app windows beneath it out of the accessibility windows
 #     list: only the system bars and the dialog's own window are listed (the
-#     Settings "Force stop?" dialog of 2026-10-25 leaves 71% uncovered). A
+#     Settings "Force stop?" dialog leaves 71% uncovered). A
 #     full-screen app (reported full-screen or clipped between the bars it
 #     lists), the launcher, an app with the keyboard shown or with a
 #     picture-in-picture window over it leave nothing uncovered; the limit
@@ -1006,8 +1004,8 @@ def uiautomator_read(target: Any) -> str:
 #
 # The explicit uiautomator opt-out (``--ui-backend uiautomator``, the
 # environment variable, a session started with it, the test harness default)
-# keeps today's reply, without ``signals`` (DEC-018); an auto fall-back read
-# carries them with ``keyboard`` null.
+# replies without ``signals``; an auto fall-back read carries them with
+# ``keyboard`` null.
 
 PERMISSION_PACKAGES = ("com.android.permissioncontroller",
                        "com.google.android.permissioncontroller")
@@ -1340,9 +1338,9 @@ def screen_signals(xml: Any, windows: Any = None, display: Any = None) -> dict[s
 def read_signals(target: Any) -> dict[str, Any] | None:
     """``signals`` of this thread's latest read of ``target``: with the
     helper's windows when the helper served it, with ``keyboard`` null when
-    an auto fall-back read with uiautomator; None (no key: today's reply,
-    DEC-018) under the explicit uiautomator choice, or when there was no
-    read. No device call."""
+    an auto fall-back read with uiautomator; None (no key in the reply)
+    under the explicit uiautomator choice, or when there was no read. No
+    device call."""
     held = getattr(_LOCAL, "screen", None)
     if not held or held[0] != target.target_id:
         return None
@@ -1354,7 +1352,7 @@ def read_signals(target: Any) -> dict[str, Any] | None:
     return screen_signals(xml, windows, display)
 
 
-# --- agent screenshots (AS-03) -------------------------------------------------------
+# --- agent screenshots ---------------------------------------------------------------
 
 AGENT_SHOT_MAX_EDGE = 1000
 AGENT_SHOT_QUALITY = 80
@@ -1402,12 +1400,12 @@ def _shot_from_reply(reply: Mapping[str, Any]) -> tuple[dict[str, Any] | None, s
 def helper_screenshot(target: Any, max_edge: int = AGENT_SHOT_MAX_EDGE,
                       quality: int = AGENT_SHOT_QUALITY,
                       ) -> tuple[dict[str, Any] | None, str | None, str | None]:
-    """An agent screenshot made on the device by the helper (AS-03): a JPEG
-    of ``quality`` whose long edge is at most ``max_edge`` (never upscaled).
+    """An agent screenshot made on the device by the helper: a JPEG of
+    ``quality`` whose long edge is at most ``max_edge`` (never upscaled).
 
     ``(shot, None, None)``: ``shot`` has the JPEG ``data``, its ``width`` and
     ``height`` and the ``screen`` size. ``(None, reason, hint)``: take
-    today's full-size PNG instead and report why — the uiautomator choice
+    the full-size PNG instead and report why — the uiautomator choice
     (no helper is contacted), auto finding the helper unusable or busy (a
     screencap does not touch UiAutomation, so a busy helper is not cut), or
     a reply without a usable JPEG. Under ``--ui-backend helper`` those
@@ -1443,12 +1441,12 @@ def helper_screenshot(target: Any, max_edge: int = AGENT_SHOT_MAX_EDGE,
             errors.BACKEND_FAILED,
             f"the Android helper could not take the screenshot ({why})",
             "Retry; 'autonom ui helper status' shows the helper, and --ui-backend uiautomator "
-            "takes today's full-size PNG instead.",
+            "takes the full-size PNG instead.",
             helper_error=why.split(":", 1)[0], backend=HELPER)
     return None, f"the helper could not take the screenshot ({why})", HINT_SHOT_FALLBACK
 
 
-# --- geometry (AU-04) ---------------------------------------------------------------
+# --- geometry -----------------------------------------------------------------------
 
 
 def record_geometry(target: Any, size: tuple[int, int], rotation: int | None = None, *,
@@ -1499,12 +1497,12 @@ def recorded_screen(target: Any) -> tuple[tuple[int, int], bool] | None:
 
 
 def lookup_screen_size(target: Any) -> tuple[int, int] | None:
-    """The coordinate guard's one lookup of the screen size (AU-04): the
-    helper's display info when the helper serves ``target``, else ``wm
-    size`` and the rotation sources. Only the guard asks it, right before
-    an input that goes to the same backend; every other size lookup
-    (``ui.screen_size``: Mobile Canvas, recordings, Flow) is ``screen_size``
-    and never starts or waits for the helper."""
+    """The coordinate guard's one lookup of the screen size: the helper's
+    display info when the helper serves ``target``, else ``wm size`` and the
+    rotation sources. Only the guard asks it, right before an input that
+    goes to the same backend; every other size lookup (``ui.screen_size``:
+    Mobile Canvas, recordings, Flow) is ``screen_size`` and never starts or
+    waits for the helper."""
     reply = _helper_call(target, "display")
     if reply is not None and reply.get("ok") is True:
         found = _display_size(reply)
@@ -1517,9 +1515,9 @@ def lookup_screen_size(target: Any) -> tuple[int, int] | None:
 
 
 def observe_inputs(target: Any, timeout_ms: int | None, quiet_ms: int = READ_QUIET_MS) -> None:
-    """The next inputs to ``target`` in this command are observed (AL-11):
-    through the helper they come back with the settled screen in the same
-    round trip (AU-03). ``timeout_ms`` None stops that."""
+    """The next inputs to ``target`` in this command are observed: through
+    the helper they come back with the settled screen in the same round
+    trip. ``timeout_ms`` None stops that."""
     if timeout_ms is None:
         _LOCAL.observe = None
         return
@@ -1606,10 +1604,10 @@ def _refused(op: str, reply: Mapping[str, Any]) -> errors.AutonomError:
 
 
 # The key of the reply ``_helper_input`` gives for an observed input that an
-# interrupt (Ctrl-C, a host's SIGINT) cut off after its request was written
-# (AL-11): the helper performs it whatever happens to the connection, so the
-# input was sent, and observe reports the interrupt beside the action
-# instead of failing it. No helper reply carries this key.
+# interrupt (Ctrl-C, a host's SIGINT) cut off after its request was written:
+# the helper performs it whatever happens to the connection, so the input
+# was sent, and observe reports the interrupt beside the action instead of
+# failing it. No helper reply carries this key.
 INPUT_INTERRUPTED = "_interrupted"
 
 
@@ -1626,12 +1624,12 @@ def _helper_input(target: Any, op: str, args: dict[str, Any],
     as `adb shell input` never did.
 
     An observed input waits in the same request for the settle and the read
-    after it (AU-03), up to its observe budget: an interrupt in that wait,
-    once the request was written, ends observing, not the action (AL-11).
-    The reply is then ``{"ok": true, INPUT_INTERRUPTED: true}``, and observe
-    reports ``observe_error: interrupted`` (the input was sent: never send it
-    again). An interrupt before the write still ends the command, with
-    nothing sent."""
+    after it, up to its observe budget: an interrupt in that wait, once the
+    request was written, ends observing, not the action. The reply is then
+    ``{"ok": true, INPUT_INTERRUPTED: true}``, and observe reports
+    ``observe_error: interrupted`` (the input was sent: never send it again).
+    An interrupt before the write still ends the command, with nothing
+    sent."""
     observed = bool(extra)
     extra = dict(extra) if extra else {"settle": False}
     settle = extra.get("settle")
@@ -1826,7 +1824,7 @@ def send_text(target: Any, text: str, *, extra: Mapping[str, Any] | None = None
     Empty text sends nothing through the helper (``("helper", None)``).
 
     The uiautomator/adb way (the explicit choice, or auto fell back, now or
-    before) is today's `adb shell input text`, printable ASCII only: other
+    before) is `adb shell input text`, printable ASCII only: other
     text is ``text_not_typable`` before anything is sent; a literal `%s`
     arrives as `%s` (``adb_text_parts``)."""
     if text_route(target) == HELPER:
@@ -1952,12 +1950,11 @@ def keycode_number(key: str) -> int | None:
     return _KEY_NUMBERS.get(name)
 
 
-# The Android key names and numbers Autonom sends (AT-03, widened by owner
-# decision ODA-004): `KEYCODE_[A-Z0-9_]+`, a bare upper-case name such as
-# BACK (sent as KEYCODE_BACK), or a decimal key number of 1 to 4 digits.
-# Every Android key goes through `android_key` before any call to the device:
-# `ui key`, a Flow `pressKey`, `back` or `eraseText` step (`ui do` steps
-# included) and a Mobile Canvas bridge key, as all of them call
+# The Android key names and numbers Autonom sends: `KEYCODE_[A-Z0-9_]+`, a bare
+# upper-case name such as BACK (sent as KEYCODE_BACK), or a decimal key number
+# of 1 to 4 digits. Every Android key goes through `android_key` before any
+# call to the device: `ui key`, a Flow `pressKey`, `back` or `eraseText` step
+# (`ui do` steps included) and a Mobile Canvas bridge key, as all of them call
 # `ui.press_key`. Four digits (up to 9999) hold every Android key code with
 # room to spare (the highest, KeyEvent.getMaxKeyCode(), is a few hundred),
 # while a longer number can only be a mistake: it never reaches `adb shell

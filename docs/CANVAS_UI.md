@@ -116,21 +116,13 @@ untouched. The compositor does not resize the captured screen; PNG has transpare
 surrounds and H.264 MP4 has a white surround. `ffmpeg` and `ffprobe` are required.
 Composition failures preserve the original capture and show a warning.
 
-Verified: real Pixel 6 Pro portrait/landscape PNGs, asymmetric screen positioning,
-rotated camera mask, on/off and incompatible proportions. Synthetic original-skin
-video preserves 60 fps, frame count and duration. iPhone 17 Pro uses the exact
-phone11.devicechrome identified by its Simulator profile, plus that profile's PDF
-screen mask. Live Canvas, PNG and MP4 were inspected; the 1368x2730 body contains
-the unchanged 1206x2622 screen at (81,54). DeviceKit PDF assets are rasterized with
-system CoreGraphics once per source version; they are never bundled or distributed.
+DeviceKit PDF assets are rasterized with system CoreGraphics once per source
+version; they are never bundled or distributed.
 
-Open acceptance items: the existing native recorders are not rotation-safe during
-an active recording. Android's codec can reject the device's resolution and its
-`screenrecord` fallback changes the capture aspect ratio, which leaves capture unframed.
-Replacing or extending that recording backend is needed before claiming full video
-parity across rotations. A controlled browser FPS/latency/CPU comparison is also
-still required; unit tests establish absence of per-frame frame-component work,
-not a measured compositor performance result.
+Limitations: a recording is framed for the orientation the device had when it
+started, so rotating the device while it runs is not supported. When
+`screenrecord` falls back to a different aspect ratio, the recording is left
+unframed.
 
 ### Device language
 

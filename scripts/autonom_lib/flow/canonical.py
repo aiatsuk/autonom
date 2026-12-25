@@ -11,7 +11,7 @@ Canonical form: 2-space indent, block style for all non-empty lists, fixed
 key order from the schema specs, shorthand commands expanded
 (``- tapOn: Login`` → the selector form with ``match: exact`` materialized),
 bare commands kept bare, minimal double-quoting only where the grammar
-requires it. ``label:`` is never invented — labels stay authorial (D2).
+requires it. ``label:`` is never invented — labels stay authorial.
 """
 from __future__ import annotations
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Live smoke of the on-device Android helper, protocol 1 (TEST-010).
+"""Live smoke of the on-device Android helper, protocol 1.
 
 Not part of the unit suite. It drives one private bench emulator and nothing
 else, through its own minimal socket client (no Autonom CLI):
 
     python3 tests/live/android_helper_smoke.py --serial emulator-5612 \\
-        --avd Autonom_Live_API36 [--boot] --evidence-dir DIR
+        --avd <AVD> [--boot] --evidence-dir DIR
 
 Order of work:
 

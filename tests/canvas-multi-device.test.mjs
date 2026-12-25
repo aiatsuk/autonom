@@ -1,7 +1,7 @@
-// End-to-end tests of the workspace Canvas (contract 3) against fakes only: a fake adb that
-// lists the devices named in a file, a fake input bridge, a fake tools process and a fake
-// autonom.py for sessions and boots. No device, emulator, Simulator or browser is involved,
-// and every file goes to a temporary AUTONOM_HOME.
+// End-to-end tests of the workspace Canvas against fakes only: a fake adb that lists the
+// devices named in a file, a fake input bridge, a fake tools process and a fake autonom.py
+// for sessions and boots. No device, emulator, Simulator or browser is involved, and every
+// file goes to a temporary AUTONOM_HOME.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -653,10 +653,10 @@ test("two detaches of one device at once stop its session once and answer the sa
 });
 
 test("a detach while the device's session is still starting waits for it and stops it", async (t) => {
-  // A restored device turns live before its session start answers (live run 2026-10-07: the
-  // detach right after a restart answered session_stopped false and the session ended later).
-  // The start is held on a gate file rather than a fixed delay: with a 2.5 s delay a loaded host
-  // turned B live only after the start had answered, and the test saw a session already linked.
+  // A restored device turns live before its session start answers (seen live: the detach
+  // right after a restart answered session_stopped false and the session ended later). The start
+  // is held on a gate file rather than a fixed delay: with a 2.5 s delay a loaded host turned B
+  // live only after the start had answered, and the test saw a session already linked.
   const gate = join(tmpdir(), `autonom-start-gate-${process.pid}-${Date.now()}`);
   t.after(() => rm(gate, { force: true }));
   const world = await makeWorld(t, { env: { FAKE_START_GATE: gate } });
@@ -901,8 +901,8 @@ test("a second Canvas on the same workspace and a busy port are refused with exi
 });
 
 test("a device attached while the start-up restore lists targets stays present in its slot", async (t) => {
-  // Live run 2026-10-08: the restore marked every placed device absent after its slow target
-  // listing, so a device attached meanwhile showed "is not running" while it was live.
+  // Seen live: the restore marked every placed device absent after its slow target listing, so a
+  // device attached meanwhile showed "is not running" while it was live.
   const world = await makeWorld(t, { devices: [A] });
   world.env.FAKE_SLOW_FIRST_DEVICES = join(world.directory, "slow-devices-done");
   world.env.FAKE_SLOW_MS = "1500";
@@ -1039,7 +1039,7 @@ test("iOS: restart({options}) starts the next call with new fps and scale; witho
   await stream.stop({ timeoutMs: 500 });
 });
 
-test("display choice in a workspace (QW-05): per device, reported as display_choice, the lower of it and the background profile, kept by a restore", async (t) => {
+test("display choice in a workspace: per device, reported as display_choice, the lower of it and the background profile, kept by a restore", async (t) => {
   const world = await makeWorld(t);
   for (const [key, value] of Object.entries(world.env)) {
     if (key === "PATH" || key === "HOME") continue;
@@ -1075,7 +1075,7 @@ test("display choice in a workspace (QW-05): per device, reported as display_cho
   const devices = async () => Object.fromEntries((await api(canvas, "GET", "/api/devices")).json.devices
     .map((device) => [device.id, device]));
   const contextOf = (id) => handle.server.registry.get(id).context;
-  // INV-3: no choice is today's profile.
+  // No choice is today's profile.
   let byId = await devices();
   for (const id of [ID_A, ID_B]) {
     assert.equal(byId[id].display_choice, null);
@@ -1092,8 +1092,8 @@ test("display choice in a workspace (QW-05): per device, reported as display_cho
   await waitFor(async () => (await devices())[ID_A].profile_applied?.max_size === 800, 3000, "A's choice applied");
   assert.ok(log.some((entry) => entry.device === ID_A && entry.kind === "stream" && entry.name === "profile" &&
     entry.summary === `${ID_A} focused 60 fps half` && entry.ok === true), JSON.stringify(log.filter((entry) => entry.kind === "stream")));
-  // QW-05-S02: A loses the focus and runs 30 fps (the background cap below its 60) at its
-  // half size (below the 1024 cap); focused again it returns to 60.
+  // A loses the focus and runs 30 fps (the background cap below its 60) at its half size
+  // (below the 1024 cap); focused again it returns to 60.
   await api(canvas, "POST", "/api/focus", { body: { id: ID_B } });
   byId = await devices();
   assert.equal(byId[ID_A].profile, "background");
@@ -1137,7 +1137,7 @@ test("display choice in a workspace (QW-05): per device, reported as display_cho
 });
 
 // ---------------------------------------------------------------------------
-// ID-14: an iOS session streams on the device daemon's companion. A fake daemon in this
+// An iOS session streams on the device daemon's companion. A fake daemon in this
 // process speaks the daemon's socket protocol (attach, companion, detach) and runs fake
 // idb_companion processes; the session opens its own gRPC session on the one it names.
 // ---------------------------------------------------------------------------
@@ -1498,7 +1498,7 @@ test("iOS daemon switch: AUTONOM_IOS_DAEMON=off (0, false, no) keeps the Canvas 
   }
 });
 
-test("iOS attach (ID-14): the session streams on the daemon's companion, starts none of its own, and detaches when the device leaves", async (t) => {
+test("iOS attach: the session streams on the daemon's companion, starts none of its own, and detaches when the device leaves", async (t) => {
   const world = await iosDaemonWorld(t);
   const daemon = await new FakeIosDaemon(world).start();
   const session = iosSession(world);
@@ -1532,7 +1532,7 @@ test("iOS attach (ID-14): the session streams on the daemon's companion, starts 
   assert.equal(companionEvents(world).some((event) => event.type === "term"), false);
 });
 
-test("iOS attach (ID-15): the Canvas's hid call on the daemon's companion ends when idle, so the daemon's input and the Canvas's both go through", { timeout: 30_000 }, async (t) => {
+test("iOS attach: the Canvas's hid call on the daemon's companion ends when idle, so the daemon's input and the Canvas's both go through", { timeout: 30_000 }, async (t) => {
   const world = await iosDaemonWorld(t);
   const daemon = await new FakeIosDaemon(world).start();
   const session = iosSession(world);
@@ -1563,7 +1563,7 @@ test("iOS attach (ID-15): the Canvas's hid call on the daemon's companion ends w
   await session.stop();
 });
 
-test("iOS attach (REV-024): Canvas input sent while the daemon holds the companion's hid call past 2.5 s is performed once, in order, and not reported lost", { timeout: 30_000 }, async (t) => {
+test("iOS attach: Canvas input sent while the daemon holds the companion's hid call past 2.5 s is performed once, in order, and not reported lost", { timeout: 30_000 }, async (t) => {
   const world = await iosDaemonWorld(t);
   const daemon = await new FakeIosDaemon(world).start();
   const session = iosSession(world);
@@ -1602,7 +1602,7 @@ test("iOS attach (REV-024): Canvas input sent while the daemon holds the compani
   await session.stop();
 });
 
-test("iOS reconnect (ID-14-S02): a companion the daemon restarts is reconnected to within 10 s, never replaced by the Canvas", async (t) => {
+test("iOS reconnect: a companion the daemon restarts is reconnected to within 10 s, never replaced by the Canvas", async (t) => {
   const world = await iosDaemonWorld(t);
   const daemon = await new FakeIosDaemon(world).start();
   const session = iosSession(world);
@@ -1639,7 +1639,7 @@ test("iOS reconnect (ID-14-S02): a companion the daemon restarts is reconnected 
   assert.equal(pidAlive(after), true);
 });
 
-test("iOS attach (CU-04): the attached connection subscribes, reads no state on a timer, and a daemon without events changes nothing else", async (t) => {
+test("iOS attach: the attached connection subscribes, reads no state on a timer, and a daemon without events changes nothing else", async (t) => {
   const world = await iosDaemonWorld(t);
   const daemon = await new FakeIosDaemon(world).start();
   const session = iosSession(world);

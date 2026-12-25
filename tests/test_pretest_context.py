@@ -1,5 +1,5 @@
-"""Pre-test diff context (tp-002): hunks, renames, binaries, truncation,
-flow selection and Runtime Map hints."""
+"""Pre-test diff context: hunks, renames, binaries, truncation, flow
+selection and Runtime Map hints."""
 from __future__ import annotations
 
 import json
@@ -211,8 +211,8 @@ class DiffFilesTests(RepoCase):
         self.assertEqual(sorted(files), ["a.c", "b.c"])
 
     def test_function_context_is_masked_before_it_is_kept(self) -> None:
-        """Contract 8.3 item 3: git's function context is the nearest top-level
-        line above a hunk, which in a .env or settings file is a credential."""
+        """git's function context is the nearest top-level line above a hunk,
+        which in a .env or settings file is a credential."""
         repo = self.init()
         long_header = "def handler_" + "x" * 300 + "(password=None):"
         self.write(repo, ".env", "DB_PASSWORD=hunter2\nX=1\n")
@@ -228,7 +228,7 @@ class DiffFilesTests(RepoCase):
         self.write(repo, "long.py", long_header + "\n    a = 2\n")
         result = context_mod.diff_files(repo, "HEAD", None)
         files = {item["path"]: item for item in result["changed_files"]}
-        # data and text files keep no function context at all (fix round 3)
+        # data and text files keep no function context at all
         self.assertEqual(files[".env"]["functions"], [])
         self.assertEqual(files["auth.txt"]["functions"], [])
         self.assertEqual(files["settings.py"]["functions"], ["SECRET_KEY = <redacted>"])
@@ -242,8 +242,8 @@ class DiffFilesTests(RepoCase):
             self.assertNotIn(leak, dumped)
 
     def test_functions_only_for_code_and_never_imports(self) -> None:
-        """Fix round 3, item 13: hunk-header context of docs and data files is
-        just a nearby line, and an import names a dependency, not a function."""
+        """Hunk-header context of docs and data files is just a nearby line, and
+        an import names a dependency, not a function."""
         repo = self.init()
         dart = ("import 'package:flutter/material.dart';\n"
                 "import '../utils/text_style_utils.dart';\n\n" + "\n" * 3
@@ -315,7 +315,7 @@ class DiffFilesTests(RepoCase):
         self.assertTrue(caught.exception.extra["reason"])
 
     def test_git_failures_are_invalid_value_with_gits_own_text(self) -> None:
-        """fu-016: an unknown ref and a directory that is not a repository
+        """An unknown ref and a directory that is not a repository
         are invalid_value naming git's first stderr line; never empty."""
         repo = self.init()
         self.write(repo, "a.txt", "x\n")
@@ -362,7 +362,7 @@ class DiffFilesTests(RepoCase):
         self.assertEqual(caught.exception.extra["reason"], "fatal: first")
 
     def test_missing_git_binary_is_git_missing(self) -> None:
-        """fu-016: only a missing git executable says 'git is not on PATH'."""
+        """Only a missing git executable says 'git is not on PATH'."""
         repo = self.init()
         with mock.patch.object(context_mod.subprocess, "run",
                                side_effect=FileNotFoundError(2, "No such file", "git")):
@@ -385,7 +385,7 @@ class DiffFilesTests(RepoCase):
         self.assertEqual(caught.exception.code, errors.GIT_MISSING)
 
     def test_missing_or_file_repo_is_invalid_value_not_git_missing(self) -> None:
-        """fu-016: a missing --repo or a file as --repo is never 'git is not on PATH'."""
+        """A missing --repo or a file as --repo is never 'git is not on PATH'."""
         missing = self.root / "no-such-repo"
         a_file = self.root / "a-file"
         a_file.write_text("x\n", encoding="utf-8")
@@ -446,8 +446,8 @@ class BuildTests(RepoCase):
         self.assertNotIn("scr_cart", json.dumps(context["flows"]))
 
     def test_pr_flow_for_ios_on_android_session_is_warned(self) -> None:
-        """A.10: the context passes the session platform to the selection and
-        keeps its warning in ``flows.warnings``; the flow stays selected."""
+        """The context passes the session platform to the selection and keeps
+        its warning in ``flows.warnings``; the flow stays selected."""
         repo = self.feature_repo()
         self.write(repo, ".autonom/flows/ios.yaml",
                    "schema: autonom.dev/flow/v1\nappId: com.example.app\nname: iPhone only\n"
@@ -473,7 +473,7 @@ class BuildTests(RepoCase):
                          ["flows"]["warnings"], [])
 
     def test_missing_flows_dir_is_invalid_value(self) -> None:
-        """fu-021: an explicit --flows that does not exist is refused."""
+        """An explicit --flows that does not exist is refused."""
         repo = self.feature_repo()
         missing = repo / "nope"
         for repo_arg in (repo, None):
@@ -518,7 +518,7 @@ class BuildTests(RepoCase):
 
 
 class UntrackedReadTests(RepoCase):
-    """fu-017: untracked files are read without following a symlink and
+    """Untracked files are read without following a symlink and
     without blocking; anything else is skipped and listed."""
 
     def alarm(self, seconds: int = 5) -> None:

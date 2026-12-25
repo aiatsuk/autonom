@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live check of the agent loop on one bench device (VER-003 iOS, VER-004 Android).
+"""Live check of the agent loop on one iOS Simulator or Android emulator.
 
 Not part of the unit suite. It drives the Settings app of the one explicit
 device and must only run on a private test device no other session uses:
@@ -14,7 +14,7 @@ starts one session there with `session start --profile agent`. Every check
 is decided from what the CLI replied and from a read the script makes on its
 own, never from the CLI alone.
 
-iOS (VER-003), Settings (com.apple.Preferences), session on the idb route.
+iOS, Settings (com.apple.Preferences), session on the idb route.
 idb and AXe are reached through wrappers in a temporary directory put first
 on PATH: each logs its argv (one JSON line) and then runs the real tool, so
 the log counts every read and every input of each CLI call. The independent
@@ -43,9 +43,9 @@ read is `axe describe-ui` with the real AXe.
 - one_line: every stdout line of every CLI call is one JSON object.
 - scope: every idb or AXe call that names a UDID names this one.
 
-Android (VER-004), Settings (com.android.settings). The independent read is
-`adb exec-out uiautomator dump /dev/tty`; `settings get global
-airplane_mode_on` must read 0 before and after (nothing toggles it).
+Android, Settings (com.android.settings). The independent read is `adb
+exec-out uiautomator dump /dev/tty`; `settings get global airplane_mode_on`
+must read 0 before and after (nothing toggles it).
 
 - observe, outline_state: `ui tap --text "Network & internet"` returns
   `screen.outline` and `foreground.app` com.android.settings; in the
@@ -65,13 +65,12 @@ seconds, the idb/AXe calls it made) and the host load at start and end, and
 prints one JSON line naming it. Exit 0 when every check passed, 1 otherwise,
 2 for a usage error. `--help` and usage errors touch no device.
 
-The whole run, cleanup included, ends within --time-limit (default 1500 s,
-under the cases' 1800 s limit): every step's own timeout is cut to what is
-left, the last 120 s are kept for the cleanup, and a step with no time left
-is not started and fails its check. SIGTERM or SIGHUP (a runner's timeout)
-stops the steps too: the report is written at once with `terminated`, then
-the session is stopped and the temporary home removed, and the exit is
-128 + the signal number.
+The whole run, cleanup included, ends within --time-limit (default 1500 s):
+every step's own timeout is cut to what is left, the last 120 s are kept for
+the cleanup, and a step with no time left is not started and fails its check.
+SIGTERM or SIGHUP (a runner's timeout) stops the steps too: the report is
+written at once with `terminated`, then the session is stopped and the
+temporary home removed, and the exit is 128 + the signal number.
 """
 from __future__ import annotations
 
@@ -101,9 +100,9 @@ AXE_HOLD = "0.12"
 CLI_TIMEOUT = 180
 DO_TIMEOUT = 600
 ROOT_WAIT_S = 30
-# The whole run ends within this, cleanup included: VER-003 and VER-004 give
-# a run 1800 s, and a runner that times out kills the script before any
-# cleanup of its own could run.
+# The whole run ends within this, cleanup included: a runner that times out
+# kills the script before any cleanup of its own could run, so keep this below
+# the runner's own limit.
 TIME_LIMIT_S = 1500
 # Kept back from the steps for the cleanup: `session stop` (STOP_TIMEOUT)
 # and, on Android, the last airplane-mode read (FINAL_READ_TIMEOUT).
@@ -118,8 +117,8 @@ EXPECTED_CHECKS = {
                 "one_line"),
 }
 
-# The Settings walk-throughs of the live A/B run (REPORT.md, ios-nav.yaml and
-# android-nav.yaml), as `ui do` takes them: a JSON array of Flow v1 steps.
+# The Settings walk-throughs, as `ui do` takes them: a JSON array of Flow v1
+# steps.
 IOS_WALK: list[Any] = [
     {"tapOn": {"visibleText": "General"}},
     {"tapOn": {"visibleText": "About"}},
@@ -137,8 +136,7 @@ ANDROID_WALK: list[Any] = [
     "back",
 ]
 
-# Which screen an independent read shows, from the labels on it (the A/B
-# bench's rules).
+# Which screen an independent read shows, from the labels on it.
 IOS_SCREENS: dict[str, Callable[[set[str]], bool]] = {
     "root": lambda labels: ({"General", "Accessibility", "Appearance"} <= labels
                             and "About" not in labels),
@@ -620,7 +618,7 @@ def base_env(home: Path) -> dict[str, str]:
     return env
 
 
-# --- iOS (VER-003) -----------------------------------------------------------------
+# --- iOS ---------------------------------------------------------------------------
 
 
 def axe_labels(text: str) -> set[str]:
@@ -919,7 +917,7 @@ def run_ios(args: argparse.Namespace, report: dict[str, Any], home: Path,
         report["final_read_error"] = str(exc)[-300:]
 
 
-# --- Android (VER-004) -------------------------------------------------------------
+# --- Android -----------------------------------------------------------------------
 
 
 class Android:
@@ -1086,14 +1084,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent_loop_live.py",
         description="Live check of the agent loop (agent profile, observe after an action, "
-                    "ui do and the iOS/Android read fixes) on one booted bench device: "
-                    "VER-003 on an iOS Simulator, VER-004 on an Android emulator. It drives "
-                    "Settings on that device only; use a private test device.",
+                    "ui do and the iOS/Android screen reads) on one booted iOS Simulator or "
+                    "Android emulator. It drives Settings on that device only; use a "
+                    "private test device.",
         epilog="Example: agent_loop_live.py --platform ios --udid <UDID> --evidence-dir DIR. "
                "Writes DIR/agent-loop-<platform>.json; exit 0 when every check passed.")
     parser.add_argument("--platform", required=True, choices=("ios", "android"))
-    parser.add_argument("--udid", help="the iOS bench simulator (with --platform ios)")
-    parser.add_argument("--serial", help="the Android bench emulator (with --platform android)")
+    parser.add_argument("--udid", help="the iOS test Simulator (with --platform ios)")
+    parser.add_argument("--serial", help="the Android test emulator (with --platform android)")
     parser.add_argument("--evidence-dir", required=True, type=Path,
                         help="where agent-loop-<platform>.json is written")
     parser.add_argument("--idb", help="the real idb client (default: idb on PATH)")
@@ -1103,8 +1101,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="keep the temporary AUTONOM_HOME and the idb/AXe call log")
     parser.add_argument("--time-limit", type=float, default=TIME_LIMIT_S, metavar="SECONDS",
                         help=f"the whole run ends within this, cleanup included (default "
-                             f"{TIME_LIMIT_S}; VER-003 and VER-004 allow 1800); the last "
-                             f"{CLEANUP_RESERVE_S} s are kept for the cleanup")
+                             f"{TIME_LIMIT_S}); the last {CLEANUP_RESERVE_S} s are kept for the cleanup")
     return parser
 
 
@@ -1161,7 +1158,6 @@ def main(argv: list[str] | None = None) -> int:
     args.evidence_dir.mkdir(parents=True, exist_ok=True)
     out = args.evidence_dir / f"agent-loop-{args.platform}.json"
     report: dict[str, Any] = {
-        "case": "VER-003" if args.platform == "ios" else "VER-004",
         "platform": args.platform, "device": args.udid or args.serial,
         "started_at": now(), "host_load_start": host_load(),
         "time_limit_s": args.time_limit,

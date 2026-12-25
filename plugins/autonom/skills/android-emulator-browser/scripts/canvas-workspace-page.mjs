@@ -2,11 +2,11 @@ import { CANVAS_ICONS, canvasIcon, canvasDomScript } from "./canvas-ui.mjs";
 import { setupChecklistScript, setupChecklistStyles } from "./canvas-actions-page.mjs";
 import { themeControl, themeHead, themeStyles } from "./canvas-theme-page.mjs";
 
-// The workspace page of the Mobile Canvas (contract section 4 of run canvas-multi-device): the
-// in-page tab bar (each tab a split of 1-4 tiles with its own /c/<tabId> URL), the tiles (each a
-// same-origin iframe of the device page in embed mode), the tile headers, the empty-tile picker
-// (attach, boot with progress, "In tab X" with Move here, absent devices), focus routing and the
-// Ctrl+Alt shortcuts. The server serves renderWorkspacePage(model) through hooks.renderWorkspacePage.
+// The workspace page of the Mobile Canvas: the in-page tab bar (each tab a split of 1-4 tiles with its
+// own /c/<tabId> URL), the tiles (each a same-origin iframe of the device page in embed mode), the tile
+// headers, the empty-tile picker (attach, boot with progress, "In tab X" with Move here, absent
+// devices), focus routing and the Ctrl+Alt shortcuts. The server serves renderWorkspacePage(model)
+// through hooks.renderWorkspacePage.
 //
 // The markup holds no device data: the script reads everything from /api/* and renders it with
 // textContent and setAttribute, never innerHTML. The script is plain JavaScript inside a template

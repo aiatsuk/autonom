@@ -39,9 +39,9 @@ _FIELD_FLAGS = (
 _BOOL_FLAGS = (("enabled", "--enabled"),)
 _VISIBLE_TEXT_FLAGS = ("--text", "--desc")
 
-# Candidate ranking (FLOW-002): difflib ratio against the failed selector's
-# strings, a small bonus when the node's role agrees, a floor below which a
-# node is noise, and a cap so the brief stays readable.
+# Candidate ranking: difflib ratio against the failed selector's strings, a
+# small bonus when the node's role agrees, a floor below which a node is
+# noise, and a cap so the brief stays readable.
 _CANDIDATE_LIMIT = 5
 _CANDIDATE_THRESHOLD = 0.5
 _ROLE_BONUS = 0.1
@@ -347,7 +347,7 @@ def _ambiguous_candidates(selector: dict[str, Any],
 def rank_candidates(selector: dict[str, Any] | None,
                     nodes: list[dict[str, Any]] | None,
                     *, error_code: str | None = None) -> list[dict[str, Any]]:
-    """Up to five on-screen nodes most like the failed selector (FLOW-002).
+    """Up to five on-screen nodes most like the failed selector.
 
     Scored with ``difflib.SequenceMatcher`` (case-folded) against the
     selector's text, visibleText, description, and id, plus a bonus when the

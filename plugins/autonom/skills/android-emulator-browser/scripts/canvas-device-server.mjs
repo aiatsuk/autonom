@@ -273,10 +273,10 @@ export function createDeviceContext(server, device) {
   const id = `${platform}~${serial}`;
   const workspace = server.mode === "workspace";
   // Every bridge and tools request carries the device's bound session and this Canvas's
-  // lease claim (contract 6.5); `context` is read when a request is written.
+  // lease claim; `context` is read when a request is written.
   const binding = () => requestBinding(context);
-  // A workspace Canvas restarts a bridge that exits (contract 3.8); the single-device one
-  // keeps the bridge it started with.
+  // A workspace Canvas restarts a bridge that exits; the single-device one keeps the
+  // bridge it started with.
   const actionBridge = workspace
     ? createRestartingBridge(options, adbPath, serial, { onFailed: () => server.bridgeFailed?.(id), binding })
     : createActionBridge(options, adbPath, serial, { binding });
@@ -303,7 +303,7 @@ export function createDeviceContext(server, device) {
     // The workspace stream profile (profileVideo), null on the single-device Canvas until a
     // Display menu choice is made there.
     profile: device.profile ?? null,
-    // The Display menu choice ({fps, size}, QW-04) the stream should use, null for none, and
+    // The Display menu choice ({fps, size}) the stream should use, null for none, and
     // the one its newest finished restart applied; displaySeq counts restarts and
     // displayApplying is true while the newest one runs.
     displayChoice: null,
@@ -395,10 +395,10 @@ export function createDeviceContext(server, device) {
     journalDropped: 0,
     broadcaster: null,
     shuttingDown: false,
-    // The host control lease of this device (contract 6.2).
+    // The host control lease of this device.
     lease: null,
     enqueueInput(task, { release = false } = {}) {
-      // Stamped now: input queued before a control change does not run after it (6.4),
+      // Stamped now: input queued before a control change does not run after it,
       // except a release, which only lets go of what the device holds.
       const epoch = context.lease.epoch;
       inputQueue = inputQueue.catch(() => {}).then(() => {
@@ -481,7 +481,8 @@ Options:
   --transport MODE            auto, scrcpy, idb, screenrecord, or screencap (default: auto).
                               auto prefers scrcpy on Android when a ${SCRCPY_PROTOCOL_VERSION} server is found,
                               and idb on the iOS Simulator when idb_companion is found.
-  --fps FPS                   Frame rate cap (default: 15; ${SOFTWARE_ENCODER_MAX_FPS} on software scrcpy, ${DEFAULT_SCRCPY_MAX_FPS} on hardware/idb).
+  --fps FPS                   Frame rate cap (default: 15; ${SOFTWARE_ENCODER_MAX_FPS} on software scrcpy, ${DEFAULT_SCRCPY_MAX_FPS} on
+                              hardware scrcpy; idb sends a frame when the screen changes).
   --max-size PX               Longest video side on scrcpy, video width on screenrecord;
                               0 is native size. Default on scrcpy: follows the device's
                               H.264 encoder (1280 when software only, native with a
@@ -627,7 +628,7 @@ async function handleRequest(context, request, response) {
       method: request.method, url, origin,
       readBody: () => readJsonBody(request),
       refusal: (from, rule = {}) => refusal(context, from, rule),
-      // A person's leased Tools/Actions op takes the lease first, like other input (6.4).
+      // A person's leased Tools/Actions op takes the lease first, like other input.
       acquire: () => ensureHumanLease(context).then((failure) => {
         if (!failure) context.lease.lastHumanHttpAt = performance.now();
         return failure;
@@ -713,9 +714,9 @@ function isSameOriginFetch(request, port) {
 
 /**
  * The origin a request names in X-Autonom-Origin. A client that names none, or names a value
- * that is not exactly one of ORIGINS ("Agent", "bogus"), is an agent (RISK-018 / DEC-003:
- * fail closed, so its input is counted and guarded); a person's input is exempt only when it
- * says `human` exactly, as the Canvas pages always do.
+ * that is not exactly one of ORIGINS ("Agent", "bogus"), is an agent (fail closed, so
+ * its input is counted and guarded); a person's input is exempt only when it says `human`
+ * exactly, as the Canvas pages always do.
  */
 function normalizeOrigin(value) {
   if (value === undefined || value === null || value === "") return "agent";
@@ -730,7 +731,7 @@ function normalizeOrigin(value) {
 function authorizeUpgrade(context, request, url) {
   const originParam = url.searchParams.get("origin");
   const apiClient = () => {
-    // No ?origin= is an agent, as for HTTP (RISK-018); the page names `human` itself.
+    // No ?origin= is an agent, as for HTTP; the page names `human` itself.
     if (originParam === null) return { ok: true, origin: "agent" };
     if (!ORIGINS.includes(originParam)) {
       return { ok: false, status: 400, message: "origin must be human, agent, replay, or system" };
@@ -894,8 +895,8 @@ function fallbackReason(context) {
 
 async function sendStatus(context, response) {
   const [measured] = await Promise.all([
-    // A bound session that stopped refuses the measure (contract 4.2); /status still answers,
-    // so the page can show the device as stopped.
+    // A bound session that stopped refuses the measure; /status still answers, so the
+    // page can show the device as stopped.
     iosStreamDisplay(context) ?? context.actionBridge.call("screen-size", {}, "system").catch((error) => {
       if (!error.errorCode) throw error;
       return { display: null };
@@ -983,8 +984,8 @@ function idbStatus(context) {
     // what it said ("Booted", "Shutdown", ...), null while nothing is known.
     booted: stats?.booted ?? null,
     target_state: stats?.targetState ?? null,
-    // CU-01..CU-03: frames sent in the last second, the tiles showing the device, and whether
-    // the stream is stopped because none does.
+    // Frames sent in the last second, the tiles showing the device, and whether the
+    // stream is stopped because none does.
     frames_per_second: stats?.framesPerSecond ?? 0,
     watchers: stats?.watchers ?? 0,
     video_stopped: stats?.videoStopped ?? false,
@@ -995,7 +996,7 @@ function idbStatus(context) {
     key_frames: stats?.keyFrames ?? 0,
     restarts: stats?.restarts ?? 0,
     companion_starts: stats?.companionStarts ?? 0,
-    // ID-14: "daemon" when the stream runs on the device daemon's companion, "private" on
+    // "daemon" when the stream runs on the device daemon's companion, "private" on
     // one this Canvas started (AUTONOM_IOS_DAEMON=off, or a daemon that could not start).
     companion_source: stats?.companionSource ?? null,
     daemon_attached: stats?.daemonAttached ?? false,
@@ -1153,8 +1154,8 @@ class FrameBroadcaster {
   }
 
   /**
-   * The display size changed (DISPLAY-008). screenrecord keeps the size it started with,
-   * so its capture ends and the loop starts a new one; each screencap has the new size.
+   * The display size changed. screenrecord keeps the size it started with, so its capture
+   * ends and the loop starts a new one; each screencap has the new size.
    */
   restartCapture() {
     if (this.#capture === "screenrecord") this.#stopCapture?.();
@@ -1369,13 +1370,13 @@ class DaemonCompanion {
 }
 
 /**
- * The iOS Simulator fast transport (IOSF-001..006): one idb_companion, one H.264 video stream
- * on it that every tab shares through the scrcpy /ws/video messages, and the companion's HID
- * stream for input. States: idle → starting → streaming ↔ restarting → stopped. Events:
- * state(name), session({width, height}), config(Buffer), packet({keyFrame, pts, data}),
+ * The iOS Simulator fast transport: one idb_companion, one H.264 video stream on it that
+ * every tab shares through the scrcpy /ws/video messages, and the companion's HID stream for
+ * input. States: idle → starting → streaming ↔ restarting → stopped. Events: state(name),
+ * session({width, height}), config(Buffer), packet({keyFrame, pts, data}),
  * orientation(name), video-stopped, error(Error).
  *
- * The companion (ID-14) is the device daemon's: the session attaches to the daemon (started
+ * The companion is the device daemon's: the session attaches to the daemon (started
  * when none runs), opens its own gRPC session on the companion the daemon names, asks the
  * daemon again after a companion restart instead of starting one, and detaches on stop.
  * With AUTONOM_IOS_DAEMON=off, or a daemon that cannot start or serve this companion, the
@@ -1385,15 +1386,14 @@ class DaemonCompanion {
  * one may leave its encoder running in the companion, so a companion of the session's own is
  * restarted then (on the daemon's, only the session's connection is replaced).
  * There is never a second stream: a late joiner waits for the periodic key frame, and a key
- * frame that does not come is forced with Stop and Start on the same stream (DEC-004). A
- * stream on change (fps 0) has no periodic key frame on a still screen, so there it is forced
- * at once.
+ * frame that does not come is forced with Stop and Start on the same stream. A stream on
+ * change (fps 0) has no periodic key frame on a still screen, so there it is forced at once.
  *
  * The session is told which tiles show the device (setWatchers). The stream takes the scale
  * its largest tile needs, in place, and stops once no tile shows the device: the session
- * stays "streaming" and input goes on, only no encoder runs until a tile is back (CU-01..03).
+ * stays "streaming" and input goes on, only no encoder runs until a tile is back.
  *
- * Nothing here runs a process on a timer (CU-04). Boot state and orientation come from the
+ * Nothing here runs a process on a timer. Boot state and orientation come from the
  * daemon's events on the attached connection; without those the session asks its own companion
  * over gRPC, while a tile shows the device.
  */
@@ -1401,7 +1401,7 @@ class IosFastSession extends EventEmitter {
   #udid;
   #binary;
   #video;
-  // ID-14: { stateBase, env } to find (or start) the device daemon and stream on its companion;
+  // { stateBase, env } to find (or start) the device daemon and stream on its companion;
   // null, or after a daemon that cannot serve, a companion of this session's own ("private").
   #daemon;
   #mode;
@@ -1934,7 +1934,7 @@ class IosFastSession extends EventEmitter {
   }
 
   /**
-   * Boot state and orientation come as events on this connection from now on (CU-04). A daemon
+   * Boot state and orientation come as events on this connection from now on. A daemon
    * from before events refuses the op, and the session goes on asking its own companion.
    */
   #subscribe(connection) {
@@ -2252,7 +2252,7 @@ class IosFastSession extends EventEmitter {
     this.#setOrientation(name);
   }
 
-  /** The picture stays portrait when the Simulator rotates; the page turns it (IOSF-006). */
+  /** The picture stays portrait when the Simulator rotates; the page turns it. */
   #setOrientation(name) {
     // Face up or down and unknown keep the orientation the screen is drawn in.
     if (!DRAWN_ORIENTATIONS.includes(name) || name === this.#orientation) return;
@@ -2465,7 +2465,7 @@ function stateMessage(context) {
         orientation: context.session?.orientation ?? null, rotation: iosRotation(context),
         // False once the Simulator was said to be down, so a tile can say so.
         booted: context.session instanceof IosFastSession ? context.session.booted : null,
-        // Whether paste and clipboard-get reach the Simulator clipboard (simctl on this Mac).
+        // Whether paste and clipboard-get reach the Simulator clipboard (through simctl).
         clipboard: iosClipboardRefusal(context) === null,
       }
       // Android: the stream size of the transport in use (scrcpy's, 0 is native, with the
@@ -2479,7 +2479,7 @@ function stateMessage(context) {
     ...(context.server?.mode === "workspace"
       ? { profile: context.server.profileName(context), focused: context.server.focus?.focus === context.id }
       : {}),
-    // The host control lease and the bound session (contract 6.7).
+    // The host control lease and the bound session.
     ...(context.lease ? { lease: leaseStatus(context), session_stopped: sessionStoppedOf(context) } : {}),
   });
   // `presets` stays the last field, so the text is what serializing it in place gives.
@@ -2488,10 +2488,10 @@ function stateMessage(context) {
 
 /**
  * The preset and density a state message shows, from a reading begun at most
- * DISPLAY_READ_MAX_AGE_MS before (DISPLAY-001). The reading is renewed while clients are
- * connected (watchDisplay); while it is older even so (the first client just connected,
- * or adb is slow) both are left out, pages keep what they show, and the next reading
- * then goes to every client.
+ * DISPLAY_READ_MAX_AGE_MS before. The reading is renewed while clients are connected
+ * (watchDisplay); while it is older even so (the first client just connected, or adb is
+ * slow) both are left out, pages keep what they show, and the next reading then goes to
+ * every client.
  */
 function stateDisplay(context) {
   if (performance.now() - context.displayWmAt > DISPLAY_READ_MAX_AGE_MS) {
@@ -2559,7 +2559,7 @@ export function halfSizeBase(context) {
 }
 
 /**
- * The stream settings /status reports (QW-04): the Display choice (null for none) and the
+ * The stream settings /status reports: the Display choice (null for none) and the
  * frame rate, Android size (0 is native, null until known) or iOS scale the stream uses.
  */
 function streamSettings(context) {
@@ -2591,8 +2591,8 @@ function ensureSession(context) {
   const transport = chooseTransport(context);
   if (context.shuttingDown || context.session || !FAST_TRANSPORTS.has(transport)) return;
   const { options, adbPath, serial, scrcpy } = context;
-  // A workspace device streams with its focus profile (contract 3.7): its frame rate, and
-  // in the background a smaller Android size or iOS scale.
+  // A workspace device streams with its focus profile: its frame rate, and in the
+  // background a smaller Android size or iOS scale.
   const profile = context.profile ?? null;
   const maxFps = fastStreamFps(context);
   const profileSize = Number.isFinite(profile?.maxSize) ? profile.maxSize : null;
@@ -2624,7 +2624,7 @@ function ensureSession(context) {
       serverPath: scrcpy.serverPath,
       version: scrcpy.version,
       maxSize: profileSize ?? options.maxSize,
-      // Without --max-size the size follows the device's encoder (DEC-005).
+      // Without --max-size the size follows the device's encoder.
       chooseMaxSize: options.maxSizeExplicit || profileSize !== null ? null : (probe) => {
         context.state.streamSize = streamMaxSize(options, probe);
         context.state.fullStreamSize = context.state.streamSize;
@@ -2728,7 +2728,7 @@ function iosDaemonEnabled(source = env) {
 }
 
 /**
- * Where an iOS session finds the device daemon (ID-14): the state base the sessions use and
+ * Where an iOS session finds the device daemon: the state base the sessions use and
  * the environment a daemon it has to start gets, or null when the daemon is switched off.
  */
 function iosDaemonOptions(context) {
@@ -3185,11 +3185,11 @@ function sendControlText(context, client, text) {
 class InputError extends Error {}
 
 // ---------------------------------------------------------------------------------------
-// The host control lease (contract 6). The lease file is written only by the bridge's
-// control ops; this Canvas reads it on every admission. A person's first input on a device
-// nobody holds takes the human lease (DEC-013); Take over replaces a live holder; Hand back
-// and the idle timeout release it; a lease lost to another holder or to expiry ends this
-// Canvas's control. Without a lease file every route behaves as before.
+// The host control lease. The lease file is written only by the bridge's control ops; this
+// Canvas reads it on every admission. A person's first input on a device nobody holds
+// takes the human lease; Take over replaces a live holder; Hand back and the idle timeout
+// release it; a lease lost to another holder or to expiry ends this Canvas's control.
+// Without a lease file every route behaves as before.
 
 // A human page that sent input over HTTP counts as present this long (renewing goes on).
 const LEASE_HTTP_PRESENCE_MS = 30_000;
@@ -3210,7 +3210,7 @@ function humanLeaseTtl() {
 function createLeaseState(context) {
   const lease = {
     cache: createFileCache(leasePath(env, context.options.platform, context.serial)),
-    // The bound session's record, watched while its id is known (6.6).
+    // The bound session's record, watched while its id is known.
     session: null,
     sessionStatus: "none",
     view: { state: "none", holder: null, generation: null, expires_at: null, expires_at_ms: null },
@@ -3327,7 +3327,7 @@ function holdsLease(context) {
     view.generation === held.generation;
 }
 
-/** The `lease` object of /status, state messages, POST /control and /api/devices (6.7). */
+/** The `lease` object of /status, state messages, POST /control and /api/devices. */
 function leaseStatus(context) {
   const lease = context.lease;
   const view = refreshLease(context);
@@ -3432,10 +3432,10 @@ async function acquireLease(context, { takeover }) {
 }
 
 /**
- * The lease before a human input reaches the device (DEC-013): nothing to do while this
- * Canvas holds it; in Shared state one acquire, which concurrent inputs share and wait for
- * at most AUTO_ACQUIRE_WAIT_MS; never over a live holder. Resolves null when the input may
- * go on, else the failure {status, code, message}.
+ * The lease before a human input reaches the device: nothing to do while this Canvas holds
+ * it; in Shared state one acquire, which concurrent inputs share and wait for at most
+ * AUTO_ACQUIRE_WAIT_MS; never over a live holder. Resolves null when the input may go on,
+ * else the failure {status, code, message}.
  */
 async function ensureHumanLease(context) {
   const lease = context.lease;
@@ -3480,7 +3480,7 @@ function leaseError(failure) {
   return error;
 }
 
-/** A human HTTP input takes the lease first (6.4); other origins never do. */
+/** A human HTTP input takes the lease first; other origins never do. */
 async function admitHttpInput(context, origin) {
   if (origin !== "human") return;
   const failure = await ensureHumanLease(context);
@@ -3557,7 +3557,7 @@ async function renewLease(context) {
   }
 }
 
-/** The idle release (DEC-014): the lease goes back with a `control` record of mode idle. */
+/** The idle release: the lease goes back with a `control` record of mode idle. */
 async function idleRelease(context) {
   const lease = context.lease;
   lease.releasing = handBackLease(context, "idle");
@@ -3593,7 +3593,7 @@ function leaseTick(context) {
 }
 
 /**
- * The Canvas rule for one input (6.3): null when it may go on, else {message, code}. Paused
+ * The Canvas rule for one input: null when it may go on, else {message, code}. Paused
  * input and the local owner answer as before (no code); a live lease of another holder
  * (only for leased ops) and a bound session that stopped answer with their code.
  */
@@ -3635,7 +3635,7 @@ function inputReachesDevice(context, message) {
   return Boolean(context.session?.connected);
 }
 
-/** Whether a WebSocket message starts human input that needs the lease (6.4). */
+/** Whether a WebSocket message starts human input that needs the lease. */
 function startsInput(message) {
   switch (message.t) {
     case "touch":
@@ -3748,7 +3748,7 @@ function runControlMessage(context, client, message, { leaseDone = false } = {})
   }
   if (!leaseDone && client.origin === "human") {
     // Only input the device path would admit takes the lease: one refused because the stream
-    // is not ready yet (requireSession) is answered below and leaves the lease alone (DEC-013).
+    // is not ready yet (requireSession) is answered below and leaves the lease alone.
     if (startsInput(message) && !holdsLease(context) && !refusal(context, client.origin) &&
       inputReachesDevice(context, message)) {
       waitForLease(context, client, message, () => ensureHumanLease(context));
@@ -3867,7 +3867,7 @@ function dispatchControl(context, client, message, { applied = false } = {}) {
 }
 
 /**
- * A Display menu choice (QW-04): kept on the context and applied by the server's stream
+ * A Display menu choice: kept on the context and applied by the server's stream
  * planner (Android: a scrcpy restart, at most one per RESTART_MIN_INTERVAL_MS; iOS: the
  * running companion stream in place). Answered with the choice and the settings the device
  * streams with once it is applied.
@@ -4514,7 +4514,7 @@ function finishKeys(context, client) {
 }
 
 // ---------------------------------------------------------------------------
-// iOS input on the idb transport (IOSF-004): one finger over the companion's HID stream.
+// iOS input on the idb transport: one finger over the companion's HID stream.
 // ---------------------------------------------------------------------------
 
 /** Clockwise degrees the page turns the portrait picture to show it upright. */
@@ -4607,11 +4607,6 @@ function runIosItem(context, item) {
   if (item.kind === "paste") return runIosPaste(context, item);
   runIosRecord(context, item);
   return undefined;
-}
-
-/** True while iOS input waits or runs, so what comes next must wait behind it. */
-function iosBusy(context) {
-  return context.iosInputRunning || context.iosInput.length > 0;
 }
 
 /**
@@ -5316,7 +5311,7 @@ function iosOrphanInput(context, client) {
 /**
  * Pause/resume/takeover/release for HTTP and WebSocket alike. A person's Take over first
  * takes the host lease over any holder (nothing changes when that fails); a person's
- * release while this Canvas holds the lease hands it back (6.4).
+ * release while this Canvas holds the lease hands it back.
  */
 async function applyControl(context, mode, origin) {
   if (origin === "human" && mode === "takeover") await takeOverLease(context);
@@ -5348,7 +5343,7 @@ function assertDisplayPlatform(context) {
   if (context.options.platform !== "android") throw inputError(400, "Display presets are Android-only");
 }
 
-/** The preset named `id`; anything else is refused naming the valid ids (DISPLAY-005). */
+/** The preset named `id`; anything else is refused naming the valid ids. */
 function displayPreset(id) {
   const preset = DISPLAY_PRESETS.find((item) => item.id === id);
   if (!preset) {
@@ -5373,11 +5368,11 @@ function replyDisplayError(context, client, error) {
 
 /**
  * Ask for `preset` on the Canvas target; resolves with the display in effect once it is
- * applied (DISPLAY-002). Changes run one at a time in the queue of HTTP input, in arrival
- * order, and at most one waits (DISPLAY-007): a newer request answers the waiting one
- * `superseded`, which then runs no `wm` command, and goes to the end of the queue. With
- * nothing queued after the waiting change, that place is the end already and the newer
- * request takes it over, so a flood of changes never grows the queue.
+ * applied. Changes run one at a time in the queue of HTTP input, in arrival order, and at
+ * most one waits: a newer request answers the waiting one `superseded`, which then runs
+ * no `wm` command, and goes to the end of the queue. With nothing queued after the
+ * waiting change, that place is the end already and the newer request takes it over, so a
+ * flood of changes never grows the queue.
  */
 function requestDisplay(context, preset, origin, client = null) {
   return new Promise((resolvePromise, reject) => {
@@ -5414,11 +5409,11 @@ function startDisplayChange(context, entry) {
 
 /**
  * Held fingers and keys are lifted first, and those ups reach the device socket before any
- * `wm` command (DISPLAY-007). The overrides in effect before the first change are kept for
- * the restore at stop. A stop, a handoff or the asking connection closing ends a change
- * before its first `wm` command that changes the display; once started, only a stop ends
- * it, after the command running. The preset counts as in effect only once its commands
- * succeeded and the display reads back as it (DISPLAY-001).
+ * `wm` command. The overrides in effect before the first change are kept for the restore
+ * at stop. A stop, a handoff or the asking connection closing ends a change before its
+ * first `wm` command that changes the display; once started, only a stop ends it, after
+ * the command running. The preset counts as in effect only once its commands succeeded and
+ * the display reads back as it.
  */
 async function changeDisplay(context, preset, origin, client) {
   assertDisplayGoesOn(context, origin, client);
@@ -5462,7 +5457,7 @@ async function changeDisplay(context, preset, origin, client) {
   const applied = !failure && matchesPreset(wm, preset);
   if (applied) context.displayApplied = preset;
   keepDisplayReading(context, wm, readAt);
-  // screenrecord keeps the size it started with (DISPLAY-008).
+  // screenrecord keeps the size it started with.
   context.broadcaster.restartCapture();
   if (failure) throw httpError(502, `${failure}; in effect: ${describeDisplay(wm)}`);
   if (!wm) throw httpError(502, `${preset.id} was applied, but wm could not read the display back`);
@@ -5622,10 +5617,9 @@ function keepDisplayReading(context, wm, at) {
 }
 
 /**
- * The display as /status and the state message show it (DISPLAY-001): a reading begun at
- * most `maxAge` ago, else a new one, which requests made meanwhile share, so a change made
- * outside this Canvas shows within that time. Nothing is read once the Canvas stops.
- * Never rejects.
+ * The display as /status and the state message show it: a reading begun at most `maxAge`
+ * ago, else a new one, which requests made meanwhile share, so a change made outside this
+ * Canvas shows within that time. Nothing is read once the Canvas stops. Never rejects.
  */
 async function freshDisplay(context, maxAge = DISPLAY_READ_MAX_AGE_MS) {
   if (context.options.platform !== "android" || context.shuttingDown) return;
@@ -5655,10 +5649,10 @@ async function readDisplayNow(context) {
 
 /**
  * State messages go to WebSocket clients and show the display read at most
- * DISPLAY_READ_MAX_AGE_MS before (DISPLAY-001), whether or not a client asks /status.
- * So while a client is connected the reading is renewed once it is DISPLAY_WATCH_AGE_MS
- * old; with none, and once the Canvas stops, nothing reads the display unasked. Called
- * whenever a client comes or goes.
+ * DISPLAY_READ_MAX_AGE_MS before, whether or not a client asks /status. So while a client
+ * is connected the reading is renewed once it is DISPLAY_WATCH_AGE_MS old; with none, and
+ * once the Canvas stops, nothing reads the display unasked. Called whenever a client
+ * comes or goes.
  */
 function watchDisplay(context) {
   const watched = context.options.platform === "android" && !context.shuttingDown &&
@@ -5683,7 +5677,7 @@ function watchDisplay(context) {
 
 /**
  * /status `display`: on Android the size and density of one reading, the preset in effect
- * and every preset (DISPLAY-001); the bridge's size when wm could not be read.
+ * and every preset; the bridge's size when wm could not be read.
  */
 function displayStatus(context, measured) {
   if (context.options.platform !== "android") return measured;
@@ -5698,11 +5692,11 @@ function displayStatus(context, measured) {
 }
 
 /**
- * At stop, put back the overrides found before the first change (DISPLAY-003). Only the
- * `wm` commands of a change already running are waited for, and that change runs no other;
- * queued input and queued changes are dropped by the stop, never waited for. A Canvas whose
- * `wm` commands never changed the display runs none. Written to the journal as preset
- * `restore` by `system` (DISPLAY-006), and on stdout either way.
+ * At stop, put back the overrides found before the first change. Only the `wm` commands of
+ * a change already running are waited for, and that change runs no other; queued input and
+ * queued changes are dropped by the stop, never waited for. A Canvas whose `wm` commands
+ * never changed the display runs none. Written to the journal as preset `restore` by
+ * `system`, and on stdout either way.
  */
 async function restoreDisplay(context) {
   await context.displayRunning;
@@ -5725,10 +5719,10 @@ async function restoreDisplay(context) {
 }
 
 /**
- * The restore record goes through the bridge like every other (DISPLAY-006). The bridge
- * answers one line at a time, so behind a swipe or text still running it would wait past
- * the shutdown budget and be lost with the bridge; then a bridge of its own, on the same
- * target and with the same allowlist, writes it.
+ * The restore record goes through the bridge like every other. The bridge answers one
+ * line at a time, so behind a swipe or text still running it would wait past the shutdown
+ * budget and be lost with the bridge; then a bridge of its own, on the same target and
+ * with the same allowlist, writes it.
  */
 async function journalRestore(context, record) {
   if (!context.actionBridge.busy()) {
@@ -5859,7 +5853,7 @@ function assertControl(context, origin) {
   throw error;
 }
 
-/** An HTTP input answer keeps its body of before: the bridge's lease attribution is left out (6.5). */
+/** An HTTP input answer keeps its body of before: the bridge's lease attribution is left out. */
 function inputAnswer(result) {
   if (!result || typeof result !== "object" || !("control" in result)) return result;
   const { control: _control, ...rest } = result;
@@ -5883,8 +5877,8 @@ function sentDisplaySize(body) {
 /**
  * Points a page computed for the display size `sent`, on the display read back now. A page
  * on a multipart transport learns of a display change made by an agent or another page
- * only at its next status poll, and its taps carry the old size until then (DISPLAY-007).
- * Points without a size, or for the size in effect, are left as they are.
+ * only at its next status poll, and its taps carry the old size until then. Points without
+ * a size, or for the size in effect, are left as they are.
  */
 function onCurrentDisplay(context, sent, points) {
   const current = context.displayWm ?? context.display;
@@ -6046,8 +6040,8 @@ function createRestartingBridge(options, adbPath, serial, { onFailed = () => {},
 
 /**
  * The persistent action bridge of one device. `binding()` adds the request fields of the
- * device's session binding and lease claim (contract 6.5); a lease or session refusal
- * rejects with HTTP 409 and its `errorCode`, any other failure with 502 as before.
+ * device's session binding and lease claim; a lease or session refusal rejects with HTTP
+ * 409 and its `errorCode`, any other failure with 502 as before.
  */
 function createActionBridge(options, adbPath, serial, { binding = null } = {}) {
   const python = options.python ?? env.PYTHON ?? "python3";

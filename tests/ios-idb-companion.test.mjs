@@ -2358,7 +2358,7 @@ async function holdHid(t, endpoint, state) {
   };
 }
 
-test("REV-024: an ended call waiting behind another client's held call past 2.5 s is not cancelled; its tap is performed once, in order", { timeout: 20_000 }, async (t) => {
+test("an ended call waiting behind another client's held call past 2.5 s is not cancelled; its tap is performed once, in order", { timeout: 20_000 }, async (t) => {
   const { endpoint, state } = await fakeServer(t);
   const holder = await holdHid(t, endpoint, state);
   const heldAt = Date.now();
@@ -2398,7 +2398,7 @@ test("REV-024: an ended call waiting behind another client's held call past 2.5 
   await hid.close();
 });
 
-test("REV-024: an ended call not served within the safety limit is cancelled and its events reported lost, never as sent and fine", { timeout: 20_000 }, async (t) => {
+test("an ended call not served within the safety limit is cancelled and its events reported lost, never as sent and fine", { timeout: 20_000 }, async (t) => {
   const { endpoint, state } = await fakeServer(t);
   const holder = await holdHid(t, endpoint, state);
   const client = clientFor(t, endpoint, { hidCloseWaitMs: 300 });
@@ -2429,7 +2429,7 @@ test("REV-024: an ended call not served within the safety limit is cancelled and
   await hid.close();
 });
 
-test("REV-024: a lost session while an ended call waits reports its events lost", { timeout: 20_000 }, async (t) => {
+test("a lost session while an ended call waits reports its events lost", { timeout: 20_000 }, async (t) => {
   const { endpoint, state, sessions } = await fakeServer(t);
   const holder = await holdHid(t, endpoint, state);
   const client = clientFor(t, endpoint);
@@ -2451,7 +2451,7 @@ test("REV-024: a lost session while an ended call waits reports its events lost"
   await holder.release();
 });
 
-test("REV-026: close() during an idle close ends that call too: it is cancelled after the timeout and its events reported lost", { timeout: 20_000 }, async (t) => {
+test("close() during an idle close ends that call too: it is cancelled after the timeout and its events reported lost", { timeout: 20_000 }, async (t) => {
   const { endpoint, state } = await fakeServer(t);
   const holder = await holdHid(t, endpoint, state);
   const client = clientFor(t, endpoint);
@@ -2488,7 +2488,7 @@ test("REV-026: close() during an idle close ends that call too: it is cancelled 
   assert.equal(stream.lostEvents, 0);
 });
 
-test("REV-032: cancel() refuses a send queued behind an ending call; nothing from before the cancel is performed after the holder releases", { timeout: 20_000 }, async (t) => {
+test("cancel() refuses a send queued behind an ending call; nothing from before the cancel is performed after the holder releases", { timeout: 20_000 }, async (t) => {
   const { endpoint, state } = await fakeServer(t);
   const holder = await holdHid(t, endpoint, state);
   // Short idle windows (also while a press is held), a long close wait: the ended call

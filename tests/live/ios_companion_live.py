@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Live check of exact idb companion matching on one iOS Simulator (CASE-004, VER-004).
+"""Live check of exact idb companion matching on one iOS Simulator.
 
-Not part of the unit suite. It must only run on a private bench simulator no
-other session uses (the run's "Autonom Live"):
+Not part of the unit suite. It must only run on a private test simulator no
+other session uses:
 
     python3 tests/live/ios_companion_live.py --udid <UDID> [--boot] --evidence-dir DIR \
         [--idb PATH] [--max-load 60] [--keep-home]
@@ -10,24 +10,23 @@ other session uses (the run's "Autonom Live"):
 `--boot` boots the --udid simulator when it is Shutdown (`xcrun simctl
 bootstatus <UDID> -b`) and shuts it down at the end only when this run
 booted it; no other simulator is ever booted or shut down. That is also what
-a run without `--boot` does: the flag states it on the command line (the
-approved CASE-004 command passes it) and the report records it
-(`boot_requested`).
+a run without `--boot` does: the flag states it on the command line and the
+report records it (`boot_requested`).
 
 After a boot this run made, the first `ui tree` is tried again 2 s
 (UI_TREE_RETRY_EVERY_S) after each attempt that failed with `backend_failed`
 or did not finish within CLI_TIMEOUT, until it succeeds, no attempt starting
 more than UI_TREE_RETRY_S (60 s) after the first: right after `bootstatus
 -b` idb's first accessibility read can fail with `backend_failed` ("No
-translation object returned for simulator"; CASE-004 run 1, 2026-10-25). Any
-other error code ends the retry at once (a failed `ui_tree_ok`, exit 1). A
-simulator that was already Booted gets one attempt, as before. Every attempt
-is in the report (`steps.ui_tree_attempts`: `seconds` from the first
-attempt's start to the end of this one, `exit`, `error_code`, `timed_out`
-for a call killed at CLI_TIMEOUT, and the `bench_companions` running after
-it). When the retry runs out, `steps.ui_tree` holds the last attempt,
-`ui_tree_ok` is false, and the rest of the case still runs and is recorded
-(registry, `session stop` and its checks, the decoy checks), so CO-02 is
+translation object returned for simulator"). Any other error code ends the
+retry at once (a failed `ui_tree_ok`, exit 1). A simulator that was already
+Booted gets one attempt. Every attempt is in the report
+(`steps.ui_tree_attempts`: `seconds` from the first attempt's start to the
+end of this one, `exit`, `error_code`, `timed_out` for a call killed at
+CLI_TIMEOUT, and the `bench_companions` running after it). When the retry
+runs out, `steps.ui_tree` holds the last attempt, `ui_tree_ok` is false, and
+the rest of the case still runs and is recorded (registry, `session stop`
+and its checks, the decoy checks), so the companion matching is still
 judged. A simulator this run booted that never answered is an environment
 fault, not a pass or a product failure (exit 3, `environment_fault`), only
 when every other check of that run passed.
@@ -76,13 +75,13 @@ and so is any failed step or other exception (an unexpected one with its
 traceback); `missing_checks` names the checks that never ran. The cleanup
 always runs, with those three signals ignored so a second Ctrl-C cannot cut
 it short, and the decoy's handle is kept the moment it is started, so the
-decoy is stopped however the run ends. Exit 0 when `ok`; 128 + the signal number when a signal
-stopped the run; 3 (environment fault) when the simulator this run booted
-never answered `ui tree` within UI_TREE_RETRY_S (every attempt
-`backend_failed` or timed out) while the steps ran to their end and every
-other required check was recorded and passed, no companion was left for the
-script to stop and no cleanup step failed; 2 for a usage error (argparse); 1
-otherwise.
+decoy is stopped however the run ends. Exit 0 when `ok`; 128 + the signal
+number when a signal stopped the run; 3 (environment fault) when the
+simulator this run booted never answered `ui tree` within UI_TREE_RETRY_S
+(every attempt `backend_failed` or timed out) while the steps ran to their
+end and every other required check was recorded and passed, no companion was
+left for the script to stop and no cleanup step failed; 2 for a usage error
+(argparse); 1 otherwise.
 """
 from __future__ import annotations
 
@@ -107,9 +106,8 @@ CLI_TIMEOUT = 180
 BOOT_TIMEOUT = 600
 BOOT_SETTLE_S = 5  # let SpringBoard settle before the first accessibility read
 # After a boot this run made: `ui tree` again 2 s after each attempt that
-# failed with RETRIED_CODE (the code CASE-004 run 1 saw right after the
-# boot) or timed out, until it answers, no attempt starting more than 60 s
-# after the first.
+# failed with RETRIED_CODE (seen right after a boot) or timed out, until it
+# answers, no attempt starting more than 60 s after the first.
 UI_TREE_RETRY_EVERY_S = 2
 UI_TREE_RETRY_S = 60
 RETRIED_CODE = "backend_failed"
@@ -585,7 +583,7 @@ def run_case(args: argparse.Namespace) -> int:
     args.evidence_dir.mkdir(parents=True, exist_ok=True)
     out = args.evidence_dir / "ios-companion.json"
     report: dict[str, Any] = {
-        "case": "CASE-004", "verification": "VER-004", "udid": args.udid,
+        "udid": args.udid,
         "started_at": now(), "max_load": args.max_load, "boot_requested": bool(args.boot),
         "environment": {"python": sys.version.split()[0]},
         "steps": {}, "checks": {}, "steps_completed": False, "ok": False,
@@ -692,8 +690,8 @@ def run_case(args: argparse.Namespace) -> int:
                 and checks.get("ui_tree_ok") is False
                 and all(value is True for name, value in checks.items()
                         if name != "ui_tree_ok")):
-            # only the read never succeeded: the rest of the case (CO-02,
-            # the decoy, the cleanup) ran and passed, so nothing Autonom did
+            # only the read never succeeded: the rest of the case (session
+            # stop, the decoy, the cleanup) ran and passed, so nothing Autonom did
             # failed and the simulator was not ready
             exit_code = EXIT_ENVIRONMENT
             report["environment_fault"] = not_ready

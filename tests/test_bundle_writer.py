@@ -1,4 +1,4 @@
-"""Shared bundle writer and the Bundle v2 refactor onto it (tp-013, tp-028)."""
+"""Shared bundle writer and the Bundle v2 refactor onto it."""
 from __future__ import annotations
 
 import json
@@ -20,9 +20,9 @@ from env_isolation import EnvSandboxMixin  # noqa: E402
 
 FIXED_NOW = "2026-01-02T03:04:05Z"
 
-# Captured from report_bundle.build BEFORE it moved onto BundleWriter (tp-028-S01).
-# Regenerate only for an intentional Bundle v2 format change:
-# `python3 tests/test_bundle_writer.py --print-golden` prints the current digests.
+# Captured from report_bundle.build BEFORE it moved onto BundleWriter. Regenerate
+# only for an intentional Bundle v2 format change: `python3
+# tests/test_bundle_writer.py --print-golden` prints the current digests.
 GOLDEN_FILES = {
     "blobs/sha256/78/785b0751fc2c53dc14a4ce3d800e69ef9ce1009eb327ccf458afe09c242c26c9":
         "785b0751fc2c53dc14a4ce3d800e69ef9ce1009eb327ccf458afe09c242c26c9",
@@ -488,7 +488,7 @@ class VerifyTreeTests(WriterCase):
 
 
 class ReportBundleOnWriterTests(WriterCase):
-    """tp-028: Bundle v2 output and errors are unchanged by the refactor."""
+    """Bundle v2 output and errors are unchanged by the refactor."""
 
     def test_tp028_s01_golden_digests_equal_pre_refactor_output(self) -> None:
         result, out = build_golden(self.root)

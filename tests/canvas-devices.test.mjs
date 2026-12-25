@@ -356,7 +356,7 @@ test("focus: a restart overtaken by a newer one, or of a device that left, is no
   assert.equal(focus.appliedOf("a"), null);
 });
 
-test("display choice (QW-05): without one every profile is exactly today's, whatever the options", () => {
+test("display choice: without one every profile is exactly today's, whatever the options", () => {
   const optionSets = [{}, { fps: 20, fpsExplicit: true }, { fps: 45, fpsExplicit: true },
     { maxSize: 800, maxSizeExplicit: true }, { maxSize: 0, maxSizeExplicit: true }, { maxSize: 2048, maxSizeExplicit: true }];
   for (const platform of ["android", "ios"]) {
@@ -370,7 +370,7 @@ test("display choice (QW-05): without one every profile is exactly today's, what
   }
 });
 
-test("display choice (QW-04, QW-05): focused uses the choice, background the lower of choice and background profile", () => {
+test("display choice: focused uses the choice, background the lower of choice and background profile", () => {
   assert.equal(halfMaxSize(1280), 640);
   assert.equal(halfMaxSize(2400), 1200);
   assert.equal(halfMaxSize(1080), 536, "rounded down to a multiple of 8");
@@ -385,7 +385,7 @@ test("display choice (QW-04, QW-05): focused uses the choice, background the low
   assert.equal(android(true, { fps: 60, size: "full" }, { fps: 20, fpsExplicit: true }).fps, 60);
   assert.deepEqual(ios(true, { fps: 0, size: "half" }), { profile: "focused", fps: 0, maxSize: undefined, scaleFactor: 0.5 });
   assert.deepEqual(ios(true, { fps: 30, size: "full" }), { profile: "focused", fps: 30, maxSize: undefined, scaleFactor: 1 });
-  // QW-05-S02: a 60 fps choice runs 30 in the background and 60 again when focused.
+  // A 60 fps choice runs 30 in the background and 60 again when focused.
   assert.equal(android(false, { fps: 60, size: "full" }).fps, 30);
   assert.equal(android(true, { fps: 60, size: "full" }).fps, 60);
   assert.equal(ios(false, { fps: 60, size: "full" }).fps, 30);
@@ -485,7 +485,7 @@ test("focus: refresh restarts with the same profile, at once and then at most on
   assert.equal(held[0][2], "focused");
 });
 
-test("frame rate without a choice (CU-01): --fps, else on change on iOS and 60 on Android", () => {
+test("frame rate without a choice: --fps, else on change on iOS and 60 on Android", () => {
   assert.equal(ownFps("ios", {}), IOS_ON_CHANGE_FPS);
   assert.equal(IOS_ON_CHANGE_FPS, 0, "idb's variable frame rate");
   assert.equal(ownFps("android", {}), 60);
@@ -493,7 +493,7 @@ test("frame rate without a choice (CU-01): --fps, else on change on iOS and 60 o
   assert.equal(ownFps("ios", { fps: 24 }), 0, "a default --fps value is no choice");
 });
 
-test("watch report (CU-02, CU-03): a valid report is normalized, anything else is no report", () => {
+test("watch report: a valid report is normalized, anything else is no report", () => {
   assert.deepEqual(parseWatch('{"t":"watch","visible":true,"width":300,"height":650,"dpr":2,"extra":1}'),
     { visible: true, width: 300, height: 650, dpr: 2 });
   assert.deepEqual(parseWatch('{"t":"watch","visible":false,"width":0,"height":0,"dpr":1}'),
@@ -507,7 +507,7 @@ test("watch report (CU-02, CU-03): a valid report is normalized, anything else i
   }
 });
 
-test("visible tiles (CU-03): hidden and empty tiles show nothing; a client that said nothing counts at full size", () => {
+test("visible tiles: hidden and empty tiles show nothing; a client that said nothing counts at full size", () => {
   const shown = { visible: true, width: 300, height: 650, dpr: 2 };
   assert.deepEqual(visibleTiles([]), []);
   assert.deepEqual(visibleTiles([{ watch: null }]), [null]);
@@ -518,9 +518,9 @@ test("visible tiles (CU-03): hidden and empty tiles show nothing; a client that 
     [{ width: 300, height: 650, dpr: 2 }, null]);
 });
 
-test("tile scale (CU-02): CSS size times devicePixelRatio over the picture, capped at 1, in steps, at least one step", () => {
+test("tile scale: CSS size times devicePixelRatio over the picture, capped at 1, in steps, at least one step", () => {
   const iphone = { width: 1206, height: 2622 };
-  assert.equal(tileScale({ width: 300, height: 652, dpr: 2 }, iphone), 0.5, "CU-02-S01");
+  assert.equal(tileScale({ width: 300, height: 652, dpr: 2 }, iphone), 0.5);
   // About 300 CSS px stays in the same step.
   assert.equal(tileScale({ width: 310, height: 674, dpr: 2 }, iphone), 0.5);
   assert.equal(tileScale({ width: 290, height: 630, dpr: 2 }, iphone), 0.5);
@@ -539,7 +539,7 @@ test("tile scale (CU-02): CSS size times devicePixelRatio over the picture, capp
   assert.equal(tileScale({ width: 300, height: 652, dpr: 2 }, { width: 0, height: 0 }), 1);
 });
 
-test("stream scale (CU-02): the largest visible tile decides; no tile or an unknown one needs full size", () => {
+test("stream scale: the largest visible tile decides; no tile or an unknown one needs full size", () => {
   const iphone = { width: 1206, height: 2622 };
   assert.equal(watchScale([{ width: 150, height: 326, dpr: 2 }, { width: 300, height: 652, dpr: 2 }], iphone), 0.5);
   assert.equal(watchScale([{ width: 300, height: 652, dpr: 2 }, null], iphone), 1);

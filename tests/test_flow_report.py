@@ -1,4 +1,4 @@
-"""Evidence bundle (§9): per-run manifest, self-contained HTML, JUnit XML."""
+"""Evidence bundle: per-run manifest, self-contained HTML, JUnit XML."""
 from __future__ import annotations
 
 import json

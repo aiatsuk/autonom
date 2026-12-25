@@ -1,8 +1,8 @@
 """Versioned, provider-neutral contracts shared by reports, replay, and CI.
 
 The module intentionally uses only Python's standard library.  It is the
-compatibility seam between today's Flow v1/manifest v3 executor and the
-Report Model v2 described by the product blueprint: old manifests can be
+compatibility seam between the Flow v1/manifest v3 executor and the
+Report Model v2 described in docs/PRODUCT_ARCHITECTURE.md: old manifests can be
 compiled into the new model without being rewritten in place.
 """
 from __future__ import annotations

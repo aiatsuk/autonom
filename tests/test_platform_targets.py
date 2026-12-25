@@ -38,7 +38,7 @@ def namespace(**kwargs):
 
 
 class TargetResolutionTests(EnvSandboxMixin, unittest.TestCase):
-    """CAP-PLAT-001 — one precedence order, identical on both platforms."""
+    """One precedence order, identical on both platforms."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -99,7 +99,7 @@ class TargetResolutionTests(EnvSandboxMixin, unittest.TestCase):
 
 
 class SessionSchemaTests(unittest.TestCase):
-    """CAP-PLAT-003 / VER-002 — v2 is additive and v1 records are never rewritten."""
+    """v2 is additive and v1 records are never rewritten."""
 
     def test_v2_record_keeps_every_v1_android_key(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -147,7 +147,7 @@ class SessionSchemaTests(unittest.TestCase):
 
 
 class DevicesDegradationTests(unittest.TestCase):
-    """CAP-PLAT-002 / DEC-011 — degrade per platform, fail only when asked explicitly."""
+    """Degrade per platform, fail only when asked explicitly."""
 
     def _run(self, *args: str, path: str | None = None):
         env = dict(os.environ)
@@ -208,7 +208,7 @@ class DevicesDegradationTests(unittest.TestCase):
 
 
 class TargetFlagPositionTests(unittest.TestCase):
-    """The plan's examples put target flags both before and after the subcommand."""
+    """Target flags work both before and after the subcommand."""
 
     def _devices(self, *args: str):
         with tempfile.TemporaryDirectory() as home:

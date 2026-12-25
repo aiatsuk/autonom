@@ -1,6 +1,6 @@
-// Unit tests of canvas-display-menu.mjs (QW-04, QW-05): the Display group's markup, the stored
-// choice, and its page script run in a node:vm sandbox with a fake control socket, a fake
-// browser storage and the few page helpers it uses. No browser, device or server is involved.
+// Unit tests of canvas-display-menu.mjs: the Display group's markup, the stored choice, and
+// its page script run in a node:vm sandbox with a fake control socket, a fake browser storage
+// and the few page helpers it uses. No browser, device or server is involved.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createContext, Script } from "node:vm";
@@ -109,7 +109,7 @@ test("page: a choice is sent, stored per device and shown; the same choice again
   const page = displayPage({ platform: "ios", id: "ios~A" });
   page.run("syncStreamMenu()");
   assert.equal(page.nodes["display-fps"].disabled, false, "enabled while the control socket is open");
-  // QW-04-S01 (page side): Frame rate 15 goes out as one stream message.
+  // Page side: Frame rate 15 goes out as one stream message.
   page.nodes["display-fps"].change("15");
   assert.deepEqual(page.sent, [{ t: "stream", fps: 15, size: "full" }]);
   assert.deepEqual(JSON.parse(page.storage.get("autonom.canvas.display.ios~A")), { fps: 15, size: "full" });
@@ -127,7 +127,7 @@ test("page: a choice is sent, stored per device and shown; the same choice again
   assert.equal(page.sandbox.view.note, "");
 });
 
-test("page: QW-05-S01 a stored choice is shown and sent again whenever the control socket opens", () => {
+test("page: a stored choice is shown and sent again whenever the control socket opens", () => {
   const page = displayPage({ platform: "android", id: "android~emulator-5554", stored: { fps: 15, size: "half" } });
   page.run("syncStreamMenu()");
   assert.equal(page.nodes["display-fps"].value, "15");
@@ -173,7 +173,7 @@ test("page: a refused choice is forgotten and the menu goes back to the stream's
 });
 
 test("page: an Android change shows Reconnecting… until frames return, at most DISPLAY_RECONNECT_MS", () => {
-  assert.equal(DISPLAY_RECONNECT_MS, 10_000, "QW-04: at most 10 s");
+  assert.equal(DISPLAY_RECONNECT_MS, 10_000, "at most 10 s");
   const page = displayPage({ platform: "android" });
   page.run('view.status={stream_settings:{choice:null,fps:60,max_size:1280,scale_factor:null}};syncStreamMenu()');
   page.nodes["display-size"].change("half");
@@ -200,8 +200,8 @@ test("page: an Android change shows Reconnecting… until frames return, at most
   assert.notEqual(page.nodes["display-stream"].textContent, "Reconnecting…");
 });
 
-test("page: the Android Reconnecting… notice ends at 10 s by its own timer, with no render after it (QW-04)", () => {
-  assert.ok(DISPLAY_RECONNECT_MS <= 10_000, "QW-04: at most 10 s");
+test("page: the Android Reconnecting… notice ends at 10 s by its own timer, with no render after it", () => {
+  assert.ok(DISPLAY_RECONNECT_MS <= 10_000, "at most 10 s");
   const page = displayPage({ platform: "android" });
   page.run('view.status={stream_settings:{choice:null,fps:60,max_size:1280,scale_factor:null}};syncStreamMenu()');
   page.nodes["display-fps"].change("30");
@@ -253,7 +253,7 @@ test("page: a Size picked alone keeps the stream's own frame rate (fps null), ev
   assert.equal(page.nodes["display-fps"].value, "24");
   page.nodes["display-size"].change("half");
   assert.deepEqual(page.sent, [{ t: "stream", fps: null, size: "half" }]);
-  // The server accepts it on both platforms (QW-04-S03 refuses only values outside the menu).
+  // The server accepts it on both platforms (it refuses only values outside the menu).
   assert.deepEqual(parseControlMessage(JSON.stringify(page.sent[0]), { platform: "android" }), { t: "stream", fps: null, size: "half" });
   assert.deepEqual(JSON.parse(page.storage.get(page.key)), { fps: null, size: "half" });
   // The menu goes on showing the rate in use.

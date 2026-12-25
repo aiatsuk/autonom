@@ -1,4 +1,4 @@
-"""AL-07: what one CLI call costs before it does any work.
+"""What one CLI call costs before it does any work.
 
 Two causes were measured: every release-launcher call ran `python -B`, so the
 library was compiled again on each start, and `scripts/autonom.py` imported
@@ -37,7 +37,7 @@ CLI = ROOT / "scripts/autonom.py"
 FIXTURE = ROOT / "tests/fixtures/ui_dump.xml"
 HELPER = ROOT / "plugins/autonom/skills/autonom-setup/scripts/install_runtime.py"
 
-# Spec AL-07-S02: none of these may be imported by `ui tree --dump`.
+# None of these may be imported by `ui tree --dump`.
 HEAVY_STDLIB = ("ssl", "http.client", "urllib.request", "xml.sax", "zipfile", "statistics")
 # The command modules autonom.py now imports inside the commands that use
 # them. Not listed: network.store, network.redact and atlas.fingerprint,
@@ -155,7 +155,7 @@ class ImportLogParserTests(unittest.TestCase):
 
 
 class InstalledRuntimeTests(unittest.TestCase):
-    """AL-07-S01: one real install of this checkout's runtime."""
+    """One real install of this checkout's runtime."""
 
     @classmethod
     def setUpClass(cls):
@@ -253,7 +253,7 @@ class InstalledRuntimeTests(unittest.TestCase):
 
 
 class UiTreeImportTests(unittest.TestCase):
-    """AL-07-S02: `ui tree --dump` with a temporary AUTONOM_HOME."""
+    """`ui tree --dump` with a temporary AUTONOM_HOME."""
 
     @classmethod
     def setUpClass(cls):

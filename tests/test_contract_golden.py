@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ContractGoldenTests(unittest.TestCase):
-    """VER-001 — the Android JSON contract must survive the platform refactor.
+    """The Android JSON contract must survive the platform refactor.
 
     The golden was recorded from 0.4.0 before `platform.py` existed. A key that
     is renamed rather than removed still passes every hand-written assertion in
@@ -27,7 +27,7 @@ class ContractGoldenTests(unittest.TestCase):
         self.assertEqual(problems, [], "\n".join(problems))
 
     def test_legacy_serial_is_still_emitted(self) -> None:
-        """DEC-004 — `--serial` and the `serial` response key are permanent."""
+        """`--serial` and the `serial` response key are permanent."""
         golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
         current = collect()
         for probe in ("session_start", "session_show", "ui_tap_selector", "screenshot"):

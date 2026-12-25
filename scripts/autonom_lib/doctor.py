@@ -1,11 +1,11 @@
-"""`autonom doctor` — one answer to "what can this machine actually do?" (CAP-DOC).
+"""`autonom doctor` — one answer to "what can this machine actually do?"
 
 Reports each backing tool, what capability it unlocks, and the exact command to
 fix it when missing. Always exits 0 unless `--strict`, because a diagnostic that
 fails is useless in a shell pipeline.
 
-Two install traps found while bringing idb up on this machine are detected
-explicitly, since neither error message points at its own cause:
+Two idb install traps are detected explicitly, since neither error message
+points at its own cause:
 
 - `fb-idb` calls `asyncio.get_event_loop()`, which became a hard error in
   Python 3.14 — the client dies with a traceback before doing any work.
@@ -25,9 +25,9 @@ from . import adb as adb_mod
 from . import errors, ios_idb, ios_simctl, session as session_mod
 
 PYTHON_314_HINT = (
-    "fb-idb is incompatible with Python 3.14 (asyncio.get_event_loop() raises). "
-    "Reinstall it under an older interpreter: "
-    "pipx reinstall fb-idb --python /opt/homebrew/opt/python@3.12/bin/python3.12"
+    "fb-idb does not work on Python 3.14 or newer (asyncio.get_event_loop() raises). "
+    "Reinstall it under an older interpreter: brew install python@3.12 && "
+    'pipx reinstall fb-idb --python "$(brew --prefix python@3.12)/bin/python3.12"'
 )
 # The commands that fix a missing tool, exactly as doctor prints them inside its
 # hints and checks. `fix_command` hands them to the Canvas Setup checklist,
@@ -37,6 +37,12 @@ BREW_TRUST_FIX = (
     "brew trust --formula facebook/fb/idb-companion && brew install idb-companion"
 )
 BREW_TRUST_HINT = f"Homebrew refuses untrusted taps: {BREW_TRUST_FIX}"
+# The idb client under a Python it works on; scripts/bootstrap.sh prints the
+# same command.
+IDB_CLIENT_FIX = (
+    "brew install python@3.12 pipx && "
+    'pipx install --python "$(brew --prefix python@3.12)/bin/python3.12" fb-idb'
+)
 XCODE_SELECT_FIX = "sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
 SCRCPY_FIX_MACOS = "brew install scrcpy"
 SCRCPY_FIX_LINUX = "sudo apt-get install scrcpy"
@@ -181,7 +187,7 @@ def _idb_entry(explicit: str | None = None) -> dict[str, Any]:
         path = ios_idb.find_idb(explicit)
     except errors.AutonomError as exc:
         entry["error"] = exc.message
-        entry["install_hint"] = f"{BREW_TRUST_HINT}; then: pipx install fb-idb"
+        entry["install_hint"] = f"{BREW_TRUST_HINT}; then: {IDB_CLIENT_FIX}"
         return entry
     entry["path"] = path
 
@@ -540,9 +546,9 @@ def collect(args: Any = None) -> dict[str, Any]:
     # and each one's override store file. Information only: not part of
     # health or `--strict`.
     ios_state["booted_simulators"] = _booted_simulators(tools["simctl"])
-    # The on-device Android helper (AH-02): the JDK and SDK tools found and
-    # whether their build is cached; never a build, never a device call. Not
-    # in `tools`, so it never gates `--strict`.
+    # The on-device Android helper: the JDK and SDK tools found and whether
+    # their build is cached; never a build, never a device call. Not in
+    # `tools`, so it never gates `--strict`.
     from . import android_helper  # noqa: PLC0415 - kept off quick verbs' import path
 
     helper_cap, helper_warnings = android_helper.doctor_capability(
@@ -809,7 +815,7 @@ def _latest_proxy_file(record: dict[str, Any] | None) -> Path | None:
 
 
 def _dangling_attachment(record: dict[str, Any] | None, network: dict[str, Any]) -> dict[str, Any] | None:
-    """CAP-DOC-003 — a device left pointing at a dead proxy has no working network."""
+    """A device left pointing at a dead proxy has no working network."""
     source = record
     if source is None:
         root = session_mod.sessions_home()

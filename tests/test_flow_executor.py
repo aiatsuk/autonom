@@ -1,4 +1,4 @@
-"""Flow v1 executor: the research-doc Phase-1 exit criteria, against fakes.
+"""Flow v1 executor, against fakes.
 
 What is proven here, with the fake backends' argv logs as the oracle:
 
@@ -714,8 +714,8 @@ class CompositionTests(_AndroidRunBase):
 
 
 class ReviewRegressionTests(_AndroidRunBase):
-    """Fixes from the adversarial review of the flow commits — each of these
-    was a reproduced defect, so each gets a pinned regression."""
+    """Each of these was a reproduced defect, so each gets a pinned
+    regression."""
 
     def test_runflow_env_variables_are_preflighted(self) -> None:
         sub = self.root / "sub.yaml"
@@ -1187,9 +1187,9 @@ class PollCadenceTests(EnvSandboxMixin, unittest.TestCase):
         size.assert_called_once()
 
     def test_an_unacknowledged_android_input_is_infrastructure_and_never_retried(self) -> None:
-        """RISK-019: a tap written to the Android helper and not acknowledged
-        is `ui_action_uncertain`; the step fails as infrastructure and the
-        tap is never sent again, not even by a retry block that names it."""
+        """A tap written to the Android helper and not acknowledged is
+        `ui_action_uncertain`; the step fails as infrastructure and the tap
+        is never sent again, not even by a retry block that names it."""
         node = {"ref": "n1", "text": "Login", "bounds": [0, 0, 100, 50], "enabled": True}
         runner, _sleeps = self._executor()
         flow = self._build(
@@ -1224,7 +1224,7 @@ class PollCadenceTests(EnvSandboxMixin, unittest.TestCase):
 
 
 class PostActionEvidenceTests(EnvSandboxMixin, unittest.TestCase):
-    """A.7: `always` takes the after-shot right after the action, before the
+    """`always` takes the after-shot right after the action, before the
     step's own wait (postcondition); other modes keep their boundary."""
 
     # the same in-process, fake-clock executor as PollCadenceTests

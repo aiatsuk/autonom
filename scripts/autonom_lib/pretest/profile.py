@@ -1,6 +1,6 @@
-"""The app profile (tp-023): one file that tells a pre-test how to start an app.
+"""The app profile: one file that tells a pre-test how to start an app.
 
-Lookup has one fixed order (plan decision 5): the workspace's
+Lookup has one fixed order: the workspace's
 ``<repo>/.autonom/apps/<app-id>/profile.yaml`` first, then the home's
 ``$AUTONOM_HOME/apps/<app-id>/profile.yaml`` (``~/.autonom`` without
 ``AUTONOM_HOME``, the home the Runtime Map already uses). The first file that
@@ -72,7 +72,7 @@ MAX_DEPTH = 32
 
 APP_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,199}$")  # app_skills.APP_ID_RE
 ENV_NAME = re.compile(r"^[A-Z_][A-Z0-9_]*$")
-# The only environment variables a profile's accounts may name (fix round 5).
+# The only environment variables a profile's accounts may name.
 ACCOUNT_VAR = re.compile(r"^(?:AUTONOM|PRETEST)_[A-Z0-9_]+$")
 ACCOUNT_VAR_RULE = ("must name an environment variable starting with AUTONOM_ or PRETEST_ "
                     "(then A-Z, 0-9, _), never hold a value")

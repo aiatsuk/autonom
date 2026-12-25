@@ -85,7 +85,7 @@ export const VIDEO_CLIENT_MAX_MESSAGE_BYTES = 1024;
 // Sec-Fetch-Dest values of a page loaded into another page; the page refuses all of them.
 export const FRAME_DESTINATIONS = new Set(["iframe", "frame", "embed", "object", "fencedframe"]);
 export const VIDEO_MESSAGE = Object.freeze({ SESSION: 1, CONFIG: 2, PACKET: 3 });
-// Printable ASCII goes through INJECT_TEXT; anything else needs the clipboard (DEC-005).
+// Printable ASCII goes through INJECT_TEXT; anything else needs the clipboard.
 export const INJECTABLE_TEXT = /^[\t\n\x20-\x7e]+$/;
 export const SYSTEM_KEYS = Object.freeze({
   home: 3,
@@ -101,9 +101,9 @@ export const SYSTEM_PANELS = Object.freeze({
   collapse: CONTROL_MESSAGE_TYPE.COLLAPSE_PANELS,
   rotate: CONTROL_MESSAGE_TYPE.ROTATE_DEVICE,
 });
-// Android display presets (DISPLAY-001), from the SDK device profiles small_phone,
-// pixel_fold and pixel_tablet and the published Pixel 10 display. `default` resets the
-// target to its own size and density. The order is the order pages and /status show.
+// Android display presets, from the SDK device profiles small_phone, pixel_fold and
+// pixel_tablet and the published Pixel 10 display. `default` resets the target to its own
+// size and density. The order is the order pages and /status show.
 export const DISPLAY_PRESETS = Object.freeze([
   { id: "small", label: "Small phone (Nexus 5)", width: 720, height: 1280, density: 320 },
   { id: "pixel-10", label: "Pixel 10", width: 1080, height: 2424, density: 420 },
@@ -123,8 +123,8 @@ export const DISPLAY_PRESETS_JSON = JSON.stringify(DISPLAY_PRESETS);
 export const WM_TIMEOUT_MS = 5000;
 // How long a Canvas stop waits for a running Rotate before it restores the rotation.
 export const ROTATION_STOP_WAIT_MS = 1000;
-// /status and the state message show a `wm` reading at most this old (DISPLAY-001). Pages
-// poll /status about every second, so readings are shared instead of made per request.
+// /status and the state message show a `wm` reading at most this old. Pages poll /status
+// about every second, so readings are shared instead of made per request.
 export const DISPLAY_READ_MAX_AGE_MS = 2000;
 // State messages go to WebSocket clients, which need not ask /status: while one is
 // connected the reading is renewed once it is this old, so it stays within the age above
@@ -140,20 +140,20 @@ export const FAST_TRANSPORTS = new Set(["scrcpy", "idb"]);
 // and opened again.
 export const IDB_FIRST_FRAME_MS = 10_000;
 // The companion has no key frame on demand; it sends one every DEFAULT_VIDEO_OPTIONS
-// .keyFrameRate seconds (DEC-004). A key frame asked for and not seen within this wait is
-// forced with Stop and Start on the same stream, at most once per IDB_FORCED_KEY_FRAME_MS.
+// .keyFrameRate seconds. A key frame asked for and not seen within this wait is forced
+// with Stop and Start on the same stream, at most once per IDB_FORCED_KEY_FRAME_MS.
 export const IDB_KEY_FRAME_WAIT_MS = 2500;
 export const IDB_FORCED_KEY_FRAME_MS = 5000;
 // A stream on change (fps 0) has no periodic key frame on a still screen, so one asked for is
-// forced at once, at most once per this time: a tile joining it sees a picture within 1 s (CU-01).
+// forced at once, at most once per this time: a tile joining it sees a picture within 1 s.
 export const IDB_ON_CHANGE_KEY_FRAME_MS = 1000;
 // Who watches a device settles this long before the stream reacts: a stop for nobody watching
 // and a new scale wait for it, so visibility flaps and resize bursts cost nothing; a new scale
-// goes out at most once per this time (CU-02, CU-03). A tile shown again restarts at once.
+// goes out at most once per this time. A tile shown again restarts at once.
 export const IDB_WATCH_SETTLE_MS = 500;
 // Without daemon events (AUTONOM_IOS_DAEMON=off, a fallback, a daemon without them) a session
 // asks its own companion for state and orientation this often while a tile shows the device:
-// calls on the open gRPC session, never a process (CU-04).
+// calls on the open gRPC session, never a process.
 export const IDB_OWN_READ_MS = 1000;
 export const IDB_RETRY_MIN_MS = 500;
 export const IDB_RETRY_MAX_MS = 5000;
@@ -205,7 +205,7 @@ export const IOS_PASTE_NOT_TYPEABLE = "The Simulator clipboard was set but the t
   `other than plain ASCII, which the Simulator cannot type, so it was not typed: ${IOS_PASTE_INSERT}`;
 // The stop of each device context (closeDeviceContext), so a second call waits for the first.
 export const deviceClosings = new WeakMap();
-// Workspace action bridge restarts (contract 3.8).
+// Workspace action bridge restarts.
 export const BRIDGE_RESTART_MIN_MS = 1000;
 export const BRIDGE_RESTART_MAX_MS = 30_000;
 export const BRIDGE_STABLE_MS = 60_000;

@@ -1,4 +1,4 @@
-"""Pre-test guard (tp-006): budgets, forbidden targets, allowed apps.
+"""Pre-test guard: budgets, forbidden targets, allowed apps.
 
 The library tests drive the real ``ui``/``device_state``/``session`` functions
 against the fake adb and fake simctl, which record every argv they receive, so
@@ -195,7 +195,7 @@ class GuardBase(unittest.TestCase):
         return payload
 
 
-# --- no pre-test: nothing changes (tp-028) ---------------------------------------
+# --- no pre-test: nothing changes ------------------------------------------------
 
 
 class NoPretestTests(GuardBase):
@@ -257,7 +257,7 @@ class NoPretestTests(GuardBase):
         self.assertEqual(len(self.inputs()), 2)
 
 
-# --- damaged active record (B.8 / RISK-042) ---------------------------------------
+# --- damaged active record --------------------------------------------------------
 
 
 class DamagedRecordTests(GuardBase):
@@ -636,7 +636,7 @@ class ForbidTests(GuardBase):
                                target=self.target, node={"text": "Continue", "ref": "x"})
         self.assertNotIn("point", payload)
         self.assertIn("around the target", payload["error"])
-        self.assertIn("DEC-007", payload["hint"])
+        self.assertIn("readable UI tree", payload["hint"])
         self.assertEqual(self.budget(record)["actions_used"], 0)
 
     def test_named_node_without_a_target_checks_only_its_own_fields(self) -> None:
@@ -678,7 +678,7 @@ class ForbidTests(GuardBase):
         self.update_state(fail={f"-s {SERIAL} exec-out uiautomator dump": [1, "ERROR"]})
         payload = self.refused(errors.FORBIDDEN_ACTION, ui_mod.tap, self.target, 900, 1300,
                                screen=(1080, 2400))
-        self.assertIn("DEC-007", payload["hint"])
+        self.assertIn("readable UI tree", payload["hint"])
         self.assertEqual(payload["point"], [900, 1300])
         self.assertTrue(payload["reason"])
         self.assertEqual(self.inputs(), [])
@@ -741,9 +741,9 @@ DIALOG_DUMP = UI_DUMP.replace('text="Continue"', 'text="Pay now"').replace(
 
 
 class FreshTreePerPointTapTests(GuardBase):
-    """Fix round 5, item 1: no point-tap resolution cache. Every guarded point
-    tap reads a fresh tree, so a tap that changed the screen cannot let a
-    following point tap on a forbidden control at the same point through."""
+    """No point-tap resolution cache. Every guarded point tap reads a fresh
+    tree, so a tap that changed the screen cannot let a following point tap on
+    a forbidden control at the same point through."""
 
     def dumps(self) -> int:
         return sum(1 for argv in self.calls() if "uiautomator" in " ".join(argv))
@@ -1101,7 +1101,7 @@ class IosTests(GuardBase):
         ios_simctl.launch(str(FAKE_SIMCTL), UDID, app_id)
 
     def test_fresh_launch_is_one_action_checked_before_terminate(self) -> None:
-        # contract 12.1: one check before `simctl terminate`, one action
+        # one check before `simctl terminate`, one action
         record = self.start_pretest(max_actions=1)
         self.fresh()  # takes the last action and still launches
         self.assertEqual([argv[:2] for argv in self.calls() if argv[1:2] != ["listapps"]],
@@ -1204,8 +1204,8 @@ class IosTests(GuardBase):
 
 class ReadOnlyRecoveryTests(GuardBase):
     """`ui tree` force-stops and relaunches a Flutter app to recover its
-    accessibility tree; the CLI runs that recovery inside ``guard.exempt()``
-    (contract section 9), which this proves is enough."""
+    accessibility tree; the CLI runs that recovery inside ``guard.exempt()``,
+    which this proves is enough."""
 
     def exhaust(self, record: dict) -> None:
         budget = self.budget(record)
@@ -1238,7 +1238,7 @@ class ReadOnlyRecoveryTests(GuardBase):
         self.assertFalse(hasattr(guard, "READ_ONLY_HANDLERS"))
 
 
-# --- --activity validation (contract 12.2) -------------------------------------------
+# --- --activity validation -----------------------------------------------------------
 
 
 class ActivityTests(GuardBase):
@@ -1312,7 +1312,7 @@ class FollowUpTests(unittest.TestCase):
 
 
 class GuardCliTests(unittest.TestCase):
-    """tp-006-S01/S02 through the real CLI and the fake adb."""
+    """The guard through the real CLI and the fake adb."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -1439,7 +1439,7 @@ class GuardCliTests(unittest.TestCase):
 
 
 class GuardIosCliTests(GuardBase):
-    """tp-006 on iOS through the real CLI: `session launch` reaches simctl
+    """On iOS through the real CLI: `session launch` reaches simctl
     through the guarded ``ios_simctl.launch`` and the refusal is journaled."""
 
     platform = "ios"

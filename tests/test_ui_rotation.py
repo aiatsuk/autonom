@@ -8,12 +8,11 @@
   keep it;
 - the coordinate guard checks taps against the rotated size: (2000, 500) on
   a 1080x2400 phone is in range in landscape and refused in portrait;
-- a recorded size (AU-04: what the latest read recorded) is used without a
-  lookup, and a point it refuses is decided again on one fresh lookup, so a
-  rotation since that read never refuses a valid point (RISK-010); a size
-  an earlier command left in the session accepts a point only when it fits
-  the turned size too, so a rotation since then never sends a point off the
-  screen;
+- a recorded size (what the latest read recorded) is used without a lookup,
+  and a point it refuses is decided again on one fresh lookup, so a
+  rotation since that read never refuses a valid point; a size an earlier
+  command left in the session accepts a point only when it fits the turned
+  size too, so a rotation since then never sends a point off the screen;
 - `ui tree` reports the rotated `screen` through the CLI.
 
 adb is an in-process fake (or `tests/fakes/fake_adb.py` for the CLI); no device.
@@ -185,7 +184,7 @@ class TapRangeTests(unittest.TestCase):
 
 
 class RecordedSizeTests(unittest.TestCase):
-    """AU-04 on the uiautomator backend: the guard takes a recorded size
+    """On the uiautomator backend the guard takes a recorded size
     first and looks the screen up once only when that size refuses."""
 
     def setUp(self) -> None:
@@ -278,7 +277,7 @@ class UiTreeScreenCliTests(unittest.TestCase):
                    "AUTONOM_HOME": str(root / "home"),
                    "AUTONOM_FAKE_STATE": str(root / "state.json"),
                    "AUTONOM_FAKE_LOG": str(root / "log.jsonl"),
-                   # the harness default (INV-5): uiautomator, never the helper
+                   # the harness default: uiautomator, never the helper
                    "AUTONOM_ANDROID_UI_BACKEND": "uiautomator"}
             completed = subprocess.run(
                 [sys.executable, str(CLI), "--adb", str(FAKE_ADB), "--serial", SERIAL,

@@ -1,19 +1,18 @@
-"""The screen an action leads to (AL-11).
+"""The screen an action leads to.
 
-With observe on (`--observe`, or an agent-profile session), `ui tap`
-(long press included), `ui type`, `ui swipe` and `ui key` do not end at the
-input. After it, the screen is given time to settle within the observe
-budget (`--observe-timeout-ms`, 3000 ms by default) the way `ui wait
---settled` settles it: on the iOS idb route idb is asked whether the app is
-quiet and the tree is then read once; on Android, when the on-device helper
-served the input, the input's own reply already carries the settled screen
-(the helper waited for the first accessibility event, at most 300 ms, then
-for 500 ms without events, at most 2000 ms after the input for the default
-budget, and read once: one round trip, AU-03), and when the helper serves
-the reads but not that input it waits for quiet in the one read it makes;
-elsewhere the tree is polled until two reads match. The read the settle
-ended on is the new screen. It is saved to the session's tree history
-exactly as `ui tree` saves a tree, and the reply gains:
+With observe on (`--observe`, or an agent-profile session), `ui tap` (long
+press included), `ui type`, `ui swipe` and `ui key` do not end at the input.
+After it, the screen is given time to settle within the observe budget
+(`--observe-timeout-ms`, 3000 ms by default) the way `ui wait --settled`
+settles it: on the iOS idb route idb is asked whether the app is quiet and the
+tree is then read once; on Android, when the on-device helper served the input,
+the input's own reply already carries the settled screen (the helper waited for
+the first accessibility event, at most 300 ms, then for 500 ms without events,
+at most 2000 ms after the input for the default budget, and read once: one
+round trip), and when the helper serves the reads but not that input it waits
+for quiet in the one read it makes; elsewhere the tree is polled until two
+reads match. The read the settle ended on is the new screen. It is saved to the
+session's tree history exactly as `ui tree` saves a tree, and the reply gains:
 
 - ``screen``: ``outline`` (the `ui tree --format outline` lines), ``count``,
   ``truncated`` and, when it was written, ``saved`` (the history file);
@@ -44,20 +43,19 @@ exactly as `ui tree` saves a tree, and the reply gains:
   the first heading;
 - ``settled`` and ``settle_ms`` when the Android helper settled the screen
   (``screen_not_settled`` is warned only when ``settled`` is false);
-- on Android, ``screen.signals`` (AS-01, AS-02): ``keyboard`` (from the
-  helper's windows; null when an auto fall-back read with uiautomator) and
-  ``dialog`` (a permission dialog, a framework alert or another application
-  window over the app, with its buttons; null when none), reported only,
-  never acted on. The explicit uiautomator choice keeps today's reply,
-  without them (DEC-018).
+- on Android, ``screen.signals``: ``keyboard`` (from the helper's windows;
+  null when an auto fall-back read with uiautomator) and ``dialog`` (a
+  permission dialog, a framework alert or another application window over
+  the app, with its buttons; null when none), reported only, never acted
+  on. The explicit uiautomator choice replies without them.
 
 A node is the same node in both trees when its role, resource id, text,
 description and bounds agree; it is ``changed`` when its state words (the
 outline flags: checked, selected, focused, disabled, ...) differ.
 
 Observe only reads: it never sends an input, so the action's single input
-stays single (INV-1). A failure of any observe step never fails the action:
-the reply keeps ``ok: true`` and carries ``observe_error`` (``code``,
+stays single. A failure of any observe step never fails the action: the
+reply keeps ``ok: true`` and carries ``observe_error`` (``code``,
 ``message``, ``hint`` when there is one) instead of the new screen.
 
 An interrupt (Ctrl-C, a host's SIGINT) while observing ends observing at
@@ -76,18 +74,18 @@ observe reports or saves: the text and description of editable or focused
 nodes, and of any node that may show the value or a part of it however
 formatted (``shows_secret``), read ``<N chars>``.
 
-On the iOS device daemon route (ID-10) an observed tap, swipe or key is one
-`act` request: the daemon sends the input, waits up to 500 ms (1.5 s for the
-first touch on a new companion's quiet stream) for the app to report the
-touch (``touches_completed`` on its open quiet stream), gives the
-app a grace period to turn busy and then waits for quiet within the observe
-budget, and reads the screen once. That read is the new screen; the reply
-adds ``input_confirmed`` and ``method: quiet-stream``, and an unconfirmed
-input adds the warning ``input_unconfirmed`` (or ``ios_input_blocked`` when
-the cause is known) while the reply stays ``ok: true``: the input was sent
-once. The command arms this before its input (``read_mark``, after
-``wanted`` said yes); `ui type` keeps its text on the idb process and is
-observed with the quiet stream and one read.
+On the iOS device daemon route an observed tap, swipe or key is one `act`
+request: the daemon sends the input, waits up to 500 ms (1.5 s for the first
+touch on a new companion's quiet stream) for the app to report the touch
+(``touches_completed`` on its open quiet stream), gives the app a grace
+period to turn busy and then waits for quiet within the observe budget, and
+reads the screen once. That read is the new screen; the reply adds
+``input_confirmed`` and ``method: quiet-stream``, and an unconfirmed input
+adds the warning ``input_unconfirmed`` (or ``ios_input_blocked`` when the
+cause is known) while the reply stays ``ok: true``: the input was sent once.
+The command arms this before its input (``read_mark``, after ``wanted`` said
+yes); `ui type` keeps its text on the idb process and is observed with the
+quiet stream and one read.
 """
 from __future__ import annotations
 
@@ -115,7 +113,7 @@ CHANGE_LINES = 20
 BASELINE_PRE_READ = "pre_read"
 BASELINE_SAVED = "saved_tree"
 BASELINE_NONE = "none"
-# the settle `method` of an observed input the device daemon sent (ID-10)
+# the settle `method` of an observed input the device daemon sent
 METHOD_QUIET_STREAM = ui.METHOD_QUIET_STREAM
 
 # observe_error.code of an interrupt during observe: the code of the CLI's
@@ -178,7 +176,7 @@ def session_for(target: Target) -> dict[str, Any] | None:
 
 def wanted(flag: bool | None, record: Mapping[str, Any] | None) -> bool:
     """Observe or not: ``--observe`` / ``--no-observe`` win; without either,
-    on exactly in an agent-profile session (AL-09)."""
+    on exactly in an agent-profile session."""
     if flag is not None:
         on = bool(flag)
     else:
@@ -209,10 +207,10 @@ def read_mark(target: Target, *, arm: bool = True) -> tuple[Any, int]:
     (several commands can run in one process).
 
     When the command observes (``wanted`` said so) an iOS target, its input
-    is armed to go as one daemon `act` on the daemon route (ID-10), unless
-    ``arm`` is false (the command waits after its input and observes the
-    screen the wait ends on: the `act`'s read would be an earlier screen);
-    any earlier arming of this thread is dropped either way. Never reads."""
+    is armed to go as one daemon `act` on the daemon route, unless ``arm``
+    is false (the command waits after its input and observes the screen the
+    wait ends on: the `act`'s read would be an earlier screen); any earlier
+    arming of this thread is dropped either way. Never reads."""
     mark = ui.last_snapshot(target), ui.inputs_sent()
     if (arm and target.platform == IOS and getattr(_PLAN, "on", False)
             and not ios_idb.xcuitest_session(target.target_id)):
@@ -615,7 +613,7 @@ def after_action(target: Target, record: Mapping[str, Any] | None, *, verb: str,
     interrupt is reported as one during observe's own settle."""
     if ui_android.input_interrupted(input_reply):
         # the interrupt came while the Android helper settled after the input
-        # it had been sent (one round trip, AU-03): nothing was read
+        # it had been sent (one round trip): nothing was read
         return {"observe_error": _interrupted_error(verb, STAGE_SETTLE)}, []
     progress: dict[str, Any] = {"stage": STAGE_SETTLE, "keys": {}, "warnings": []}
     act = ios_idb.take_act(target.target_id) if target.platform == IOS else None
@@ -663,8 +661,8 @@ def _act_warning(item: Any) -> dict[str, Any] | None:
 
 def _settle_by_act(act: Mapping[str, Any], keys: dict[str, Any],
                    warnings: list[dict[str, Any]]) -> tuple[dict[str, Any], Any]:
-    """What the daemon's `act` gave (ID-10): the settle result and the
-    one read it made. Raises its read failure as an AutonomError."""
+    """What the daemon's `act` gave: the settle result and the one
+    read it made. Raises its read failure as an AutonomError."""
     keys["input_confirmed"] = bool(act.get("input_confirmed"))
     keys["method"] = METHOD_QUIET_STREAM
     for item in act.get("warnings") or ():
@@ -731,11 +729,11 @@ def _observe(target: Target, record: Mapping[str, Any] | None, *, verb: str,
         held["read"] = (nodes, read_warnings, truncated)
         return nodes
 
-    # AS-01/AS-02: the keyboard and dialog the new screen shows (None: no
-    # `signals` key, as for iOS and the explicit uiautomator choice)
+    # the keyboard and dialog the new screen shows (None: no `signals`
+    # key, as for iOS and the explicit uiautomator choice)
     signals: dict[str, Any] | None = None
-    # AU-03: the Android helper settled the screen after the input and read
-    # it in the same round trip; that read is the new screen
+    # the Android helper settled the screen after the input and read it in
+    # the same round trip; that read is the new screen
     after_xml = _settled_after_input(input_reply)
     # On the iOS daemon route the input's own `act` already settled and read.
     if act is not None:
@@ -750,7 +748,7 @@ def _observe(target: Target, record: Mapping[str, Any] | None, *, verb: str,
             signals = ui_android.screen_signals(after_xml, input_reply["read"].get("windows"),
                                                 input_reply["read"].get("display"))
     else:
-        # the AL-08 settle: idb quiet then one read on the iOS idb route, the
+        # the settle: idb quiet then one read on the iOS idb route, the
         # helper's quiet wait in one read on Android when it serves the reads,
         # polling elsewhere; every read it makes is ours, so the last one is
         # kept. A read of a settle that did not end is not reported: it may be

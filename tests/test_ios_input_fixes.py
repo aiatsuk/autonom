@@ -1,6 +1,6 @@
-"""iOS input quick fixes (AL-01..AL-04): one accessibility read per tap or
-swipe, no process scan while idb already has a live companion, AXe taps held
-as a touch, and recovery from a dead companion inside the failing call.
+"""iOS input quick fixes: one accessibility read per tap or swipe, no
+process scan while idb already has a live companion, AXe taps held as a
+touch, and recovery from a dead companion inside the failing call.
 
 The oracle is what was dispatched: the fake idb and fake AXe log every argv,
 so each case counts `ui describe-all`, `ui tap`, `list-targets` and the AXe
@@ -139,13 +139,13 @@ class CliBase(EnvSandboxMixin, unittest.TestCase):
         return [_verb(argv)[:len(verb)] for argv in self.argv_log("idb")].count(list(verb))
 
 
-# --- AL-01 -------------------------------------------------------------------------------------
+# --- one accessibility read per tap ------------------------------------------------------------
 
 
 class OneReadPerTapTests(CliBase):
-    """AL-01 — the guard reuses the read the command already made."""
+    """The guard reuses the read the command already made."""
 
-    def test_selector_tap_reads_once(self) -> None:  # AL-01-S01
+    def test_selector_tap_reads_once(self) -> None:
         code, payload = self.ios("ui", "tap", "--desc", "General", "--mode", "exact")
         self.assertEqual(code, 0, payload)
         self.assertEqual(self.count("ui", "describe-all"), 1)
@@ -161,7 +161,7 @@ class OneReadPerTapTests(CliBase):
         [tap] = [argv for argv in self.argv_log("idb") if _verb(argv) == ["ui", "tap"]]
         self.assertEqual(tap[:6], ["ui", "tap", "201", "406", "--duration", "0.8"])
 
-    def test_a_point_outside_the_screen_is_still_refused(self) -> None:  # AL-01-S01
+    def test_a_point_outside_the_screen_is_still_refused(self) -> None:
         tripled = _scaled_tree(self.root, "tripled.json", contents=3)
         self.set_state(idb_describe_all=str(tripled))
         code, payload = self.ios("ui", "tap", "--desc", "General", "--mode", "exact")
@@ -169,10 +169,10 @@ class OneReadPerTapTests(CliBase):
         self.assertEqual(payload["error_code"], errors.COORDINATE_SPACE_MISMATCH)
         self.assertEqual(payload["screen"], [402, 874])
         self.assertEqual(self.count("ui", "tap"), 0)
-        # the read, plus the one fresh lookup a refusal is decided on (INV-2)
+        # the read, plus the one fresh lookup a refusal is decided on
         self.assertEqual(self.count("ui", "describe-all"), 2)
 
-    def test_coordinate_tap_after_a_read_reads_nothing(self) -> None:  # AL-01-S02
+    def test_coordinate_tap_after_a_read_reads_nothing(self) -> None:
         self.assertEqual(self.ios("session", "start")[0], 0)
         self.assertEqual(self.ios("ui", "tree")[0], 0)
         self.forget_calls()
@@ -191,7 +191,7 @@ class OneReadPerTapTests(CliBase):
         self.assertEqual(self.count("ui", "describe-all"), 0)
         self.assertEqual(self.count("ui", "swipe"), 1)
 
-    def test_stale_recorded_geometry_is_checked_fresh_once(self) -> None:  # AL-01-S03
+    def test_stale_recorded_geometry_is_checked_fresh_once(self) -> None:
         small = _scaled_tree(self.root, "small.json", root=(100, 200))
         self.set_state(idb_describe_all=str(small))
         self.assertEqual(self.ios("session", "start")[0], 0)
@@ -243,7 +243,7 @@ class OneReadPerTapTests(CliBase):
 
 
 class GuardInProcessTests(EnvSandboxMixin, unittest.TestCase):
-    """AL-01 — which size the guard takes, counted on mocked backends."""
+    """Which size the guard takes, counted on mocked backends."""
 
     TARGET = Target(IOS, UDID, str(FAKE_SIMCTL), {"udid": UDID})
 
@@ -309,7 +309,7 @@ class GuardInProcessTests(EnvSandboxMixin, unittest.TestCase):
 
     def test_unknown_fresh_size_sends_on_the_idb_route(self) -> None:
         # Refused on the known size, unknown on the fresh one: the idb route
-        # sends unguarded, exactly as it does with no size at all (INV-2).
+        # sends unguarded, exactly as it does with no size at all.
         with mock.patch.object(ui_ios.ios_idb, "describe_all", return_value=self.payload), \
                 mock.patch.object(ui_ios.ios_idb, "tap") as tap, \
                 mock.patch.object(ui, "screen_size", return_value=None):
@@ -368,11 +368,11 @@ class GuardInProcessTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(ui_ios.screen_size_from_nodes(nodes), (402, 874))
 
 
-# --- AL-02 -------------------------------------------------------------------------------------
+# --- no process scan ---------------------------------------------------------------------------
 
 
 class NoProcessScanTests(EnvSandboxMixin, unittest.TestCase):
-    """AL-02 — `ps` only runs when the call could start a companion."""
+    """`ps` only runs when the call could start a companion."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -399,7 +399,7 @@ class NoProcessScanTests(EnvSandboxMixin, unittest.TestCase):
             ios_idb.run_idb(str(FAKE_IDB), ["ui", "describe-all", "--json"], udid=self.udid)
         return ps.call_count
 
-    def test_live_registered_companion_means_no_ps(self) -> None:  # AL-02-S01
+    def test_live_registered_companion_means_no_ps(self) -> None:
         self.write_registry([{"udid": self.udid, "pid": os.getpid(), "is_local": True,
                               "path": f"/tmp/idb/{self.udid}_companion.sock"}])
         self.assertEqual(self.ps_calls(), 0)
@@ -449,7 +449,7 @@ class NoProcessScanTests(EnvSandboxMixin, unittest.TestCase):
         return [(row["pid"], row["owner"], row["udid"]) for row in rows]
 
     def test_a_spawned_companion_is_registered_and_then_not_rescanned(self) -> None:
-        # AL-02-S02: no entry, the call spawns one — registered as before.
+        # no entry, the call spawns one — registered as before.
         pid_file = self.fake_companion()
         self.write_registry([])
         self.assertGreater(self.ps_calls(), 0)
@@ -460,9 +460,9 @@ class NoProcessScanTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(self.ps_calls(), 0)
 
     def test_a_companion_spawned_by_the_recovery_retry_is_registered(self) -> None:
-        # AL-04 with INV-5: a dead registration fails the call before any
-        # connection; the prune drops it, the retry spawns a fresh companion,
-        # and that companion is still registered to the session.
+        # A dead registration fails the call before any connection; the prune
+        # drops it, the retry spawns a fresh companion, and that companion is
+        # still registered to the session.
         pid_file = self.fake_companion(
             idb_fail_until_pruned={"ui describe-all": [1, ENOENT]})
         self.write_registry([{"udid": self.udid, "pid": _dead_pid(), "is_local": True}])
@@ -481,16 +481,16 @@ class NoProcessScanTests(EnvSandboxMixin, unittest.TestCase):
             pass
 
 
-# --- AL-03 -------------------------------------------------------------------------------------
+# --- AXe taps ----------------------------------------------------------------------------------
 
 
 class AxeHeldTapTests(CliBase):
-    """AL-03 — an AXe tap is a touch held for 0.12 s."""
+    """An AXe tap is a touch held for 0.12 s."""
 
     def axe_globals(self) -> tuple[str, ...]:
         return ("--ios-hid", "axe", "--axe", str(FAKE_AXE))
 
-    def test_axe_tap_argv(self) -> None:  # AL-03-S01
+    def test_axe_tap_argv(self) -> None:
         code, payload = self.ios("ui", "tap", "--x", "10", "--y", "20",
                                  globals_=self.axe_globals())
         self.assertEqual(code, 0, payload)
@@ -530,17 +530,17 @@ class AxeHeldTapTests(CliBase):
         self.assertEqual(completed.returncode, 64)
 
 
-# --- AL-04 -------------------------------------------------------------------------------------
+# --- a dead companion --------------------------------------------------------------------------
 
 
 class DeadCompanionCliTests(CliBase):
-    """AL-04 — a dead companion is recovered inside the failing call."""
+    """A dead companion is recovered inside the failing call."""
 
     def stale_registry(self) -> None:
         self.write_registry([{"udid": UDID, "pid": _dead_pid(), "is_local": True,
                               "path": f"/tmp/idb/{UDID}_companion.sock"}])
 
-    def test_missing_socket_is_pruned_and_read_again(self) -> None:  # AL-04-S01
+    def test_missing_socket_is_pruned_and_read_again(self) -> None:
         for message in (ENOENT, ENOENT_TRACEBACK):
             with self.subTest(message=message[:40]):
                 self.forget_calls()
@@ -571,7 +571,7 @@ class DeadCompanionCliTests(CliBase):
         self.assertEqual(self.count("ui", "tap"), 2)
         self.assertEqual(self.count("list-targets"), 1)
 
-    def test_reset_during_a_tap_is_never_resent(self) -> None:  # AL-04-S02
+    def test_reset_during_a_tap_is_never_resent(self) -> None:
         self.stale_registry()  # even with something prunable
         self.set_state(idb_fail={"ui tap": [1, RESET]})
         code, payload = self.ios("ui", "tap", "--x", "1", "--y", "1")
@@ -606,8 +606,8 @@ class DeadCompanionCliTests(CliBase):
 
 
 class EmptyStderrCliTests(CliBase):
-    """INV-1 — an idb input that fails with nothing on stderr is sent once,
-    and its envelope never names what the caller passed (the typed text)."""
+    """An idb input that fails with nothing on stderr is sent once, and its
+    envelope never names what the caller passed (the typed text)."""
 
     # typed text that reads like a refused connection, and a connection word
     TYPED = ("pin errno 61 ok", "connect: Connection refused 4321")
@@ -647,8 +647,8 @@ class EmptyStderrCliTests(CliBase):
 
 
 class RetryRuleTests(EnvSandboxMixin, unittest.TestCase):
-    """AL-04 / DEC-005 — every command after a failure before the connection,
-    only reads after one made mid-call; counted on `run_idb` directly."""
+    """Every command after a failure before the connection, only reads after
+    one made mid-call; counted on `run_idb` directly."""
 
     INPUTS = (["ui", "tap", "1", "1"], ["ui", "swipe", "1", "2", "3", "4", "--duration", "0.2"],
               ["ui", "text", "hello"], ["ui", "key", "40"], ["ui", "button", "HOME"])
@@ -771,7 +771,7 @@ class RetryRuleTests(EnvSandboxMixin, unittest.TestCase):
 
     def test_an_empty_stderr_is_classified_on_nothing_the_caller_passed(self) -> None:
         # The argv holds the caller's values; with nothing on stderr none of
-        # them is read for connection words or put in the message (INV-1).
+        # them is read for connection words or put in the message.
         cases = {
             ("ui", "text", "pin errno 61 ok"): "idb ui text failed (1)",
             ("ui", "text", "Connection reset by peer"): "idb ui text failed (1)",

@@ -144,7 +144,7 @@ LATIN1 = ("schema: autonom.dev/flow/v1\nname: caf\u00e9\n---\n- back\n"
 
 
 class NonUtf8FlowTests(unittest.TestCase):
-    """B.6: a flow file that is not UTF-8 is a typed, listed refusal."""
+    """A flow file that is not UTF-8 is a typed, listed refusal."""
 
     def test_load_flow_refuses_with_reason_offset_and_hint(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

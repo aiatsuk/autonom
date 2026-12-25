@@ -195,7 +195,7 @@ class StartTests(PretestBase):
             self.assertNotIn(secret, ticket)
         self.assertIn("qa@example.com", ticket)
         self.assertIn("<redacted>", ticket)
-        # contract 8.1: a matched line is masked from the value to its end
+        # a matched line is masked from the value to its end
         self.assertIn('Repro call: curl -H "Authorization: <redacted>\n', ticket)
         self.assertIn("Header copy: Bearer <redacted>\n", ticket)
         self.assertIn("Steps: open the cart, remove an item.\n", ticket)
@@ -204,7 +204,7 @@ class StartTests(PretestBase):
         stored = json.loads((directory / "pretest.json").read_text(encoding="utf-8"))
         self.assertEqual(stored, record)
         store.validate_record(stored)
-        for minutes in (float("nan"), float("inf"), 0):  # fix round 5, item 3
+        for minutes in (float("nan"), float("inf"), 0):
             bad = {**stored, "budget": {**stored["budget"], "max_minutes": minutes}}
             error = self.assert_code(errors.INVALID_VALUE, store.validate_record, bad)
             self.assertIn("budget.max_minutes must be a finite number > 0",
@@ -267,7 +267,7 @@ class StartTests(PretestBase):
         self.assert_code(errors.INVALID_VALUE, self.create, budget={"forbid_text": ["(("]})
         self.assert_code(errors.INVALID_VALUE, self.create, budget={"max_actions": 0})
         self.assert_code(errors.INVALID_VALUE, self.create, budget={"max_minutes": -1})
-        # fix round 5, item 3: only finite positive numbers
+        # only finite positive numbers
         for minutes in (float("nan"), float("inf"), float("-inf"), 0, 0.0, -0.5, True):
             error = self.assert_code(errors.INVALID_VALUE, self.create,
                                      budget={"max_minutes": minutes})
@@ -313,12 +313,12 @@ class StartTests(PretestBase):
         error = self.assert_code(errors.INVALID_VALUE, store.load, self.session,
                                  record["pretest_id"])
         self.assertTrue(error.extra["failures"])
-        # RISK-042: a damaged active record is not "no pre-test"
+        # a damaged active record is not "no pre-test"
         self.assert_code(errors.PRETEST_DAMAGED, store.active, self.session)
 
 
 class DamagedActiveRecordTests(PretestBase):
-    """B.8 / RISK-042: an unreadable or invalid active record."""
+    """An unreadable or invalid active record."""
 
     def record_path(self, record: dict) -> Path:
         return self.pretests() / record["pretest_id"] / "pretest.json"
@@ -610,7 +610,7 @@ class DamagedActiveRecordTests(PretestBase):
         self.assertEqual(store.load(self.session, record["pretest_id"])["status"], "stopped")
 
     def test_a_symlinked_record_never_changes_its_targets_mode(self) -> None:
-        """Fix v5 r2 item 1: stop --force moves a linked record aside without
+        """stop --force moves a linked record aside without
         touching the permissions of what it points at."""
         directory, target = self.outside_targets()
         for name, linked, mode in (("directory", directory, 0o755),
@@ -1045,8 +1045,8 @@ class CheckTests(PretestBase):
         self.assertEqual(store.active_ids(self.session), (pretest_id, "chk-1"))
         self.assertEqual(store.attribution(self.session), {"pretest_id": pretest_id})
         events_before = path.read_text()
-        # an ended check is never ended again, even with the same verdict (fix
-        # round 3, item 12): refused, but the pointer is repaired first
+        # an ended check is never ended again, even with the same verdict:
+        # refused, but the pointer is repaired first
         error = self.assert_code(errors.NO_OPEN_CHECK, checks_mod.end, self.session,
                                  record, "chk-1", verdict="fail", note="500 again")
         self.assertEqual((error.extra["state"], error.extra["verdict"]), ("ended", "fail"))
@@ -1082,9 +1082,9 @@ class CheckTests(PretestBase):
         self.assertEqual(store.active_ids(self.session), (pretest_id, "chk-2"))
 
     def test_unreadable_check_events_fall_back_to_the_pointer(self) -> None:
-        """Contract 8.3 item 4: the folded events are the truth, but when the
-        events file exists and cannot be read the pointer's check is used;
-        with no events file at all there is no open check."""
+        """The folded events are the truth, but when the events file exists
+        and cannot be read the pointer's check is used; with no events file
+        at all there is no open check."""
         record = self.create()
         pretest_id = record["pretest_id"]
         path = self.pretests() / pretest_id / "checks.ndjson"
@@ -1412,8 +1412,8 @@ class SchemaTests(unittest.TestCase):
 
 
 class RedactionTests(unittest.TestCase):
-    """Contract sections 8 and 8.1: the fixed list of free-text forms, masked
-    strictly from the start of the value to the end of that line."""
+    """The fixed list of free-text forms, masked strictly from the start of
+    the value to the end of that line."""
 
     def assert_exact(self, cases: dict) -> None:
         for text, expected in cases.items():
@@ -1548,8 +1548,8 @@ class RedactionTests(unittest.TestCase):
                 self.assertLess(self.cpu_seconds(functools.partial(store.redact_text, text)), 5.0)
 
     def test_round_4_blank_runs_finish_fast(self) -> None:
-        """Contract 8.2 item 1: the three named inputs, plus the same shapes
-        with Unicode blanks, each well under a second."""
+        """The three named inputs, plus the same shapes with Unicode blanks,
+        each well under a second."""
         size = 200_000
         shapes = {"colon spaces": "a:" + " " * size,
                   "cookie tabs": "cookie:" + "\t" * size,
@@ -1572,7 +1572,7 @@ class RedactionTests(unittest.TestCase):
                 self.assertIsNone(re.search(blank + r"\)?" + blank, pattern.pattern),
                                   pattern.pattern)
 
-    # contract 8.3 item 2: the hostile shapes, each against every pattern
+    # the hostile shapes, each against every pattern
     ROUND_5_SHAPES = {
         "dash jwt": "-eyJ" * 50_000, "letters": "a" * 200_000,
         "colon blanks": "a:" + " " * 200_000, "schemes": "http" * 50_000,
@@ -1648,8 +1648,8 @@ class RedactionTests(unittest.TestCase):
                          "see https://h/?token[0]=<redacted>&page=2 now")
 
     def test_rework_env_value_after_blanks_is_masked(self) -> None:
-        # rule 4 with blanks after "=" (contract 8.2 item 2), in joined names
-        # that the field rule does not split into words
+        # rule 4 with blanks after "=", in joined names that the field rule
+        # does not split into words
         cases = {
             "GITHUBTOKEN= ghp_abc123": "GITHUBTOKEN= <redacted>",
             "DBPASSWORD=\thunter2": "DBPASSWORD=\t<redacted>",
@@ -1668,8 +1668,8 @@ class RedactionTests(unittest.TestCase):
                 self.assertEqual(store.redact_text(kept), kept)
 
     def test_rework_env_blanks_before_equals_are_masked(self) -> None:
-        # rule 4 with blanks before "=" (contract 8.2 item 2; dotenv parsers
-        # accept "NAME = value"), in joined names the field rule does not split
+        # rule 4 with blanks before "=" (dotenv parsers accept "NAME = value"),
+        # in joined names the field rule does not split
         cases = {
             "GITHUBTOKEN = ghp_abc123": "GITHUBTOKEN = <redacted>",
             "DBPASSWORD =hunter2": "DBPASSWORD =<redacted>",
@@ -1712,7 +1712,7 @@ class RedactionTests(unittest.TestCase):
         def url(n: int, tail: str = "") -> str:
             return "https://h/?a" + "[]" * n + tail + "=1"
 
-        # the reviewer's 1.6 MB line: the key helpers alone stay fast
+        # a 1.6 MB line: the key helpers alone stay fast
         self.assertEqual(store._query_key(key(800_000)), "a")  # noqa: SLF001
         self.assertLess(best(store._query_key, key(800_000)), 1.0)  # noqa: SLF001
         self.assertLess(best(store._scrub_url, url(800_000)), 1.0)  # noqa: SLF001
@@ -1907,14 +1907,14 @@ ATTRIBUTION_DUMP = textwrap.dedent("""\
 
 
 class AttributionCliTests(unittest.TestCase):
-    """tp-004-S01/S02 through the real CLI choke point and the fake adb."""
+    """Attribution through the real CLI choke point and the fake adb."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.cwd = Path(self.tmp.name)
-        # While a pre-test is active a coordinate tap needs a readable tree
-        # (DEC-007), so the fake device serves one with a harmless node there.
+        # While a pre-test is active a coordinate tap needs a readable tree,
+        # so the fake device serves one with a harmless node there.
         dump = self.cwd / "dump.xml"
         dump.write_text(ATTRIBUTION_DUMP, encoding="utf-8")
         state = self.cwd / "state.json"

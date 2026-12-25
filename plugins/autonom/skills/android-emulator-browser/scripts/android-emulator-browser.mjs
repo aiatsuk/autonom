@@ -116,8 +116,8 @@ async function main() {
 }
 
 /**
- * The hooks main() starts the Canvas with (contract 6.2): the workspace page, the Actions
- * drawer on the device pages of a workspace, the activity and health routes and one command log.
+ * The hooks main() starts the Canvas with: the workspace page, the Actions drawer on the device
+ * pages of a workspace, the activity and health routes and one command log.
  */
 function canvasHooks(options) {
   let facts = null;
@@ -156,8 +156,8 @@ function canvasHooks(options) {
 }
 
 // ---------------------------------------------------------------------------------------
-// The Canvas server (contract 3): the single-device Canvas of before, or a workspace of
-// tabs that attaches and detaches devices while it runs.
+// The Canvas server: the single-device Canvas of before, or a workspace of tabs that
+// attaches and detaches devices while it runs.
 
 /** The command log a Canvas without one uses: every call is accepted and forgotten. */
 export const NULL_COMMAND_LOG = Object.freeze({
@@ -194,9 +194,9 @@ const DEVICE_TOOLS_HINT = "Start `autonom canvas` for a workspace that shows sev
 
 /**
  * Start a Canvas (main() with its parsed options). `hooks` adds the workspace page, page
- * extensions, API routes and the command log (contract 3.12). With `processHandlers` (the
- * default, as main() runs it) signals stop it and the process exits once it stopped; a
- * caller that passes false stops it with the returned `stop()`.
+ * extensions, API routes and the command log. With `processHandlers` (the default, as
+ * main() runs it) signals stop it and the process exits once it stopped; a caller that
+ * passes false stops it with the returned `stop()`.
  */
 export async function startCanvas(options, hooks = {}, { processHandlers = true, env: environment = env } = {}) {
   const resolvedHooks = {
@@ -270,7 +270,7 @@ export async function startCanvas(options, hooks = {}, { processHandlers = true,
     const context = createDeviceContext(server, legacyDevice);
     server.legacyContext = context;
     // The single device has no focus plan; its Display menu choices are applied by one of
-    // its own, so they restart the stream as rarely as a workspace device's (QW-04).
+    // its own, so they restart the stream as rarely as a workspace device's.
     server.streamPlanner = new FocusController({
       apply: (id, profile) => applyProfile(server, id, profile),
       busy: () => Boolean(context.devicePointers.size || context.iosFinger),
@@ -389,7 +389,7 @@ function pythonOf(server) {
   return server.options.python ?? server.env.PYTHON ?? "python3";
 }
 
-/** Stop the Canvas (contract 3.10): state saved, devices closed, own sessions ended, files removed. */
+/** Stop the Canvas: state saved, devices closed, own sessions ended, files removed. */
 async function stopServer(server) {
   server.shuttingDown = true;
   clearInterval(server.pollTimer);
@@ -502,7 +502,7 @@ function respondError(response, error, { api = true } = {}) {
   }
   const status = error?.statusCode ?? 500;
   if (!api) {
-    // A lease or session refusal names its code (contract 6.3); other answers are as before.
+    // A lease or session refusal names its code; other answers are as before.
     if (error?.errorCode) {
       sendJson(response, status, { ok: false, error: error.message, error_code: error.errorCode });
       return;
@@ -900,7 +900,7 @@ function profileOf(server, entry) {
 
 /**
  * The stream profile of a device context: its focus profile combined with its Display menu
- * choice (QW-05); with no choice exactly the focus profile.
+ * choice; with no choice exactly the focus profile.
  */
 function streamProfile(server, context, focused, choice = context.displayChoice ?? null) {
   return profileVideo({
@@ -915,7 +915,7 @@ function contextOf(server, id) {
 }
 
 /**
- * A Display menu choice for a device (QW-04): kept on its context, and when it changed, the
+ * A Display menu choice for a device: kept on its context, and when it changed, the
  * stream is restarted with it through the focus plan (or the single device's own plan), which
  * allows one restart per RESTART_MIN_INTERVAL_MS. An unchanged choice (sent again when a page
  * reconnects) restarts nothing, unless the last restart did not apply it and none runs now:
@@ -1005,15 +1005,15 @@ function deviceSummary(server, entry) {
     attached_at: entry.attachedAt,
     // The profile the stream runs now (the fields above are the planned one).
     profile_applied: appliedProfileOf(server, entry, multipart),
-    // The Display menu choice of this device ({fps, size}, QW-05), null for none.
+    // The Display menu choice of this device ({fps, size}), null for none.
     display_choice: context?.displayChoice ? { ...context.displayChoice } : null,
-    // The host control lease and the bound session (contract 6.7); null before the device is live.
+    // The host control lease and the bound session; null before the device is live.
     lease: context?.lease ? leaseStatus(context) : null,
     session_stopped: context?.lease ? (refreshSession(context), sessionStoppedOf(context)) : false,
   };
 }
 
-/** The `device` key of /status in a workspace (contract 3.9). */
+/** The `device` key of /status in a workspace. */
 function deviceStatusFor(server, entry) {
   const summary = deviceSummary(server, entry);
   return {
@@ -1532,7 +1532,7 @@ async function restoreDevice(server, entry, { delays = RESTORE_DELAYS_MS, origin
   return entry.restoring;
 }
 
-/** An exception nobody caught: a device's own fails only that device (contract 3.8). */
+/** An exception nobody caught: a device's own fails only that device. */
 function handleUncaught(server, error) {
   const message = error?.message ?? String(error);
   const store = deviceScope.getStore();
@@ -1663,7 +1663,7 @@ async function pollTargets(server) {
   server.polling = true;
   try {
     // An iOS device whose Canvas session follows the daemon's events already knows whether
-    // its Simulator is booted: simctl is listed only for the others (CU-04, no timed spawn).
+    // its Simulator is booted: simctl is listed only for the others (no timed spawn).
     const known = new Map();
     for (const entry of entries) {
       const booted = entry.platform === "ios" ? daemonBootState(entry.context) : null;

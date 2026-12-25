@@ -1,4 +1,4 @@
-"""The observed graph: storage, ingestion, queries (§10.1, §10.3, §10.4).
+"""The observed graph: storage, ingestion, queries.
 
 Stored machine-level under ``~/.autonom/apps/<app_id>/atlas/graph.json``
 (0600, atomic writes) — the same knowledge home mobile-memory already uses.

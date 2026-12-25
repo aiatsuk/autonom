@@ -32,7 +32,7 @@ jobs:
           python-version: "3.11"
       - uses: actions/setup-node@v4
         with:
-          # import.meta.dirname in tests/browser-bridge.test.mjs needs >= 20.11.
+          # 22 is the minimum: tests/ws.test.mjs uses the global WebSocket.
           node-version: "22"
       - name: Tool gates
         # The suite shells out to openssl with no skip guard, and the lint is

@@ -18,7 +18,6 @@ from .contracts import (
     PROOF_VERDICTS,
     REPORT_SCHEMA,
     execution_status,
-    fresh_id,
     history_id,
     proof_verdict,
     stable_id,

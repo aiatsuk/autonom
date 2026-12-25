@@ -1,8 +1,8 @@
-"""AH-01 / AH-02 build side: the Android helper is built on first use.
+"""The Android helper is built on first use.
 
 Everything except `RealBuildTests` runs against the fake `javac` and `d8`
 (tests/fakes/fake_android_tools.py) in a temporary JDK and SDK layout, so
-what is asserted is the argv the tools really received. This Mac has a real
+what is asserted is the argv the tools really received. A Mac may have a real
 JDK and SDK (and ~/Library/Android/sdk is a discovery root), so every fake
 test clears JAVA_HOME, ANDROID_HOME and ANDROID_SDK_ROOT and points HOME at
 an empty directory, both in the process environment and in the environment
@@ -989,8 +989,8 @@ class LiveScriptTests(unittest.TestCase):
         self.assertEqual(live.button_labels(None), [])
 
     def test_the_about_labels_are_above_the_fold(self) -> None:
-        # the 2026-10-25 read of About emulated device on 1080x2400: 'Build
-        # number' below the fold, 'Android version' the clipped last row
+        # a read of About emulated device on 1080x2400: 'Build number' below
+        # the fold, 'Android version' the clipped last row
         about = {"nodes": [{"text": "Device name", "bounds": [63, 890, 366, 961]},
                            {"text": "Model", "bounds": [63, 1933, 210, 2004]},
                            {"text": "Android version", "bounds": [63, 2345, 432, 2337]}]}

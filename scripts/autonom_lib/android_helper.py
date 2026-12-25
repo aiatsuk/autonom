@@ -1,4 +1,4 @@
-"""Host client of the on-device Android helper, protocol 1 (AH-02..AH-07, AU-05).
+"""Host client of the on-device Android helper, protocol 1.
 
 The helper (``native/android/helper``, built on first use by
 ``android_helper_build``) runs on the device as the shell user and answers
@@ -34,7 +34,7 @@ Use lock (`use`)
     talking to the helper: a helper that does not answer hello within its
     timeout is stuck, not busy. It is stopped (a quit needs an answered
     hello, so the kill of its verified pid, then this record's forward) and
-    started once (AH-05).
+    started once.
 
     The lock lives in the state directory, while the helper's socket is the
     whole device's: another Autonom state directory (another
@@ -108,25 +108,23 @@ Requests (`request`, `Helper.call`)
     instead of starting a second helper. `request` holds the use lock from
     before its hello until its last reply, the retry included.
 
-    A start that fails after its launch, in any way (no hello within 5 s,
-    a refused hello, an adb failure or timeout, no forward port, a record
-    that cannot be written), ends what it launched and removes this record's
-    forward, so no helper is left holding UiAutomation that no record names;
-    a launched pid adb cannot check is not killed, and the record keeps it
-    (with its forward), so the next call checks it again before it starts
-    anything.
-    What it launched is the verified ``autonom-helper`` pids that `pidof`
-    did not show before the launch: a helper that was already running
-    (another Autonom state directory's, or one an earlier record lost) is
-    never killed by that cleanup. When such a helper holds the socket (the
-    new one exits with ``socket_in_use``), what its hello does decides:
-    with the expected build it is used; with another build or protocol,
-    answered at once, it is idle and is replaced as AH-03 asks (quit, its
-    verified pid killed only if it stays, the expected build launched
-    again; once per start); a hello that stays queued behind another call
-    until the start budget ends means it is busy, so it is left running and
-    the start raises `HelperBusy` (``helper_foreign_pids``), remembering
-    nothing.
+    A start that fails after its launch, in any way (no hello within 5 s, a
+    refused hello, an adb failure or timeout, no forward port, a record that
+    cannot be written), ends what it launched and removes this record's
+    forward, so no helper is left holding UiAutomation that no record names; a
+    launched pid adb cannot check is not killed, and the record keeps it (with
+    its forward), so the next call checks it again before it starts anything.
+    What it launched is the verified ``autonom-helper`` pids that `pidof` did
+    not show before the launch: a helper that was already running (another
+    Autonom state directory's, or one an earlier record lost) is never killed
+    by that cleanup. When such a helper holds the socket (the new one exits
+    with ``socket_in_use``), what its hello does decides: with the expected
+    build it is used; with another build or protocol, answered at once, it is
+    idle and is replaced (quit, its verified pid killed only if it stays, the
+    expected build launched again; once per start); a hello that stays queued
+    behind another call until the start budget ends means it is busy, so it is
+    left running and the start raises `HelperBusy` (``helper_foreign_pids``),
+    remembering nothing.
 
 Stop (`stop`; `session stop`, `ui helper stop`, before a uiautomator dump)
     Under the use lock: ``quit`` on the recorded port, then a ``kill`` of the
@@ -168,7 +166,7 @@ DEVICE_LOG = f"{DEVICE_DIR}/autonom-helper.log"
 DEX_PREFIX = "autonom-helper-"
 MIN_SDK = build_mod.MIN_API
 
-# Backend preference (AU-05): `--ui-backend`, then this variable, then the
+# Backend preference: `--ui-backend`, then this variable, then the
 # session's stored choice, then `auto`.
 BACKEND_ENV = "AUTONOM_ANDROID_UI_BACKEND"
 BACKENDS = ("auto", "helper", "uiautomator")
@@ -230,7 +228,7 @@ HINT_HELPER_FOREIGN = ("A helper this state directory did not start (another Aut
                        "call ends; it stops by itself 2 minutes after its last call, and "
                        "'autonom ui helper status' lists it under other_pids.")
 HINT_PREFERENCE = ("Use auto (the helper when it can serve the call), helper, or uiautomator "
-                   "(today's uiautomator dump and adb input).")
+                   "(uiautomator dump and adb input).")
 
 
 class HelperUnavailable(errors.AutonomError):
@@ -389,7 +387,7 @@ def _live_cleared(record: dict[str, Any], unchecked: int | None = None) -> dict[
     """The record without a running helper: only a remembered `unavailable`,
     and `unchecked`, a helper pid that `_cleanup_after_failure` could not
     check (adb could not tell whether it still runs), with this record's
-    port: it stays named (INV-3), and the next call checks it again."""
+    port: it stays named, and the next call checks it again."""
     kept = {"serial": record["serial"]}
     if record.get("unavailable"):
         kept["unavailable"] = record["unavailable"]
@@ -595,8 +593,8 @@ def _cmdline_is_helper(target: Any, pid: int) -> bool | None:
     the call timed out, the adb process could not run, or adb itself failed
     (a line of its output starting with ``error:`` or ``adb:``, such as
     "error: device offline"), or the failure says anything else. Unknown is
-    never taken for "not running" (INV-3: the record keeps naming a helper
-    this state directory started)."""
+    never taken for "not running" (the record keeps naming a helper this
+    state directory started)."""
     path = f"/proc/{int(pid)}/cmdline"
     try:
         code, output = _shell(target, "cat", path)
@@ -612,9 +610,9 @@ def _cmdline_is_helper(target: Any, pid: int) -> bool | None:
 
 
 def _kill_verified(target: Any, pid: Any) -> dict[str, Any]:
-    """`kill <pid>` only when that pid is still the helper (INV-2).
-    ``verification`` says why nothing was killed: ``not_running`` (the pid is
-    not the helper) or ``unreadable`` (adb could not tell, `_unverified`)."""
+    """`kill <pid>` only when that pid is still the helper. ``verification``
+    says why nothing was killed: ``not_running`` (the pid is not the helper)
+    or ``unreadable`` (adb could not tell, `_unverified`)."""
     if not isinstance(pid, int) or pid <= 0:
         return {"pid": None, "killed": False}
     verdict = _cmdline_is_helper(target, pid)
@@ -628,9 +626,8 @@ def _kill_verified(target: Any, pid: Any) -> dict[str, Any]:
 def _unverified(pid: int, what: str, *, kept: bool = True) -> errors.AutonomError:
     """``backend_failed`` for a helper pid adb could not check (a failed or
     timed-out `cat /proc/<pid>/cmdline`): nothing was killed and, for a
-    recorded pid (``kept``), the device record still names it (INV-3), so a
-    later call checks it again. ``what`` is the step that needed the
-    check."""
+    recorded pid (``kept``), the device record still names it, so a later
+    call checks it again. ``what`` is the step that needed the check."""
     return errors.AutonomError(
         errors.BACKEND_FAILED,
         f"adb could not tell whether pid {pid} is still the Android helper, so {what} "
@@ -835,7 +832,7 @@ def last_write() -> tuple[str, float] | None:
 
 
 def timeout_for(op: str, args: Mapping[str, Any] | None = None) -> float:
-    """The host timeout of `op`: the design's table, plus the gesture's own
+    """The host timeout of `op` from `TIMEOUTS_S`, plus the gesture's own
     duration for a long press or a swipe."""
     base = TIMEOUTS_S.get(op, DEFAULT_TIMEOUT_S)
     if op in ("long_press", "swipe") and args:
@@ -953,8 +950,8 @@ class Helper:
 
 
 def action_uncertain(exc: _Unanswered) -> errors.AutonomError:
-    """An input that reached the helper's socket and was not acknowledged
-    (AH-06): it may have happened, and it is never sent again."""
+    """An input that reached the helper's socket and was not acknowledged:
+    it may have happened, and it is never sent again."""
     return errors.AutonomError(
         errors.UI_ACTION_UNCERTAIN,
         f"the {exc.op} was written to the Android helper and not acknowledged "
@@ -1151,7 +1148,7 @@ def _ensure_on_device(target: Any, built: Any, *, force: bool,
                 # The use lock is held and no other state directory forwards
                 # to the helper, so nobody else is talking to it: a helper
                 # that does not answer hello in time is stuck. It is
-                # stopped, then started once (AH-05).
+                # stopped, then started once.
                 _end_stuck(target, record, env)
             else:
                 _retire(target, record, outcome)
@@ -1160,7 +1157,7 @@ def _ensure_on_device(target: Any, built: Any, *, force: bool,
             # (`_cleanup_after_failure`). It is checked again (and ended
             # when it is still the helper) before anything is started, so
             # no second helper starts beside it and the record keeps naming
-            # it while adb cannot tell (INV-3).
+            # it while adb cannot tell.
             _end_unchecked(target, record, env)
         return _start(target, record, built, replaced=replaced, env=env)
 
@@ -1210,10 +1207,10 @@ def _retire(target: Any, record: dict[str, Any], outcome: _Hello) -> None:
 
     When adb cannot tell whether that pid is still the helper, nothing is
     killed and `_unverified` is raised before anything is started: the
-    record is left as it is (a recorded pid stays named, INV-3), and no
-    second helper is started beside one that may still hold UiAutomation.
-    During a start that helper ran before the launch (it is not this
-    record's), so the start then ends as any failed start does."""
+    record is left as it is (a recorded pid stays named), and no second
+    helper is started beside one that may still hold UiAutomation. During
+    a start that helper ran before the launch (it is not this record's),
+    so the start then ends as any failed start does."""
     pid = outcome.reply.get("pid")
     if not isinstance(pid, int):
         pid = record.get("pid")
@@ -1236,10 +1233,10 @@ def _retire(target: Any, record: dict[str, Any], outcome: _Hello) -> None:
 
 def _end_unchecked(target: Any, record: dict[str, Any], env: Mapping[str, str] | None) -> None:
     """The recorded pid that a failed start could not check, with no port
-    left to reach it: killed when it is still the helper (INV-2), then
-    dropped from the record. When adb still cannot tell, nothing is killed,
-    the record keeps the pid (INV-3) and `_unverified` is raised, so nothing
-    is started beside it."""
+    left to reach it: killed when it is still the helper, then dropped from
+    the record. When adb still cannot tell, nothing is killed, the record
+    keeps the pid and `_unverified` is raised, so nothing is started beside
+    it."""
     killed = _kill_verified(target, record.get("pid"))
     if killed.get("verification") == "unreadable":
         raise _unverified(killed["pid"], "starting the helper")
@@ -1250,12 +1247,12 @@ def _end_unchecked(target: Any, record: dict[str, Any], env: Mapping[str, str] |
 def _end_stuck(target: Any, record: dict[str, Any], env: Mapping[str, str] | None) -> None:
     """Stop a recorded helper that did not answer hello while the use lock
     was held (stuck): a quit needs an answered hello, so its recorded pid is
-    killed when it is still the helper (INV-2), and this record's forward is
-    removed when listed. The record keeps neither.
+    killed when it is still the helper, and this record's forward is removed
+    when listed. The record keeps neither.
 
     When adb cannot tell whether the recorded pid is still the helper,
     nothing is killed or removed, the record is left as it is (it still
-    names the pid, INV-3) and `_unverified` is raised: no second helper is
+    names the pid) and `_unverified` is raised: no second helper is
     started beside one that may still hold UiAutomation, and the call fails
     or falls back as for a helper that cannot be reached."""
     outcome = _kill_verified(target, record.get("pid"))
@@ -1273,8 +1270,8 @@ def _cleanup_after_failure(target: Any, record: dict[str, Any], pid: Any,
                            ) -> tuple[list[int], int | None]:
     """After a start (or a recorded helper's hello) that did not end ready:
     the helper of the attempt is killed while it is still `autonom-helper`
-    (INV-2) and this record's forward removed, so nothing of the attempt
-    holds UiAutomation or a host port.
+    and this record's forward removed, so nothing of the attempt holds
+    UiAutomation or a host port.
 
     That helper is ``pid`` when its hello named it; else, during a start,
     every pid `pidof` shows now that it did not show before the launch
@@ -1285,7 +1282,7 @@ def _cleanup_after_failure(target: Any, record: dict[str, Any], pid: Any,
     report, and the first helper pid adb could not check (None when every
     check answered): it is not killed, this record's forward is not
     removed, and the caller keeps both in the record (`_live_cleared`), so
-    the record still names it (INV-3) and the next call checks it again."""
+    the record still names it and the next call checks it again."""
     survivors: list[int] = []
     if isinstance(pid, int):
         candidates = [] if before is not None and pid in before else [pid]
@@ -1320,8 +1317,8 @@ def _abandon_start(target: Any, record: dict[str, Any], env: Mapping[str, str] |
     (the verified helper pids that were not running before the launch,
     ``before``; this record's forward), and the record keeps no pid or port
     of it, except a helper pid adb could not check (with this record's
-    port), which it keeps naming (INV-3). Nothing is remembered (the cause
-    may pass). A failure here is not reported: the first one is."""
+    port), which it keeps naming. Nothing is remembered (the cause may
+    pass). A failure here is not reported: the first one is."""
     unchecked = None
     try:
         _survivors, unchecked = _cleanup_after_failure(target, record, None, before, env)
@@ -1354,8 +1351,8 @@ def _start(target: Any, record: dict[str, Any], built: Any, *, replaced: bool,
     # never ends them, only what its own launch added.
     before = frozenset(_helper_pids(target))
     # From the launch on, a helper may run that holds UiAutomation: every way
-    # out that does not end ready ends it again (INV-3), so no helper is left
-    # that no record names and `stop` could not reach.
+    # out that does not end ready ends it again, so no helper is left that no
+    # record names and `stop` could not reach.
     try:
         return _launch_and_greet(target, record, build, dex_device, before,
                                  replaced=replaced, env=env)
@@ -1371,18 +1368,18 @@ def _launch_and_greet(target: Any, record: dict[str, Any], build: str, dex_devic
     """Launch the helper and poll hello for up to `START_BUDGET_S`.
     ``before``: the helper pids `pidof` showed before the launch.
 
-    A helper that was running before the launch and holds the socket (the
-    new one then exits with ``socket_in_use``) is used when it answers with
-    the expected build. One that answers hello at once with another build
-    or protocol is idle (a helper in a call leaves hello queued), so it is
-    replaced as AH-03 asks, whoever started it: quit on its own connection,
-    its verified pid killed only when it is still there after the quit, and
-    the expected build launched again with a fresh start budget. That
-    happens once per start (AH-05): a second helper of another build on the
-    socket ends the start as unavailable. A hello that stays queued behind
-    another call until the start budget ends means that helper is busy: it
-    is not stopped, what the launch added is ended and `HelperBusy`
-    (``helper_foreign_pids``) is raised, nothing remembered."""
+    A helper that was running before the launch and holds the socket (the new
+    one then exits with ``socket_in_use``) is used when it answers with the
+    expected build. One that answers hello at once with another build or
+    protocol is idle (a helper in a call leaves hello queued), so it is
+    replaced, whoever started it: quit on its own connection, its verified pid
+    killed only when it is still there after the quit, and the expected build
+    launched again with a fresh start budget. That happens once per start: a
+    second helper of another build on the socket ends the start as unavailable.
+    A hello that stays queued behind another call until the start budget ends
+    means that helper is busy: it is not stopped, what the launch added is
+    ended and `HelperBusy` (``helper_foreign_pids``) is raised, nothing
+    remembered."""
     serial = target.target_id
     _launch(target, dex_device, build)
     port = record.get("port")
@@ -1411,9 +1408,9 @@ def _launch_and_greet(target: Any, record: dict[str, Any], build: str, dex_devic
             continue
         if last.state == "other_build":
             # Another helper of another build holds the socket after the
-            # first was replaced: no second replacement (AH-05). What our
-            # launches added is ended as after a start timeout (that helper
-            # too, when one of them is it); one that ran before is left.
+            # first was replaced: no second replacement. What our launches
+            # added is ended as after a start timeout (that helper too,
+            # when one of them is it); one that ran before is left.
             if last.connection is not None:
                 last.connection.close()
             _survivors, unchecked = _cleanup_after_failure(target, record, None, before, env)
@@ -1515,16 +1512,16 @@ def request(target: Any, op: str, *, force: bool = False, timeout: float | None 
 def restart(target: Any, pid: Any, *, env: Mapping[str, str] | None = None) -> dict[str, Any]:
     """End the helper that did not answer, without asking it. `pid` is that
     helper's own (from its hello). It is killed only while the device record
-    still names it (and `/proc/<pid>/cmdline` is still the helper, INV-2):
-    a record that names another pid, or none, means another caller stopped
+    still names it (and `/proc/<pid>/cmdline` is still the helper): a
+    record that names another pid, or none, means another caller stopped
     or replaced that helper meanwhile, and the helper the record names now
     may be serving that caller, so nothing is killed (``skipped``). The
     forward stays for the next start to reuse; the next `ensure` starts a
     helper only when none answers. Runs under the use lock (`request`
     already holds it). When adb cannot tell whether `pid` is still the
-    helper, nothing is killed, the record keeps the pid (INV-3) and
-    `_unverified` is raised, so `request` gives up on the helper
-    (`HelperUnavailable`: auto falls back) instead of starting another."""
+    helper, nothing is killed, the record keeps the pid and `_unverified`
+    is raised, so `request` gives up on the helper (`HelperUnavailable`:
+    auto falls back) instead of starting another."""
     serial = target.target_id
     if not isinstance(pid, int) or pid <= 0:
         return {"pid": None, "killed": False, "skipped": "pid_unknown"}
@@ -1547,7 +1544,7 @@ def restart(target: Any, pid: Any, *, env: Mapping[str, str] | None = None) -> d
 
 def stop(target: Any, *, env: Mapping[str, str] | None = None,
          use_wait: float | None = None) -> dict[str, Any]:
-    """Stop the recorded helper of `target` (AH-07): quit, then a kill of the
+    """Stop the recorded helper of `target`: quit, then a kill of the
     recorded pid only while it is still `autonom-helper`, then the recorded
     forward only (`forward --remove tcp:<port>`). No record: no device call.
 
@@ -1562,7 +1559,7 @@ def stop(target: Any, *, env: Mapping[str, str] | None = None,
 
     When adb cannot tell whether that pid is still the helper (after a quit
     that it did not see end, or for a helper that did not answer), nothing
-    is killed and no forward removed, the record keeps the pid (INV-3) and
+    is killed and no forward removed, the record keeps the pid and
     `_unverified` (``backend_failed``) is raised: `ui helper stop` and
     `session stop` report the failure, and a uiautomator read goes ahead as
     after any failed stop."""
@@ -1627,8 +1624,8 @@ def stop(target: Any, *, env: Mapping[str, str] | None = None,
 
 def status(target: Any, *, env: Mapping[str, str] | None = None,
            use_wait: float | None = None) -> dict[str, Any]:
-    """Whether a helper runs on `target` (AH-07): `running`, `build`, `pid`,
-    `port`, `idle_ms` (since this host's last hello before this one) and
+    """Whether a helper runs on `target`: `running`, `build`, `pid`, `port`,
+    `idle_ms` (since this host's last hello before this one) and
     `idle_limit_ms`; `other_pids` lists `autonom-helper` processes this
     state directory did not start, `unavailable` a remembered failure. It
     never starts a helper; its own hello restarts the helper's idle clock.

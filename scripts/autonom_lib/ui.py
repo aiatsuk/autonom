@@ -2,8 +2,8 @@
 
 The compact node is the most important contract in Autonom: an iOS node and an
 Android node must be indistinguishable in shape, which is what lets one skill
-body drive both platforms (C-03). Parsing and actuation live in `ui_android.py`
-and `ui_ios.py`; selection lives in `selector.py`. This module only routes.
+body drive both platforms. Parsing and actuation live in `ui_android.py` and
+`ui_ios.py`; selection lives in `selector.py`. This module only routes.
 """
 from __future__ import annotations
 
@@ -15,14 +15,6 @@ from typing import Any, Callable, Mapping
 from . import errors, selector, ui_android
 from .platform import ANDROID, IOS, Target
 
-# Re-exported for callers that predate the platform split.
-from .ui_android import compact_node, is_meaningful, role_for_class  # noqa: F401
-
-COMPACT_FIELDS = (
-    "ref", "role", "text", "desc", "resource_id", "class", "package", "bounds",
-    "clickable", "enabled", "focusable", "focused", "scrollable", "selected",
-    "checked", "depth", "parent",
-)
 
 
 def annotate_parents(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -179,10 +171,10 @@ def center_of(node: dict[str, Any], *,
     one entirely outside an explicit ``viewport``.
 
     A node *with* area outside the screen is deliberately left to the tap
-    guard (INV-06): when a whole tree is off by the display scale, every
-    node sits outside the screen and ``coordinate_space_mismatch`` is the
-    diagnosis that helps. ``snapshot`` still marks such a node
-    ``visible: false``, and flows never select it.
+    guard: when a whole tree is off by the display scale, every node sits
+    outside the screen and ``coordinate_space_mismatch`` is the diagnosis
+    that helps. ``snapshot`` still marks such a node ``visible: false``,
+    and flows never select it.
     """
     bounds = node.get("bounds")
     if not bounds or len(bounds) != 4:
@@ -272,7 +264,7 @@ def select_for_action(
       with the scroll hint;
     - the node has real area outside the screen: returned, and its centre
       meets the tap guard, which answers ``coordinate_space_mismatch`` — the
-      right diagnosis when a whole tree is off by the display scale (INV-06).
+      right diagnosis when a whole tree is off by the display scale.
     """
     node, matched = resolve_match(nodes, fields, mode=mode, case_sensitive=case_sensitive,
                                   index=index)
@@ -355,7 +347,7 @@ def _ios():
 _LAST_SNAPSHOT = threading.local()
 # The raw read behind that snapshot (the UI Automator XML, the idb payload),
 # so the compact tree `ui tree` prints can be built from the same read
-# without asking the device again (the diff baseline of observe, AL-11).
+# without asking the device again (the diff baseline of observe).
 _LAST_PAYLOAD = threading.local()
 
 
@@ -468,7 +460,7 @@ def last_payload(target: Target) -> Any:
 # among the thread's inputs, its target, and the read of that target held at
 # that moment (``last_snapshot`` and its raw read). Set after every guard,
 # right before the input goes out, so the read is one made before the input
-# (observe's baseline, AL-11), whatever the command does after it.
+# (observe's baseline), whatever the command does after it.
 _AT_INPUT = threading.local()
 
 
@@ -547,8 +539,8 @@ def tree_signature(nodes: list[dict[str, Any]]) -> tuple:
 def _asks_quiet(target: Target | None, timeout_ms: int,
                 snapshot_fn: Callable[[], list[dict[str, Any]]] | None,
                 quiet_signal: bool | None) -> bool:
-    """Does `settle` ask idb for the quiet signal first (AL-08)? Only for an
-    iOS target on the idb route with a budget to send (idb reads 0 s as "no
+    """Does `settle` ask idb for the quiet signal first? Only for an iOS
+    target on the idb route with a budget to send (idb reads 0 s as "no
     limit"), and only when the caller reads through the default snapshot or
     asked for the signal explicitly."""
     if quiet_signal is False or target is None or target.platform != IOS:
@@ -567,10 +559,10 @@ METHOD_QUIET_STREAM = "quiet-stream"
 def _asks_helper(target: Target | None, timeout_ms: int, quiet_ms: int,
                  snapshot_fn: Callable[[], list[dict[str, Any]]] | None,
                  quiet_signal: bool | None) -> bool:
-    """Does `settle` let the Android helper wait for quiet (AU-03)? Under
-    the same conditions as idb's quiet signal on iOS, for an Android target
-    whose reads go to the helper, and for a quiet window one helper request
-    can wait for (at most ``HELPER_MAX_WAIT_MS``; a longer one is polled)."""
+    """Does `settle` let the Android helper wait for quiet? Under the same
+    conditions as idb's quiet signal on iOS, for an Android target whose
+    reads go to the helper, and for a quiet window one helper request can
+    wait for (at most ``HELPER_MAX_WAIT_MS``; a longer one is polled)."""
     if quiet_signal is False or target is None or target.platform != ANDROID:
         return False
     if timeout_ms <= 0 or (snapshot_fn is not None and quiet_signal is not True):
@@ -593,28 +585,27 @@ def settle(
 ) -> dict[str, Any]:
     """Wait until the screen stops changing, bounded by `timeout_ms`.
 
-    On the iOS idb route (AL-08) idb is asked first whether the frontmost
-    app goes quiet within the budget (`idb ui quiet`), and the tree is then
-    read exactly once: ``method: "idb-quiet"`` (``"quiet-stream"`` when the
-    device daemon answered from its open quiet stream), ``snapshots: 1``, and
+    On the iOS idb route idb is asked first whether the frontmost app goes
+    quiet within the budget (`idb ui quiet`), and the tree is then read
+    exactly once: ``method: "idb-quiet"`` (``"quiet-stream"`` when the device
+    daemon answered from its open quiet stream), ``snapshots: 1``, and
     ``settled`` is idb's answer — false, with the read made, when idb still
     saw the app busy or settling at the deadline (``quiet_state`` and
     ``busy_signals`` say what it saw). A dead companion is pruned and idb
-    asked once more (AL-04) with only what is left of the budget, and not
-    at all when nothing is left. When this idb has no such command or
-    the call fails, the tree is polled as below within what is left of the
-    budget: ``method: "poll"`` and ``quiet_fallback`` (``code``, ``error``).
-    On Android, when the on-device helper serves the reads (AU-03), the
-    helper waits for ``quiet_ms`` without accessibility events (at most
-    `timeout_ms`) and the tree is read in that one request:
-    ``method: "helper"``, ``snapshots: 1``, ``settled`` the helper's answer,
-    ``settle_ms`` and, when not settled, ``busy`` (what kept it busy). A
-    budget above what one helper request waits (60 s) is spent over several
-    such reads, until one is settled (``snapshots`` counts them); a quiet
-    window above it is polled. When the read fell back to uiautomator, the
-    tree is polled as below within what is left of the budget
-    (``quiet_fallback``), starting from the uiautomator read the fallback
-    already made. uiautomator, the
+    asked once more with only what is left of the budget, and not at all
+    when nothing is left. When this idb has no such command or the call
+    fails, the tree is polled as below within what is left of the budget:
+    ``method: "poll"`` and ``quiet_fallback`` (``code``, ``error``). On
+    Android, when the on-device helper serves the reads, the helper waits
+    for ``quiet_ms`` without accessibility events (at most `timeout_ms`) and
+    the tree is read in that one request: ``method: "helper"``, ``snapshots:
+    1``, ``settled`` the helper's answer, ``settle_ms`` and, when not
+    settled, ``busy`` (what kept it busy). A budget above what one helper
+    request waits (60 s) is spent over several such reads, until one is
+    settled (``snapshots`` counts them); a quiet window above it is polled.
+    When the read fell back to uiautomator, the tree is polled as below
+    within what is left of the budget (``quiet_fallback``), starting from
+    the uiautomator read the fallback already made. uiautomator, the
     XCUITest route and a zero budget always poll. The quiet signal (and the
     helper's) is used when the caller reads through the default ``snapshot``
     (``ui wait --settled``, observe); a caller with its own `snapshot_fn`
@@ -651,7 +642,7 @@ def settle(
     if _asks_quiet(target, timeout_ms, snapshot_fn, quiet_signal):
         try:
             # a retry after a dead companion sends only what is left before
-            # this deadline, so the budget holds (RISK-012)
+            # this deadline, so the budget holds
             answer = _ios().wait_quiet(target, timeout_ms, quiet_ms, clock=clock,
                                        deadline=deadline)
         except errors.AutonomError as exc:
@@ -663,7 +654,7 @@ def settle(
             take()
             now = clock()
             quiet = bool(answer.get("quiet"))
-            # the device daemon answers from its open quiet stream (ID-10)
+            # the device daemon answers from its open quiet stream
             method = (METHOD_QUIET_STREAM if answer.get("transport") == "daemon"
                       else METHOD_IDB_QUIET)
             result: dict[str, Any] = {
@@ -987,7 +978,7 @@ def outline(nodes: list[dict[str, Any]], *, interactable_only: bool = False) -> 
 
 def screen_size(target: Target) -> tuple[int, int] | None:
     """One lookup of the screen size as input coordinates see it now. On
-    Android always today's `wm size` and rotation sources, whatever the ui
+    Android always the `wm size` and rotation sources, whatever the ui
     backend: callers outside the ui verbs ask it (Mobile Canvas polls it
     with its status, a Canvas recording on an emulator sizes itself with
     it, the Flow engine caches it once per run), and none of them may start
@@ -1002,9 +993,9 @@ def screen_size(target: Target) -> tuple[int, int] | None:
 
 
 def _guard_lookup(target: Target) -> tuple[int, int] | None:
-    """The coordinate guard's one lookup (AU-04): on Android the helper's
-    display info when the helper serves ``target`` (the input after the
-    guard goes to it as well), else `wm size` and the rotation sources;
+    """The coordinate guard's one lookup: on Android the helper's display
+    info when the helper serves ``target`` (the input after the guard
+    goes to it as well), else `wm size` and the rotation sources;
     elsewhere ``screen_size``."""
     if target.platform == ANDROID:
         return ui_android.lookup_screen_size(target)
@@ -1016,7 +1007,7 @@ def tree_screen(target: Target) -> tuple[int, int] | None:
     read of this command carried, else one lookup (``screen_size``: `wm
     size` and the rotation sources, so a read uiautomator served never
     starts the helper for its size); either way recorded as the target's
-    geometry, so a later guard needs no lookup (AU-04)."""
+    geometry, so a later guard needs no lookup."""
     held = ui_android.last_helper_read(target)
     found = ui_android._display_size((held or {}).get("display"))  # noqa: SLF001
     if found:
@@ -1036,15 +1027,14 @@ def helper_read(target: Target) -> dict[str, Any] | None:
 
 
 def read_settled(target: Target) -> dict[str, Any]:
-    """The reply keys of this thread's latest read of ``target`` (AU-01):
+    """The reply keys of this thread's latest read of ``target``:
     ``settled`` and ``settle_ms`` when the Android helper served it. The
     helper reads after 500 ms without accessibility events, at most
     2000 ms, and a screen that never got there is still read, with
     ``settled: false``. Empty when uiautomator or iOS served the read: the
-    explicit uiautomator opt-out keeps today's reply (ODA-001), and an auto
-    fall-back read reports what it knows, its ``ui_backend`` and
-    ``fallback_reason``, as uiautomator says nothing of how long it
-    waited."""
+    explicit uiautomator opt-out reports neither, and an auto fall-back
+    read reports what it knows, its ``ui_backend`` and ``fallback_reason``,
+    as uiautomator says nothing of how long it waited."""
     held = helper_read(target)
     if held is None:
         return {}
@@ -1053,11 +1043,10 @@ def read_settled(target: Target) -> dict[str, Any]:
 
 def read_signals(target: Target) -> dict[str, Any]:
     """``{"signals": {"keyboard", "dialog"}}`` of this thread's latest read
-    of ``target`` (AS-01, AS-02; ``ui_android.read_signals``): Android
-    reads the helper served, and auto fall-back reads (``keyboard`` null).
-    Empty on iOS, for a read under the explicit uiautomator choice (today's
-    reply, DEC-018) and when nothing was read. Reporting only, no device
-    call."""
+    of ``target`` (``ui_android.read_signals``): Android reads the helper
+    served, and auto fall-back reads (``keyboard`` null). Empty on iOS, for
+    a read under the explicit uiautomator choice (its reply has no signals)
+    and when nothing was read. Reporting only, no device call."""
     if target.platform != ANDROID:
         return {}
     found = ui_android.read_signals(target)
@@ -1091,10 +1080,10 @@ def _idb_screen_size(target: Target) -> tuple[int, int] | None:
     root frame of that read; without a usable one the screen is measured
     another way. The read is held as this thread's last snapshot of
     ``target``, as ``snapshot`` holds one, so the command that made it does
-    not read again: a later guard takes the size from it (AL-01), and the
-    screen before the input is the baseline observe compares the screen
-    after it with (AL-11). The XCUITest route asks its runner for the
-    geometry, not for a tree, and keeps `ui_ios.screen_size` as it is."""
+    not read again: a later guard takes the size from it, and the screen
+    before the input is the baseline observe compares the screen after it
+    with. The XCUITest route asks its runner for the geometry, not for a
+    tree, and keeps `ui_ios.screen_size` as it is."""
     from . import ios_geometry, ios_idb
 
     ios = _ios()
@@ -1122,12 +1111,11 @@ def _idb_screen_size(target: Target) -> tuple[int, int] | None:
 # (--ui-backend, AUTONOM_IOS_HID, AXe fallback), so a payload can say which
 # one ran. Callers that ignore the return value are unaffected.
 # `ui_ios.last_backend()` reports the same.
-ANDROID_BACKEND = "adb"
 
 # The Android helper's reply to this thread's latest input: the number of
 # that input among the thread's inputs (``inputs_sent``), its target, the
 # reply (with the settle block and, when the input was observed, the screen
-# it led to: AU-03) and when (``time.monotonic()``) the input ended (its
+# it led to) and when (``time.monotonic()``) the input ended (its
 # request written, then its gesture). Observe takes the screen from it
 # instead of reading, and counts its budget from that moment.
 _INPUT_REPLY = threading.local()
@@ -1135,9 +1123,9 @@ _INPUT_REPLY = threading.local()
 
 def observe_inputs(target: Target, timeout_ms: int | None,
                    quiet_ms: int = ui_android.READ_QUIET_MS) -> None:
-    """This command observes its inputs to ``target`` (AL-11): on Android
-    through the helper, each comes back with its settled screen in the same
-    round trip. ``timeout_ms`` None ends that. No device call."""
+    """This command observes its inputs to ``target``: on Android through
+    the helper, each comes back with its settled screen in the same round
+    trip. ``timeout_ms`` None ends that. No device call."""
     if target.platform == ANDROID:
         ui_android.observe_inputs(target, timeout_ms, quiet_ms)
 
@@ -1254,7 +1242,7 @@ def fill(target: Target, text: str, node: Mapping[str, Any], *, tap: bool,
          relocate: Callable[[list[dict[str, Any]]], Mapping[str, Any] | None] | None = None,
          ) -> tuple[str, dict[str, Any]]:
     """Replace the whole text of the editable field ``node`` (from this
-    command's read) with ``text`` (AT-02); Android only (iOS:
+    command's read) with ``text``; Android only (iOS:
     ``unsupported_on_platform``). ``tap``: focus the field with a tap at its
     centre first (a selector named it); else it has focus already.
 
@@ -1337,8 +1325,8 @@ def _relocated_bounds(reply: Mapping[str, Any],
 
 def press_key(target: Target, key: str) -> str:
     if target.platform == ANDROID:
-        # AT-03/ODA-004: checked (a bare name gets KEYCODE_) before the
-        # pre-test guard and any device call, whoever sends the key
+        # checked (a bare name gets KEYCODE_) before the pre-test guard
+        # and any device call, whoever sends the key
         key = ui_android.android_key(key)
     _pretest_guard("key", target)
     _sending(target)
@@ -1391,17 +1379,17 @@ def gesture(target: Target, name: str, **kwargs: Any) -> None:
 
 def _guard_point(target: Target, x: int, y: int,
                  *, screen: tuple[int, int] | None = None) -> None:
-    """INV-06 — refuse a point outside the screen rather than tapping blind."""
+    """Refuse a point outside the screen rather than tapping blind."""
     _guard_points(target, ((x, y),), screen=screen)
 
 
 def _guard_points(target: Target, points: tuple[tuple[int, int], ...],
                   *, screen: tuple[int, int] | None = None) -> None:
-    """INV-06 — refuse a point outside the screen rather than tapping blind.
+    """Refuse a point outside the screen rather than tapping blind.
 
     A point/pixel mix-up on Retina simulators produces coordinates ~3x too
     large. Dispatching them would 'succeed' while landing nowhere, so the agent
-    would report a defect that does not exist (RISK-005).
+    would report a defect that does not exist.
 
     Where the size comes from, first hit wins:
 
@@ -1411,19 +1399,19 @@ def _guard_points(target: Target, points: tuple[tuple[int, int], ...],
        root frame of the tree this thread just read (a selector tap's own
        read), else the geometry recorded for the target (``ui tree``, an
        earlier lookup); on iOS a lookup is a whole accessibility dump, so
-       this is what keeps a tap at one read (AL-01). On Android (AU-04),
-       on both backends, the size of the read this command made (a
-       selector tap's own read: the helper read's display, or the root of
-       the uiautomator dump), else the geometry recorded by the latest read
-       of this invocation or of the session that owns the target (a helper
-       read, or the ``screen`` ``ui tree`` reported). A point refused on
-       such a size is decided again on one fresh lookup, so a stale size (a
-       rotation, another app) or a dump root smaller than the display (a
-       dialog) never refuses a valid point (INV-2). A size an earlier
-       command left in the session accepts a point only when the point
-       fits both that size and its transpose: the device may have turned
-       since, and a point off the turned screen must not be sent; any
-       other point is decided on one fresh lookup too;
+       this is what keeps a tap at one read. On Android, on both backends,
+       the size of the read this command made (a selector tap's own read:
+       the helper read's display, or the root of the uiautomator dump),
+       else the geometry recorded by the latest read of this invocation or
+       of the session that owns the target (a helper read, or the
+       ``screen`` ``ui tree`` reported). A point refused on such a size is
+       decided again on one fresh lookup, so a stale size (a rotation,
+       another app) or a dump root smaller than the display (a dialog)
+       never refuses a valid point. A size an earlier command left in the
+       session accepts a point only when the point fits both that size and
+       its transpose: the device may have turned since, and a point off the
+       turned screen must not be sent; any other point is decided on one
+       fresh lookup too;
     3. one lookup (``_guard_lookup``): on Android the helper's display
        info when the helper serves the target, else `wm size` and the
        rotation sources; on the XCUITest route the runner, which reports
@@ -1527,9 +1515,6 @@ def screen_from_nodes(nodes: list[dict[str, Any]]) -> tuple[int, int] | None:
 
 
 _TEXT_ROLES = ("textfield", "searchfield", "textview", "edittext", "textarea", "securetextfield")
-# Android classes that take typed text; one list, shared with the parser that
-# sets the compact node's `editable`.
-_EDITABLE_CLASSES = ui_android.EDITABLE_CLASSES
 
 
 def is_editable(node: Mapping[str, Any]) -> bool:

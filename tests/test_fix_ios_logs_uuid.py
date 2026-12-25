@@ -1,12 +1,12 @@
 """iOS log records of a reinstalled app, matched by binary UUID — and the
 process checks that took a writer under a non-ASCII home for a stranger.
 
-Found live (iOS 26.5 simulator, Xcode 27), after the fix round:
+Seen with Flutter apps (iOS 26.5 simulator, Xcode 27):
 
 1. After the same build was uninstalled and installed again (`session clear
    --strategy reinstall`, or by hand), the unified log kept naming the
    FIRST container the binary's UUID had been seen at: the app ran from
-   `.../BBBBBBBB-.../Runner-1.0.app/Runner` while all 817 of its records
+   `.../BBBBBBBB-.../Runner-1.0.app/Runner` while every record
    said `.../AAAAAAAA-.../Runner-1.0.app/Runner`, a deleted directory.
    The predicate `processImagePath BEGINSWITH "<current bundle>/"` matched
    none of them: `--log-stream` wrote 0 bytes and `logs tail --package`
@@ -20,7 +20,7 @@ Found live (iOS 26.5 simulator, Xcode 27), after the fix round:
    session under a non-ASCII AUTONOM_HOME read as `pid_reused` and was left
    running, and `stop_log_writer` dropped its registry row, so `cleanup
    --all` lost it too.
-3. A registry row written by the round-1 tree records the plain stream path
+3. A registry row written by an older version records the plain stream path
    as its signature, which `tail -f <stream>` carries as well.
 
 Hermetic: synthetic Mach-O bytes, the fakes, a temp AUTONOM_HOME. The only
@@ -1045,7 +1045,7 @@ class CliFollowTests(_Cli):
         return record_line(f"{self.first}/Runner", "old build", uuid=NEXT_BUILD)
 
     def test_live_follow_keeps_only_the_apps_records(self) -> None:
-        """C: no session stream, so a live `log stream` (the fake prints
+        """No session stream, so a live `log stream` (the fake prints
         every record the executable predicate would admit)."""
         code, lines = self.cli_stream("logs", "follow", "--source", "device", "--package",
                                       BUNDLE, "--max-seconds", "10")
@@ -1064,7 +1064,7 @@ class CliFollowTests(_Cli):
         self.assertNotIn("image_uuids", self.eof(lines))
 
     def test_session_stream_follow_uses_the_uuids_the_session_recorded(self) -> None:
-        """B: the session's stream started on an earlier build (recorded
+        """The session's stream started on an earlier build (recorded
         UUID), and the app has since been replaced by another build: both
         builds' records are the app's, the other `Runner`'s are not."""
         record = session.start_session(str(FAKE_SIMCTL), platform="ios", target_id=UDID,
@@ -1093,7 +1093,7 @@ class CliFollowTests(_Cli):
         return record
 
     def test_replay_matches_the_recorded_identity(self) -> None:
-        """A: the session's own app, by the UUIDs its stream recorded — no
+        """The session's own app, by the UUIDs its stream recorded — no
         device asked, the app is gone."""
         record = self.past_session(BUNDLE, [APP_ARM64, NEXT_BUILD])
         shutil.rmtree(self.bundle.parent)
@@ -1106,7 +1106,7 @@ class CliFollowTests(_Cli):
         self.assertEqual(self.eof(lines)["image_uuids"], sorted({APP_ARM64, NEXT_BUILD}))
 
     def test_replay_of_another_package_resolves_its_installed_binary(self) -> None:
-        """A: the recording is another app's; this package's identity comes
+        """The recording is another app's; this package's identity comes
         from its installed binary, never from that app's recorded one."""
         record = self.past_session(OTHER_BUNDLE, [OTHER_APP])
         code, lines = self.cli_stream("logs", "follow", "--source", "device", "--session-id",
@@ -1145,7 +1145,7 @@ class CliSessionStreamDefaultTests(_Cli):
         self.assertEqual(self.eof(lines)["image_uuids"], sorted({APP_X86_64, APP_ARM64}))
 
     def test_default_follow_reads_the_stream_as_the_sessions_app(self) -> None:
-        """The reviewer's repro: a current session, [theirs, mine]."""
+        """A current session, [theirs, mine]."""
         self.current_session()
         self.assert_only_mine(self.follow())
 
@@ -1276,7 +1276,7 @@ class CliSessionStreamDefaultTests(_Cli):
         self.assertEqual(self.followed(lines), ["flutter: theirs", "flutter: mine"])
 
 
-# --- 5. ps under a non-ASCII home, and round-1 registry rows ----------------------------
+# --- 5. ps under a non-ASCII home, and older registry rows ------------------------------
 
 
 class _Processes(EnvSandboxMixin, unittest.TestCase):

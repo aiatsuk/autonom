@@ -1,9 +1,9 @@
 """``when:`` clause evaluation — platform / visible / notVisible / envEquals.
 
-AND semantics only (research §7.12): every stated condition must hold, or the
-step is skipped with a reason naming the first condition that did not. The
-snapshot is provided by the caller so this module never touches a device —
-and so a clause with no UI conditions costs no accessibility dump at all.
+AND semantics only: every stated condition must hold, or the step is skipped
+with a reason naming the first condition that did not. The snapshot is
+provided by the caller so this module never touches a device — and so a
+clause with no UI conditions costs no accessibility dump at all.
 """
 from __future__ import annotations
 

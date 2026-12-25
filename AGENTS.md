@@ -53,25 +53,22 @@ Helpers and validation live in `scripts/` and `tests/`.
 
 Full docs: `README.md`, `docs/ARCHITECTURE.md`, `docs/USAGE.md`, `docs/INSTALL.md`.
 
-## Cloud environment instructions
+## Development
 
-- This repo is **stdlib-only Python 3 + Node.js** with **no package manager** (no
- `pip`, `pyproject.toml`, `requirements.txt`, `package.json`, or lockfiles).
- There is nothing to `pip install`/`npm install`. The startup update script only
- runs `./scripts/install_cli.sh` to symlink `autonom` onto `PATH`.
-- The `autonom` CLI is a **symlink** to `scripts/autonom.py`, so repository edits
- take effect on the next invocation — no reinstall needed after changing CLI code.
-- `~/.local/bin` is on `PATH` in login shells (via `~/.profile`). In a fresh
- non-login shell where `autonom` is not found, either add that directory to
- `PATH` (`export PATH="$HOME/.local/bin:$PATH"`) or run
- `python3 scripts/autonom.py …` directly.
-- **Validation:** `make check` (or `./scripts/run_checks.sh`) runs plugin
- validation, `compileall`, `node --check`, the full Python `unittest` suite
- (run in parallel by `tests/run_parallel.py`), Node `--test` suites, and `bash -n`. It takes ~1.5–3 min.
- `shellcheck` is optional; if absent, that lint step is skipped (still passes).
-- **No device in this Linux VM:** Android (`adb`/emulator), iOS
- (`xcrun simctl` + `idb`), and `mitmproxy` are not installed, so `autonom doctor`
- reports them missing and device E2E verbs cannot run. Exercise the core
- UI-tree/selector engine offline against a dump file, e.g.
- `autonom ui tree --dump tests/fixtures/ui_dump.xml` and
- `autonom ui find --dump tests/fixtures/ui_dump.xml --desc "Flutter Save Button" --mode exact`.
+These notes need a git checkout; the release bundle does not carry the tests.
+
+- The code is standard-library Python 3 (3.11 or newer) and Node.js (22 or
+  newer). There is no package manager and nothing to `pip install` or
+  `npm install`.
+- `make check` (or `./scripts/run_checks.sh`) runs every check: plugin
+  validation, `compileall`, `node --check`, the Python and Node test suites
+  and `bash -n`. `shellcheck` is optional locally and required in CI. The
+  checks need no device and no Android or iOS tools.
+- `./scripts/install_cli.sh` puts `autonom` on `PATH` as a symlink to
+  `scripts/autonom.py`, so an edit takes effect on the next call.
+- Try the UI tree and selectors without a device against a saved dump:
+
+  ```bash
+  autonom ui tree --dump tests/fixtures/ui_dump.xml
+  autonom ui find --dump tests/fixtures/ui_dump.xml --desc "Flutter Save Button" --mode exact
+  ```

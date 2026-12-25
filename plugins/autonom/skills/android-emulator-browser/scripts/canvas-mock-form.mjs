@@ -1,5 +1,5 @@
 import { canvasIconData } from "./canvas-ui.mjs";
-// The Mocks form of the Tools drawer (MR-14): a fake response or an edit of the real one, the
+// The Mocks form of the Tools drawer: a fake response or an edit of the real one, the
 // request conditions it matches on, the edits and the timing. Two parts:
 //   mockFormCore()        pure functions: the empty form, a stored rule turned into form
 //                         values (fill), form values turned into a checked mocks.add /

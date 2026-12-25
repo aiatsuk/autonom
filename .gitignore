@@ -4,12 +4,18 @@ __pycache__/
 *.log
 *.tmp
 .env
+.env.*
+.venv/
 .idea/
 .vscode/
 build/
 dist/
 coverage/
 node_modules/
+xcuserdata/
+DerivedData/
+*.xcresult
+native/ios/AutonomUI.xcodeproj/project.xcworkspace/xcshareddata/
 .autonom/
 # Built on first use from native/android/helper; never committed or released.
 *.dex

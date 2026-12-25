@@ -1,4 +1,4 @@
-"""Regressions: unusable AX geometry, fallback, and session isolation."""
+"""UI recovery regressions: unusable AX geometry, fallback, and session isolation."""
 from __future__ import annotations
 
 import contextlib
@@ -179,7 +179,7 @@ class BackendRecoveryTests(unittest.TestCase):
         self.env = patch.dict(os.environ, {"AUTONOM_HOME": self.tmp.name})
         self.env.start()
         self.token = session.select(None)
-        session.start_session(TARGET.tool, platform="ios", target_id=TARGET.target_id, app_id="test.app")
+        session.start_session(TARGET.tool, platform="ios", target_id=TARGET.target_id, app_id="com.example.app")
         ui_ios.set_preference("auto")
 
     def tearDown(self):
@@ -329,7 +329,7 @@ class BackendRecoveryTests(unittest.TestCase):
         idb.assert_not_called()
 
     def test_auto_with_a_persisted_runner_observation_never_retaps_through_idb(self):
-        # REV-003: `auto` in a fresh invocation follows the session's persisted
+        # `auto` in a fresh invocation follows the session's persisted
         # ui_observation (the runner served it); an unanswered tap is uncertain,
         # sent to the runner once, and never dispatched through idb or AXe.
         record = session.load_current()
@@ -416,14 +416,14 @@ class BackendRecoveryTests(unittest.TestCase):
 
 
 class BackendCompositionTests(unittest.TestCase):
-    """XCUITest sits above main's idb/AXe input routing (DEC-002)."""
+    """XCUITest sits above main's idb/AXe input routing."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.env = patch.dict(os.environ, {"AUTONOM_HOME": self.tmp.name})
         self.env.start()
         self.token = session.select(None)
-        session.start_session(TARGET.tool, platform="ios", target_id=TARGET.target_id, app_id="test.app")
+        session.start_session(TARGET.tool, platform="ios", target_id=TARGET.target_id, app_id="com.example.app")
         ui_ios.set_preference(None)
         ui_ios.reset_hid_probe()
 
@@ -511,7 +511,7 @@ class RunnerLifecycleTests(unittest.TestCase):
         self.env.start()
         self.token = session.select(None)
         self.record = session.start_session(TARGET.tool, platform="ios",
-                                            target_id=TARGET.target_id, app_id="test.app")
+                                            target_id=TARGET.target_id, app_id="com.example.app")
 
     def tearDown(self):
         session._SELECTED.reset(self.token)
@@ -792,7 +792,7 @@ class StoppedRecordTests(unittest.TestCase):
         self.token = session.select(None)
         ui_ios._OBSERVATIONS.clear()
         record = session.start_session(TARGET.tool, platform="ios",
-                                       target_id=TARGET.target_id, app_id="test.app")
+                                       target_id=TARGET.target_id, app_id="com.example.app")
         self.path = Path(record["artifacts_dir"]) / "session.json"
         self.stale = dict(record)  # a copy held from before the stop
         self.stopped = session.stop_session(reap=False)
@@ -853,7 +853,7 @@ class StoppingMarkTests(unittest.TestCase):
         self.env.start()
         self.token = session.select(None)
         self.record = session.start_session(TARGET.tool, platform="ios",
-                                            target_id=TARGET.target_id, app_id="test.app")
+                                            target_id=TARGET.target_id, app_id="com.example.app")
         self.session_json = Path(self.record["artifacts_dir"]) / "session.json"
         self.current_json = session.artifacts_root() / "current.json"
 
@@ -1202,7 +1202,7 @@ class SessionWriteSafetyTests(unittest.TestCase):
         self.token = session.select(None)
         ui_ios.set_preference(None)
         self.record = session.start_session(TARGET.tool, platform="ios",
-                                            target_id=TARGET.target_id, app_id="test.app")
+                                            target_id=TARGET.target_id, app_id="com.example.app")
         self.session_json = Path(self.record["artifacts_dir"]) / "session.json"
         self.current_json = session.artifacts_root() / "current.json"
 

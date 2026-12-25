@@ -17,10 +17,10 @@ import time
 from pathlib import Path
 from typing import Any
 
-# docs/INSTALL.md states 3.11 (CI tests 3.11 on pull requests and 3.14 on
-# main). An older interpreter must not die in an import traceback before any
-# envelope could be printed: checked before the library is imported, with the
-# same stderr shape as every other failure.
+# docs/INSTALL.md states 3.11, the version CI tests on pull requests and main.
+# An older interpreter must not die in an import traceback before any envelope
+# could be printed: checked before the library is imported, with the same
+# stderr shape as every other failure.
 MIN_PYTHON = (3, 11)
 
 
@@ -171,18 +171,18 @@ _LAST_EMIT: dict[str, Any] | None = None
 # The exit status of an interrupt (SIGINT, Ctrl-C), the shell's convention.
 EXIT_INTERRUPTED = 130
 # Set when an interrupt ended the observe step of an action whose input was
-# already sent (AL-11): the reply is printed and journaled ok as usual, then
-# `main` exits EXIT_INTERRUPTED so `&&` chains and `set -e` scripts stop.
+# already sent: the reply is printed and journaled ok as usual, then `main`
+# exits EXIT_INTERRUPTED so `&&` chains and `set -e` scripts stop.
 _OBSERVE_INTERRUPTED = False
 # The root parser of the running invocation: the journal resolves argv through
-# it (abbreviations, --flag=value, value positions) before scrubbing (SEC-002).
+# it (abbreviations, --flag=value, value positions) before scrubbing.
 _ROOT_PARSER: argparse.ArgumentParser | None = None
 
 
 def _control_payload() -> dict[str, Any] | None:
-    """The `control` object of an admitted MUTATING/FLOW verb (contract 5.4):
-    only when a lease file existed for the target or a claim was given, so a
-    verb on a target without a lease prints exactly what it printed before."""
+    """The `control` object of an admitted MUTATING/FLOW verb: only when a
+    lease file existed for the target or a claim was given, so a verb on a
+    target without a lease prints exactly what it printed before."""
     current = control_mod.invocation()
     if current.get("mode") not in control_mod.ADMITTED_MODES:
         return None
@@ -218,7 +218,7 @@ def _unique_warnings(warnings: list[Any]) -> list[Any]:
     return out
 
 
-# How every JSON reply is printed on stdout (AL-10): one line, no spaces.
+# How every JSON reply is printed on stdout: one line, no spaces.
 JSON_SEPARATORS = (",", ":")
 
 
@@ -257,10 +257,10 @@ def emit(data: Any, *, as_json: bool, text: Any = None) -> int:
             if key in ios_idb.TRANSPORT_KEYS and value is not None:
                 data.setdefault(key, value)
     elif isinstance(data, dict) and data.get("platform") == ANDROID:
-        # The same for Android (AU-02, AH-02): the on-device helper or
-        # uiautomator served the tree, the helper or adb the input, and why
-        # auto fell back (with a hint). Only after a read or an input of this
-        # invocation; never overrides a key the verb set itself.
+        # The same for Android: the on-device helper or uiautomator served
+        # the tree, the helper or adb the input, and why auto fell back (with
+        # a hint). Only after a read or an input of this invocation; never
+        # overrides a key the verb set itself.
         from autonom_lib import ui_android
         for key, value in ui_android.provenance(str(data.get("target_id", ""))).items():
             data.setdefault(key, value)
@@ -268,9 +268,9 @@ def emit(data: Any, *, as_json: bool, text: Any = None) -> int:
     if text is not None and isinstance(data, dict):
         print(text(data))
     elif as_json or isinstance(data, (dict, list)):
-        # One line for every caller and profile (AL-10): the same keys and
-        # values the indented form had, compact, so an agent reads a reply
-        # in one line and a script splits replies on newlines.
+        # One line for every caller and profile: the same keys and values
+        # the indented form had, compact, so an agent reads a reply in one
+        # line and a script splits replies on newlines.
         printed = _fast_path_first(data) if isinstance(data, dict) else data
         print(json.dumps(printed, ensure_ascii=False, separators=JSON_SEPARATORS))
     else:
@@ -336,7 +336,7 @@ def fail_error(exc: errors.AutonomError, code: int = 2) -> int:
     return code
 
 
-# `--ui-backend` values per platform (AU-05): one flag, two sets.
+# `--ui-backend` values per platform: one flag, two sets.
 UI_BACKENDS_ANDROID = ("auto", "helper", "uiautomator")
 UI_BACKENDS_IOS = ("auto", "idb", "xcuitest")
 
@@ -389,10 +389,9 @@ def _target(args: argparse.Namespace) -> Target:
                 f"not {target.target_id}",
                 "Drop the target flags, or name the session that owns that target.",
                 session_id=record.get("session_id"), target_id=record.get("target_id"))
-    # Control lease admission (contract 5.4): MUTATING and FLOW verbs are
-    # admitted once per target here, the first device-facing call of every
-    # handler; every other class reads nothing. A refusal raises before any
-    # device call.
+    # Control lease admission: MUTATING and FLOW verbs are admitted once
+    # per target here, the first device-facing call of every handler; every
+    # other class reads nothing. A refusal raises before any device call.
     control_mod.admit_once(target.platform, target.target_id)
     return target
 
@@ -956,7 +955,7 @@ def _session_stop_marked(args: argparse.Namespace, record: dict[str, Any]) -> in
         return ios_xctest.stop(_target(argparse.Namespace()))
 
     # Order matters: restore the device's network before killing the proxy, or the
-    # device is briefly pointed at a dead listener (INV-07, INV-10).
+    # device is briefly pointed at a dead listener.
     actions: list[tuple[str, Any]] = [
         ("xcuitest", _stop_ui_bridge),
         ("log_stream", _log_stream),
@@ -986,8 +985,8 @@ def _session_stop_marked(args: argparse.Namespace, record: dict[str, Any]) -> in
                                   network_stop_payload(record, lambda: _target(args)))),
     ]))
     if record.get("platform") == ANDROID:
-        # After the network steps (AH-07): the on-device helper the session's
-        # target ran. No helper record: no device call and no warning.
+        # After the network steps: the on-device helper the session's target
+        # ran. No helper record: no device call and no warning.
         teardown.extend(session_mod.run_teardown([
             ("android_helper", lambda: session_mod.stop_android_helper(
                 record, lambda: _target(args), gone=gone)),
@@ -1268,12 +1267,12 @@ def _snapshot(args: argparse.Namespace) -> tuple[list[dict[str, Any]], str, str,
 
 
 def _recovery_admitted(target: Target) -> bool:
-    """The control gate of the implicit accessibility recovery of `ui tree`
-    (contract 5.4): a read-only verb that would write secure settings,
-    force-stop and relaunch the app. Under a lease this invocation may not
-    use, the recovery is skipped (the tree and its sparse warning stay);
-    without a lease file and without a claim it runs as before. A lease file
-    that cannot be read never counts as free."""
+    """The control gate of the implicit accessibility recovery of `ui tree`:
+    a read-only verb that would write secure settings, force-stop and
+    relaunch the app. Under a lease this invocation may not use, the
+    recovery is skipped (the tree and its sparse warning stay); without a
+    lease file and without a claim it runs as before. A lease file that
+    cannot be read never counts as free."""
     try:
         lease = control_mod.read_lease(target.platform, target.target_id)
     except errors.AutonomError:
@@ -1286,9 +1285,9 @@ def cmd_ui_tree(args: argparse.Namespace) -> int:
     dump = getattr(args, "dump", None)
     warnings: list[dict[str, Any]] = []
     recovery: dict[str, Any] | None = None
-    # `settled`/`settle_ms` (AU-01) and `signals` (AS-01, AS-02) of the read
-    # the reported nodes came from, taken right after it: the sparse-tree
-    # check below may read again
+    # `settled`/`settle_ms` and `signals` of the read the reported nodes
+    # came from, taken right after it: the sparse-tree check below may read
+    # again
     read_keys: dict[str, Any] = {}
     if args.max_nodes is not None and args.max_nodes < 1:
         raise errors.AutonomError(
@@ -1327,7 +1326,7 @@ def cmd_ui_tree(args: argparse.Namespace) -> int:
             target, meaningful_only=not args.all, max_depth=args.max_depth,
             max_nodes=args.max_nodes,
         )
-        # AS-01/AS-02: the keyboard and dialog this read shows (reporting only)
+        # the keyboard and dialog this read shows (reporting only)
         read_keys = {**ui_mod.read_settled(target), **ui_mod.read_signals(target)}
         source, label = "device", target.target_id
         identity = target.identity()
@@ -1359,7 +1358,7 @@ def cmd_ui_tree(args: argparse.Namespace) -> int:
 
                         # The relaunch belongs to this read-only verb, not to
                         # the agent: a pre-test neither counts nor refuses it,
-                        # so the app is never left force-stopped (contract §9).
+                        # so the app is never left force-stopped.
                         with pretest_guard.exempt():
                             session_mod.force_stop(target.tool, target.target_id,
                                                    current["app_id"])
@@ -1422,14 +1421,14 @@ def cmd_ui_tree(args: argparse.Namespace) -> int:
         size = None
         if target.platform == ANDROID:
             # the display the helper read carried, else one lookup; recorded
-            # as the target's geometry for the next guard (AU-04)
+            # as the target's geometry for the next guard
             try:
                 size = ui_mod.tree_screen(target)
             except errors.AutonomError:
                 size = None
-            # AU-01: the helper read after quiet (at most 2000 ms); a screen
-            # that never went quiet is still read, not settled. AS-01/AS-02:
-            # `signals` (keyboard, dialog) of that read
+            # the helper read after quiet (at most 2000 ms); a screen that
+            # never went quiet is still read, not settled; `signals`
+            # (keyboard, dialog) of that read
             payload.update(read_keys)
         else:
             size = ui_mod.screen_from_nodes(nodes)
@@ -1442,7 +1441,7 @@ def cmd_ui_tree(args: argparse.Namespace) -> int:
     current = session_mod.load_current()
     if current and not dump:
         # While a pre-test is active the saved tree names it, and an open
-        # check doubles as the tree's task (tp-004). Without one: no new keys.
+        # check doubles as the tree's task. Without one: no new keys.
         attribution = shot_mod.pretest_attribution(current)
         if attribution:
             payload.update(attribution)
@@ -1451,7 +1450,7 @@ def cmd_ui_tree(args: argparse.Namespace) -> int:
         # Keep the full history, not just the latest: a run's trees are evidence
         # of how the screen changed. `latest.json` stays as a stable pointer.
         # The saved tree records how it was read (the reply does not change):
-        # observe compares only with a tree read the way it reads (AL-11).
+        # observe compares only with a tree read the way it reads.
         shape = observe_mod.read_shape(
             observe_mod.SHAPE_UI_TREE, all_nodes=bool(args.all),
             interactable=bool(getattr(args, "interactable", False)),
@@ -1471,7 +1470,7 @@ def cmd_ui_tree(args: argparse.Namespace) -> int:
 
 def _tree_format(args: argparse.Namespace, record: dict[str, Any] | None) -> str:
     """`ui tree --format`: as given; without it `outline` in an agent-profile
-    session (AL-09), `json` otherwise (and for every older session)."""
+    session, `json` otherwise (and for every older session)."""
     chosen = getattr(args, "format", None)
     if chosen:
         return chosen
@@ -1494,10 +1493,10 @@ def cmd_ui_accessibility(args: argparse.Namespace) -> int:
 
 
 def cmd_ui_helper(args: argparse.Namespace) -> int:
-    """`ui helper status|stop` (AH-07): the on-device Android helper of the
-    target. `status` reports it (and starts none); `stop` ends it the way
-    `session stop` does, freeing UiAutomation for uiautomator, uiautomator2
-    or Appium: quit, a kill of its verified pid, the removal of its own
+    """`ui helper status|stop`: the on-device Android helper of the target.
+    `status` reports it (and starts none); `stop` ends it the way `session
+    stop` does, freeing UiAutomation for uiautomator, uiautomator2 or
+    Appium: quit, a kill of its verified pid, the removal of its own
     forward only."""
     target = _target(args)
     _require_android(target, "the on-device helper exists only on Android",
@@ -1850,8 +1849,8 @@ def cmd_ui_find(args: argparse.Namespace) -> int:
     evidence_warning = None
     if target:
         payload.update(target.identity())
-        # AU-01, as `ui tree`: a read the Android helper served says whether
-        # the screen went quiet first (`settled`, `settle_ms`)
+        # as `ui tree`: a read the Android helper served says whether the
+        # screen went quiet first (`settled`, `settle_ms`)
         payload.update(ui_mod.read_settled(target))
         detail, evidence_warning = actions_mod.record_detail_checked(
             session_mod.load_current(), "find", {
@@ -1909,8 +1908,8 @@ class _ObservePlan:
       response is not missed. An unmet wait leaves ``ok: true`` (the input
       was sent once), adds the warning ``until_not_met`` and makes the
       command exit 1.
-    - observe (AL-11): whether the verb reports the screen it leads to, and
-      how: ``--observe`` / ``--no-observe`` win, else the session's profile
+    - observe: whether the verb reports the screen it leads to, and how:
+      ``--observe`` / ``--no-observe`` win, else the session's profile
       decides; the budget is checked before any input is sent. After a wait
       observe settles and reads the screen itself, so the reported screen is
       the one the wait ended on, not the one right after the input.
@@ -1951,7 +1950,7 @@ class _ObservePlan:
         # neither the iOS daemon's `act` nor the Android helper settles for it
         self.mark = observe_mod.read_mark(target, arm=not self.until)
         # through the Android helper, the input itself comes back with the
-        # settled screen (AU-03): one round trip, no read of observe's own
+        # settled screen: one round trip, no read of observe's own
         ui_mod.observe_inputs(target, self.timeout_ms if self.on and not self.until else None,
                               observe_mod.QUIET_MS)
         if any(item.kind == wait_mod.REQUEST for item in self.until):
@@ -2156,7 +2155,7 @@ SWIPE_MAX_SECONDS = 60.0
 def _swipe_duration(duration: float) -> float:
     """`--duration` of `ui swipe`: finite seconds in (0, SWIPE_MAX_SECONDS].
     NaN, infinities, zero and negative values are refused like a value in
-    milliseconds, before anything reaches the device (B.2)."""
+    milliseconds, before anything reaches the device."""
     if not math.isfinite(duration) or not 0 < duration <= SWIPE_MAX_SECONDS:
         raise errors.AutonomError(
             errors.INVALID_VALUE,
@@ -2231,7 +2230,7 @@ def cmd_ui_type(args: argparse.Namespace) -> int:
     sent_before = ui_mod.inputs_sent()
     backend = _backend(ui_mod.type_text(target, args.text))
     # through the Android helper: how it typed, what the field shows, whether
-    # every part landed (AT-01); the adb way and iOS add nothing
+    # every part landed; the adb way and iOS add nothing
     typed_reply = (ui_mod.input_reply(target, after=sent_before)
                    if target.platform == ANDROID else None)
     detail, evidence_warning = actions_mod.record_detail_checked(
@@ -2299,8 +2298,8 @@ def _typed_keys(payload: dict[str, Any], reply: dict[str, Any],
 
 
 def cmd_ui_fill(args: argparse.Namespace) -> int:
-    """`ui fill TEXT` (AT-02): replace the whole text of a field, named by
-    the selector flags of `ui tap` or, without them, the focused field.
+    """`ui fill TEXT`: replace the whole text of a field, named by the
+    selector flags of `ui tap` or, without them, the focused field.
 
     Android only (iOS: `unsupported_on_platform` before any device call).
     One read finds the field; a field that is not editable is refused before
@@ -2398,7 +2397,7 @@ def cmd_ui_fill(args: argparse.Namespace) -> int:
         _typed_keys(payload, reply, text if sensitive else None)
         after = reply.get("text_after")
         if not node.get("password") and "text_after" in reply:
-            # read back (AT-02): never for a password field
+            # read back: never for a password field
             payload["text_matches"] = after == text if isinstance(after, str) else None
             if payload["text_matches"] is False:
                 warnings.append({
@@ -2420,10 +2419,10 @@ def cmd_ui_fill(args: argparse.Namespace) -> int:
 
 
 def _check_android_key(key: str) -> None:
-    """`ui key` on Android (AT-03, widened by ODA-004): a `KEYCODE_*` name,
-    a bare upper-case name (sent as `KEYCODE_<name>` by `ui.press_key`) or a
-    decimal key number; anything else (shell text included) is refused
-    before the observe plan or any device call."""
+    """`ui key` on Android: a `KEYCODE_*` name, a bare upper-case name (sent
+    as `KEYCODE_<name>` by `ui.press_key`) or a decimal key number; anything
+    else (shell text included) is refused before the observe plan or any
+    device call."""
     from autonom_lib import ui_android  # noqa: PLC0415 - not on quick verbs' path
 
     ui_android.android_key(key)
@@ -2443,9 +2442,9 @@ def cmd_ui_key(args: argparse.Namespace) -> int:
 
 
 def cmd_ui_do(args: argparse.Namespace) -> int:
-    """`ui do` (AL-12): Flow v1 steps from stdin, run in the active session
-    through the flow executor in one call. It stops at the first failing
-    step and replies with the step results, `failure` and the final screen
+    """`ui do`: Flow v1 steps from stdin, run in the active session through
+    the flow executor in one call. It stops at the first failing step and
+    replies with the step results, `failure` and the final screen
     (`screen`, `changes`, `foreground` as observe gives them after an
     action). A problem with the input is `invalid_value` before any step;
     exit 0 when every step passed, 1 when the run failed, as `flow run`."""
@@ -2506,18 +2505,18 @@ def _check_max_edge(value: int | None) -> None:
 
 def _agent_screenshot(args: argparse.Namespace, target: Target,
                       record: dict[str, Any] | None, out: Path | None = None) -> bool:
-    """Is this `screenshot` an agent screenshot (AS-03)? `--agent` /
-    `--no-agent` win; without either, yes in an agent-profile session of an
-    Android target (iOS agent screenshots are not there yet: an iOS session
-    keeps today's PNG), except that an explicit `--out` ending in `.png`
-    keeps today's PNG there (the file type asked for wins; `--max-edge`
-    still asks for the agent image). `--agent` or `--max-edge` on iOS is
+    """Is this `screenshot` an agent screenshot? `--agent` / `--no-agent`
+    win; without either, yes in an agent-profile session of an Android
+    target (iOS agent screenshots are not there yet: an iOS session keeps
+    the full-size PNG), except that an explicit `--out` ending in `.png`
+    keeps the PNG there (the file type asked for wins; `--max-edge` still
+    asks for the agent image). `--agent` or `--max-edge` on iOS is
     `unsupported_on_platform`; `--max-edge` without agent mode is
     `invalid_value`; an agent screenshot with an `--out` not ending in
     `.jpg`/`.jpeg` is `invalid_value`, so a JPEG is never written under
     another suffix. All before any capture. (When the helper then cannot
-    make the JPEG, `capture_evidence` writes today's PNG under the `--out`
-    name with `.png`, warning `out_renamed`.)"""
+    make the JPEG, `capture_evidence` writes the full-size PNG under the
+    `--out` name with `.png`, warning `out_renamed`.)"""
     flag = getattr(args, "agent", None)
     max_edge = getattr(args, "max_edge", None)
     if target.platform != ANDROID:
@@ -2574,9 +2573,9 @@ def _screenshot(args: argparse.Namespace, target: Target, record: dict[str, Any]
     # A live Android status-bar pin drifts within a minute; re-send it so
     # before/after frames show the same bar.
     repin = simulator_mod.repin_before_capture(target)
-    # AS-03: an agent screenshot (`--agent`, or the agent profile on Android)
-    # is the helper's small JPEG with a coordinate note; every other one is
-    # exactly today's PNG
+    # an agent screenshot (`--agent`, or the agent profile on Android) is the
+    # helper's small JPEG with a coordinate note; every other one is the
+    # full-size PNG
     extra: dict[str, Any] = ({"agent": True, "max_edge": getattr(args, "max_edge", None)}
                              if agent else {})
     detail = shot_mod.capture_evidence(
@@ -3857,9 +3856,8 @@ def _mock_hit_counts() -> dict[str, int]:
 
     A rule whose glob does not match is the quietest possible failure: the
     registry says enabled, `network status` says attached, the app gets real
-    responses, and nothing anywhere says the rule never fired. It happened in
-    this repository's own first live run — a glob ending in `/list` could not
-    match a URL carrying a query string.
+    responses, and nothing anywhere says the rule never fired. For example,
+    a glob ending in `/list` cannot match a URL carrying a query string.
     """
     from autonom_lib.network import store as store_mod
 
@@ -3965,8 +3963,8 @@ def cmd_network_mock_add(args: argparse.Namespace) -> int:
     body_file, body_text = _mock_body(args)
     # No Content-Type of the author's own: the library types the body (a
     # --body-file by its extension, JSON-looking --json as application/json)
-    # and marks the type implicit, so an explicit --header always wins (A.5).
-    # A fake answer without --status is 200; a rewrite rule without one keeps
+    # and marks the type implicit, so an explicit --header always wins. A
+    # fake answer without --status is 200; a rewrite rule without one keeps
     # the real server's status.
     rule = mocks_mod.add(
         url_glob=selector["url_glob"],
@@ -4023,7 +4021,7 @@ def cmd_network_mock_list(args: argparse.Namespace) -> int:
         payload["warnings"] = warnings
     code = emit(payload, as_json=True)
     # The listing is printed with its conditions (secrets masked); the journal
-    # entry of the same call records the rules without them (MR-12).
+    # entry of the same call records the rules without them.
     if isinstance(_LAST_EMIT, dict):
         _LAST_EMIT = {**_LAST_EMIT, "mocks": [_mock_journal_view(view) for view in shown]}
     return code
@@ -4729,8 +4727,8 @@ def cmd_proof(args: argparse.Namespace) -> int:
 # autonom_lib.pretest, imported on demand so no other verb loads it.
 
 PRETEST_TICKET_MAX_BYTES = 1_048_576
-# flow run status -> check verdict (tp-008); `broken` is a run that did not
-# reach the app's behaviour (infrastructure or definition failure).
+# flow run status -> check verdict; `broken` is a run that did not reach
+# the app's behaviour (infrastructure or definition failure).
 _FLOW_VERDICTS = {"passed": "pass", "failed": "fail", "broken": "blocked",
                   "skipped": "inconclusive"}
 
@@ -5063,8 +5061,8 @@ def cmd_pretest_finding_list(args: argparse.Namespace) -> int:
 
 def _flow_execution(status: str, failure: dict[str, Any] | None, steps: list[Any]) -> str:
     """passed|failed|broken|skipped for one finished flow run, the key of
-    `_FLOW_VERDICTS` (tp-008): a failure that is not the app's (infrastructure,
-    definition) is broken, and a run whose every step was skipped proved nothing."""
+    `_FLOW_VERDICTS`: a failure that is not the app's (infrastructure, definition)
+    is broken, and a run whose every step was skipped proved nothing."""
     if status in ("passed", "replayed"):
         if steps and all(getattr(step, "status", None) == "skipped" for step in steps):
             return "skipped"
@@ -6115,7 +6113,7 @@ def cmd_report_serve(args: argparse.Namespace) -> int:
     return 0
 
 
-# --- blueprint control surfaces ---------------------------------------------
+# --- capabilities, teach, replay, simulator and CI --------------------------
 
 
 def cmd_capabilities(args: argparse.Namespace) -> int:
@@ -6666,7 +6664,7 @@ def _canvas_install_roots(values: list[str] | None) -> list[str]:
 
 
 def _canvas_state_base() -> Path:
-    """The Canvas files' base (contract 0): the process registry's base, not the sessions'."""
+    """The Canvas files' base: the process registry's base, not the sessions'."""
     explicit = os.environ.get("AUTONOM_HOME")
     if explicit:
         return Path(explicit)
@@ -6716,7 +6714,7 @@ def _canvas_url(document: dict[str, Any]) -> str:
 
 
 def _canvas_select(args: argparse.Namespace, live: list[dict[str, Any]]) -> dict[str, Any]:
-    """`--port`, else `--workspace`, else the only live Canvas (contract 6.1)."""
+    """`--port`, else `--workspace`, else the only live Canvas."""
     port = getattr(args, "canvas_port", None)
     workspace = getattr(args, "canvas_workspace", None)
     if port is not None:
@@ -6794,7 +6792,7 @@ def _canvas_api(document: dict[str, Any], method: str, path: str,
 
 
 def _canvas_workspace_lock(name: str) -> dict[str, Any] | None:
-    """The live owner {pid, port} of a workspace lock (contract 3.3), or None."""
+    """The live owner {pid, port} of a workspace lock, or None."""
     path = _canvas_state_base() / "canvas" / "workspaces" / f"{name}.lock"
     try:
         holder = json.loads(path.read_text(encoding="utf-8"))
@@ -7021,7 +7019,7 @@ def _canvas_require_scrcpy(args: argparse.Namespace, scrcpy_server: str | None) 
 
 def _canvas_serve_workspace(args: argparse.Namespace, devices: list[tuple[str, str]],
                             bootable: list[str], install_roots: list[str]) -> int:
-    """A workspace Canvas (contract 6.1): no device needed, no session owner, open until stopped."""
+    """A workspace Canvas: no device needed, no session owner, open until stopped."""
     name = args.workspace or CANVAS_DEFAULT_WORKSPACE
     scrcpy_server = _canvas_scrcpy_server(args)
     idb = _canvas_idb_lookup(args)
@@ -7100,7 +7098,7 @@ def _canvas_serve_workspace(args: argparse.Namespace, devices: list[tuple[str, s
         command += _canvas_token_args(args.token)
     command += _canvas_action_args(args, install_roots)
     command += _canvas_control_args(args)
-    # No session owner: a session stop never reaps a workspace Canvas (contract 3.4).
+    # No session owner: a session stop never reaps a workspace Canvas.
     return processes_mod.run_supervised(
         command, kind="canvas", owner=None, artifacts_dir=None, port=args.port, workspace=name)
 
@@ -7414,7 +7412,7 @@ def cmd_mcp_serve(args: argparse.Namespace) -> int:
         _IN_SERVER = False
 
 
-# --- verb classification (contract 5.3) -------------------------------------
+# --- verb classification ----------------------------------------------------
 # Every verb path printed by walking build_parser() (aliases included; bare
 # group forms such as `devices` and `canvas` too) is in exactly one table, so
 # a new verb cannot ship unclassified (tests/test_verb_classification.py).
@@ -7531,7 +7529,7 @@ def _verb_path(args: argparse.Namespace) -> str:
 
 
 def _control_mode(args: argparse.Namespace) -> str:
-    """The control class of the parsed verb (contract 5.3), as an invocation mode."""
+    """The control class of the parsed verb, as an invocation mode."""
     verb = _verb_path(args)
     if verb in _CONTROL_BY_ACTION:
         return ("readonly" if getattr(args, "action", None) in _CONTROL_BY_ACTION[verb]
@@ -7577,9 +7575,9 @@ def target_flags_parent() -> argparse.ArgumentParser:
     """Target flags repeated on every leaf subcommand.
 
     `autonom --platform ios ui tree` and `autonom ui tree --platform ios` must
-    both work — the plan's own examples use each form. `SUPPRESS` defaults are
-    what make that safe: without them the subparser would overwrite a value the
-    top-level parser already set with its own `None`.
+    both work. `SUPPRESS` defaults are what make that safe: without them the
+    subparser would overwrite a value the top-level parser already set with its
+    own `None`.
     """
     parent = argparse.ArgumentParser(add_help=False)
     parent.add_argument("--session-id", default=argparse.SUPPRESS,
@@ -7633,8 +7631,8 @@ def _add_selector_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--index", type=int)
 
 
-# The observe flags of the action verbs (AL-11), matched only when spelled
-# in full like every flag added after abbreviations were in use.
+# The observe flags of the action verbs, matched only when spelled in full
+# like every flag added after abbreviations were in use.
 _OBSERVE_FLAGS = frozenset({"--observe", "--no-observe", "--observe-timeout-ms"})
 # What an action verb does after its input besides observing (`--until`,
 # `--shot`) and how it answers (`--json`, `--screen`).
@@ -7724,9 +7722,9 @@ class _JsonArgumentParser(argparse.ArgumentParser):
         raise SystemExit(2)
 
 
-# The control claim of an invocation (contract 5.1): option -> namespace dest.
-# Spelled in full only (journal.EXACT_ONLY_OPTIONS) and accepted before or
-# after the verb.
+# The control claim of an invocation: option -> namespace dest. Spelled in
+# full only (journal.EXACT_ONLY_OPTIONS) and accepted before or after the
+# verb.
 _CONTROL_CLAIM_FLAGS = {
     "--control-holder": "control_holder",
     "--control-generation": "control_generation",
@@ -8063,7 +8061,7 @@ def build_parser() -> argparse.ArgumentParser:
                         "the factor that turns image pixels into tap coordinates; the default "
                         "in an agent-profile session")
     p.add_argument("--no-agent", dest="agent", action="store_const", const=False,
-                   help="today's full-size PNG, whatever the session profile")
+                   help="the full-size PNG, whatever the session profile")
     p.add_argument("--max-edge", type=int, default=None, metavar="N",
                    help="longest edge of an agent screenshot in pixels (default 1000; "
                         "never upscaled)")
@@ -8211,7 +8209,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     canvas = sub.add_parser("canvas", help="shared human/agent mobile control surface "
                                            "(alone: a workspace Canvas, as `canvas serve`)")
-    # `autonom canvas` alone serves the workspace with the defaults (contract 6.1).
+    # `autonom canvas` alone serves the workspace with the defaults.
     canvas.set_defaults(func=cmd_canvas)
     canvas_sub = canvas.add_subparsers(dest="canvas_command", required=False)
     p = canvas_sub.add_parser("serve", parents=[target_flags])
@@ -8220,7 +8218,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="auto prefers scrcpy on Android when a 4.1 server is found, "
                         "and idb on the iOS Simulator when idb_companion is found")
     p.add_argument("--fps", type=int,
-                   help="frame rate cap (default 15 multipart; 30 software scrcpy; 60 other scrcpy and idb)")
+                   help="frame rate cap (default 15 multipart; 30 software scrcpy; 60 other scrcpy; "
+                        "idb sends a frame when the screen changes)")
     p.add_argument("--max-size", type=int, metavar="PX",
                    help="longest video side in pixels on scrcpy (video width on screenrecord), "
                         "0 for native size; default on scrcpy: 1280 with a software-only "
@@ -9497,8 +9496,8 @@ def main(argv: list[str] | None = None) -> int:
             platform_mod.apply_tool_overrides(args)
             _apply_ios_overrides(args)
             _select_session(args)
-            # Control lease context (contract 5.4): claim, operation id and the
-            # verb's class; MUTATING/FLOW verbs are admitted in `_target`.
+            # Control lease context: claim, operation id and the verb's class;
+            # MUTATING/FLOW verbs are admitted in `_target`.
             _begin_control(args)
             # Only `session stop` journals through this snapshot. A broken
             # current.json must not fail session-independent verbs (version,
@@ -9512,12 +9511,12 @@ def main(argv: list[str] | None = None) -> int:
             ui_android.set_preference(getattr(args, "ui_backend", None))
             code = args.func(args)
             if code == 0 and _OBSERVE_INTERRUPTED:
-                # The one place an interrupt during observe (AL-11) ends:
-                # the input was sent once and its reply (ok: true,
-                # observe_error interrupted) is on stdout; `code` stays 0 so
-                # the finally below journals the action ok, and only then
-                # the process ends with the interrupt's status. Nothing is
-                # read or sent again.
+                # The one place an interrupt during observe ends: the input
+                # was sent once and its reply (ok: true, observe_error
+                # interrupted) is on stdout; `code` stays 0 so the finally
+                # below journals the action ok, and only then the process
+                # ends with the interrupt's status. Nothing is read or sent
+                # again.
                 return EXIT_INTERRUPTED
             return code
         finally:

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build a self-contained, transferable Autonom bundle: the CLI, its stdlib-only
 # library (including the real mitmproxy addon file), every skill, and the plugin
-# manifest — plus an install.sh that lays it onto a target machine and into an
-# agent with one command.
+# manifest, the documentation and the JSON schemas — plus an install.sh that
+# lays it onto a target machine and into an agent with one command.
 #
 # A tarball, not a compiled binary, on purpose:
 #   - the CLI is dependency-free Python, so there is nothing to compile;
@@ -32,7 +32,8 @@ done
 # Pre-flight: the bundle must carry these; failing here beats failing after
 # staging (or, worse, shipping without them — CHANGELOG.md did exactly that
 # while it did not exist and the `[ -e ] &&` loop stayed silent).
-for required in LICENSE TERMS.md PRIVACY.md CHANGELOG.md README.md install.sh; do
+for required in LICENSE THIRD_PARTY_NOTICES.md TERMS.md PRIVACY.md SECURITY.md CHANGELOG.md \
+    README.md AGENTS.md install.sh docs/INSTALL.md docs/USAGE.md docs/FLOW.md schemas; do
   [ -e "$required" ] || { echo "missing required release file: $required" >&2; exit 1; }
 done
 
@@ -57,7 +58,12 @@ cp -R plugins "$stage/plugins"
 cp -R native "$stage/native"
 cp -R .agents "$stage/.agents"
 cp -R .claude-plugin "$stage/.claude-plugin"
-cp README.md CHANGELOG.md LICENSE TERMS.md PRIVACY.md "$stage/"
+cp -R schemas "$stage/schemas"
+# The documents README.md and the CLI's hints name.
+mkdir -p "$stage/docs"
+cp docs/*.md "$stage/docs/"
+cp README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md TERMS.md PRIVACY.md SECURITY.md \
+  AGENTS.md "$stage/"
 find "$stage" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
 find "$stage" -name '*.pyc' -delete 2>/dev/null || true
 

@@ -6,7 +6,8 @@ Autonom skills work the same way regardless of host agent (Codex, Claude, Grok,
 ## Debug a Flutter UI regression
 
 ```text
-Launch the staging Flutter target on emulator-5554, reproduce the broken checkout flow, inspect Flutter output and app-pid logcat, patch it, and replay
+Launch the staging Flutter target on emulator-5554, reproduce the broken
+checkout flow, inspect Flutter output and app-pid logcat, patch it, and replay
 the same flow. Capture a screenshot and semantics/UI-tree evidence.
 ```
 
@@ -468,7 +469,8 @@ Start `autonom canvas serve --platform ios --target <udid>` and open the printed
 URL. Confirm the Diagnostics panel says `transport: idb (webcodecs)` and the
 caption shows about 60 fps while you scroll Settings; if it says screencap,
 report `/status` `fallback_reason`. Drag a list with the mouse, press Home, then
-stop the Canvas with SIGTERM and check that no idb_companion is left running.
+stop the Canvas with SIGTERM and check that its URL no longer answers. The
+idb_companion of the iOS device daemon stays for up to 5 idle minutes.
 ```
 
 ## Mirror an Android device at a chosen size
@@ -477,10 +479,13 @@ stop the Canvas with SIGTERM and check that no idb_companion is left running.
 Start `autonom canvas serve --platform android --serial <serial>` and read the
 `Stream size:` line it prints, or `/status` `scrcpy.max_size` and
 `scrcpy.encoder`: an emulator (software H.264 encoder only) streams 1280 on
-the long side at up to 30 fps, a phone with a hardware encoder streams native size at up to 60 fps, and an unreadable encoder list also falls back to 1280. For a pixel-exact picture on the
-emulator start it again with `--max-size 0` (native, more host CPU); for a
-larger preview try `--max-size 1600` or `--max-size 2048`. Report the size and encoder with any fps
-numbers. An explicit `--fps` overrides the encoder default; `scrcpy.max_fps` reports the applied cap.
+the long side at up to 30 fps, a phone with a hardware encoder streams native
+size at up to 60 fps, and an unreadable encoder list also falls back to 1280.
+For a pixel-exact picture on the emulator start it again with `--max-size 0`
+(native, more host CPU); for a larger preview try `--max-size 1600` or
+`--max-size 2048`. Report the size and encoder with any fps numbers. An
+explicit `--fps` overrides the encoder default; `scrcpy.max_fps` reports the
+applied cap.
 ```
 
 ## Change device state from the Canvas Tools drawer
@@ -491,11 +496,10 @@ Start `autonom session start --serial <serial> --app-id <app id>` (on iOS
 --serial <serial>` (on iOS `--platform ios --udid <udid>`) for that same target
 and open the URL. Press Tools in the toolbar. On App, revoke
 the camera permission and set the location to a preset; on Android press
-Read back and say whether the fix was delivered or only requested. On
-Network, press Start capture, read the confirmation, confirm, Attach device,
-use the app, open one request, press Mock this, set status 503 and add the
-mock; check the app's error state, then remove the mock, Detach and Stop
-capture. On Logs, filter to the app package and Warning level. Report each
+Refresh location and say whether the fix was delivered or only requested. On
+Network, press Start capture, read the confirmation and confirm, use the app,
+open one request, press Mock this, set status 503 and add the mock; check the
+app's error state, then remove the mock and press Stop capture. On Logs, filter to the app package and Warning level. Report each
 step's result line and any error code and hint; never paste request bodies
 or log text into the report.
 ```
@@ -581,18 +585,17 @@ Notes:
   takes the lease automatically: unclaimed agent commands on that device are
   refused `control_held` (exit 2, nothing ran), and a running flow stops
   before its next device action with `status: "interrupted"`,
-  `failure.failure_class: "control_lost"` (exit 1). The page then reads "You
-  have control" with a **Release** button.
-- A person sees "Agent '<label>' has control" while an agent holds the
-  lease; input is off until they press **Take over**, which replaces the
-  agent at once (its next action fails `control_generation_stale`). After a
-  Take over the button reads **Hand back**.
-- The person's lease ends on Hand back or Release, after `--control-idle`
-  seconds without input (`autonom canvas serve --control-idle 300`; default
-  120, 15..3600), or about 30 s after the page closes. Hand back never
-  restarts an interrupted run.
+  `failure.failure_class: "control_lost"` (exit 1).
+- While an agent or another client holds the lease, Canvas input is off. To
+  take the device from a live holder, a person runs
+  `autonom control acquire --holder human:me --kind human --takeover` and then
+  `autonom control release --holder human:me` for that target, and touches the
+  Canvas. The replaced agent's next action fails `control_generation_stale`.
+- The person's lease ends after `--control-idle` seconds without input
+  (`autonom canvas serve --control-idle 300`; default 120, 15..3600), or about
+  30 s after the page closes. That never restarts an interrupted run.
 - `control acquire --takeover` is refused for an agent holder
-  (`takeover_requires: "human"`); only a person's Take over replaces a live
+  (`takeover_requires: "human"`); only a person's takeover replaces a live
   holder. An agent lease expires after its TTL (default 60 s, 5..3600; a
   renew without `--ttl` keeps that TTL); a
   claimed flow that runs longer ends `interrupted` with
@@ -783,8 +786,8 @@ autonom flow check .autonom/flows/drafts/app-7-f-1.yaml
 autonom pretest repro f-1 --times 3           # reproduced "1/3", stability intermittent, three run ids
 autonom pretest pack
 # ...the fix lands, the app is rebuilt...
-autonom pretest rerun <pack> --check chk-2    # a linked child pre-test runs chk-2's draft again
-autonom pretest pack                          # the child's summary shows chk-2 before fail, after pass
+autonom pretest rerun <pack> --check chk-1    # a linked child pre-test runs chk-1's draft again
+autonom pretest pack                          # the child's summary shows chk-1's verdict before and after
 ```
 
 The draft is compiled from the journal of the finding's check, so drive checks
@@ -874,7 +877,8 @@ autonom pretest check begin chk-3
 autonom pretest a11y                          # unlabelled controls, small targets, duplicate labels
 autonom pretest check end chk-3 --verdict pass
 
-autonom network start && autonom network attach   # analytics needs captured traffic (consent)
+# analytics needs captured traffic; each command needs its own consent flag
+autonom network start --i-understand-mitm && autonom network attach --i-understand-mitm
 autonom pretest check add "Cart sends add_to_cart" --kind analytics
 autonom pretest check begin chk-4
 autonom ui tap --text "Add to cart"
@@ -956,8 +960,7 @@ hypotheses.
 ## Recovering iOS UI and naming a session
 
 See [UI recovery](IOS_UI_RECOVERY.md) for `--ui-backend auto|idb|xcuitest` (and how
-it sits above `--ios-hid`), `--session-id` and measured `capabilities --probe`.
-
+it sits above `--ios-hid`), `--session-id`, and measured `capabilities --probe`.
 
 ### Android emulator scheduling on macOS
 

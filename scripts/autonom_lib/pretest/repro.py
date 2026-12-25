@@ -1,4 +1,4 @@
-"""Steps to reproduce (tp-011): what was done during a check, from the journal.
+"""Steps to reproduce: what was done during a check, from the journal.
 
 ``steps(session, check)`` reads the session journal between the check's
 ``seq_from`` and ``seq_to`` (to the end for the open check; nothing for a

@@ -1,4 +1,4 @@
-"""TEST-002: the host client of the on-device Android helper (AH-02..AH-07, AU-05).
+"""The host client of the on-device Android helper.
 
 Every case runs against `tests/fakes/fake_adb.py` (which logs the exact argv
 of every adb call and models the helper's device side: push, forward,
@@ -40,7 +40,6 @@ sys.path.insert(0, str(ROOT / "tests"))
 from autonom_lib import android_helper as helper_mod  # noqa: E402
 from autonom_lib import android_helper_build as build_mod  # noqa: E402
 from autonom_lib import errors  # noqa: E402
-from autonom_lib import session as session_mod  # noqa: E402
 from autonom_lib.platform import Target  # noqa: E402
 import fake_android_helper  # noqa: E402
 
@@ -143,7 +142,7 @@ class HelperCase(EnvSandboxMixin, unittest.TestCase):
         return helper
 
 
-# --- preference (AU-05) ------------------------------------------------------------
+# --- preference --------------------------------------------------------------------
 
 class PreferenceTests(unittest.TestCase):
     def test_flag_then_variable_then_session_then_auto(self) -> None:
@@ -181,7 +180,7 @@ class PreferenceTests(unittest.TestCase):
         self.assertEqual(helper_mod.timeout_for("swipe", {"duration_ms": 300}), 8.3)
 
 
-# --- availability before any device call (AH-02) -----------------------------------
+# --- availability before any device call -------------------------------------------
 
 class AvailabilityTests(HelperCase):
     def test_a_host_without_tools_makes_no_adb_call(self) -> None:
@@ -238,7 +237,7 @@ class AvailabilityTests(HelperCase):
         self.assertNotIn("unavailable", self.record())
 
 
-# --- start, reuse and replacement (AH-03, AH-05) ----------------------------------------
+# --- start, reuse and replacement -------------------------------------------------------
 
 class StartTests(HelperCase):
     def test_first_use_pushes_starts_forwards_and_greets(self) -> None:
@@ -422,7 +421,7 @@ class StartTests(HelperCase):
     def test_an_unrecorded_helper_of_another_build_on_the_socket_is_quit_and_replaced(self) -> None:
         # a helper no record names serves the socket with another build (ours
         # exits at once) and answers hello at once: it is idle, so it is quit
-        # and the expected build serves the request (AH-03)
+        # and the expected build serves the request
         self.update_device(helper_procs={"77": "autonom-helper\0x\0"},
                            helper_running={"pid": 77, "build": OLD_BUILD})
         reply = helper_mod.request(self.target, "tap", x=10, y=20)
@@ -593,8 +592,8 @@ class StartTests(HelperCase):
         self.assertIn("adb push", caught.exception.reason)
         self.assertEqual(self.starts(), [])
 
-    # A start that fails after its launch ends what it launched (INV-3): no
-    # helper is left holding UiAutomation that no record names.
+    # A start that fails after its launch ends what it launched: no helper
+    # is left holding UiAutomation that no record names.
 
     def assert_the_launched_helper_was_ended(self) -> None:
         self.assertEqual([start["pid"] for start in self.starts()], [4242])
@@ -668,7 +667,7 @@ class StartTests(HelperCase):
         self.assert_the_launched_helper_was_ended()
 
 
-# --- requests: single fire and the read retry (AH-05, AH-06) -------------------------------
+# --- requests: single fire and the read retry ----------------------------------------------
 
 class RequestTests(HelperCase):
     def test_a_tap_without_a_reply_is_uncertain_and_never_sent_again(self) -> None:
@@ -886,7 +885,7 @@ class RestartTests(HelperCase):
         self.assertIn("100", self.device()["helper_procs"])
 
 
-# --- stop and status (AH-07) ----------------------------------------------------------
+# --- stop and status ------------------------------------------------------------------
 
 class StopTests(HelperCase):
     DECOYS = [f"{SERIAL} tcp:7001 tcp:8001", "emulator-5580 tcp:7002 localabstract:scrcpy"]
@@ -965,7 +964,7 @@ class StopTests(HelperCase):
 
 
 class UnverifiedPidTests(HelperCase):
-    """INV-3 when adb cannot tell (a failed or timed-out `cat
+    """When adb cannot tell what a pid is (a failed or timed-out `cat
     /proc/<pid>/cmdline`): `restart`, the end of a stuck helper and `stop`
     kill nothing, keep the pid in the device record and fail, so the caller
     fails or falls back; a later call, with adb answering, ends that pid."""
@@ -1073,7 +1072,7 @@ class UnverifiedPidTests(HelperCase):
                 self.assertEqual((self.record()["pid"], self.record()["port"]), (100, port))
                 self.assertEqual(self.helper.ops("read"), [])
                 # adb answers again and the helper is still stuck: the
-                # recorded pid is ended and one helper started (AH-05)
+                # recorded pid is ended and one helper started
                 self.helper.hung_hellos = 1
                 self.ensure().close()
                 self.assertIn(["shell", "kill", "100"], self.calls())
@@ -1122,8 +1121,8 @@ class UnverifiedPidTests(HelperCase):
         self.assertEqual(self.kills(), [])
         self.assertEqual(self.record()["pid"], 100)
 
-    # Fix round 5: the replacement of a dead helper or one of another build
-    # (`_retire`) and the cleanup after a failed start or hello
+    # the replacement of a dead helper or one of another build (`_retire`)
+    # and the cleanup after a failed start or hello
     # (`_cleanup_after_failure`) keep a pid adb cannot check, too.
 
     @contextlib.contextmanager
@@ -1158,8 +1157,8 @@ class UnverifiedPidTests(HelperCase):
     def test_a_helper_of_another_build_adb_cannot_check_is_neither_killed_nor_replaced(self
                                                                                       ) -> None:
         """The record names pid 77 of another build, its quit is ignored and
-        `cat /proc/77/cmdline` keeps failing: at 808a7b7 ensure() started
-        another helper and the record no longer named 77."""
+        `cat /proc/77/cmdline` keeps failing: ensure() used to start another
+        helper, and the record no longer named 77."""
         for how in self.HOW:
             with self.subTest(how=how):
                 self.fresh_device()
@@ -1205,7 +1204,7 @@ class UnverifiedPidTests(HelperCase):
     def test_a_start_that_cannot_check_another_build_on_the_socket_launches_once(self) -> None:
         """A helper of another build that ran before the launch holds the
         socket, ignores its quit, and adb cannot check its pid: the start
-        ends there; at 808a7b7 it launched the expected build a second time."""
+        ends there; it used to launch the expected build a second time."""
         for how in self.HOW:
             with self.subTest(how=how):
                 self.fresh_device()
@@ -1366,8 +1365,8 @@ class GoneTextTests(HelperCase):
             self.assertIsNone(helper_mod._cmdline_is_helper(self.target, 300))  # noqa: SLF001
 
     def test_stop_ends_a_helper_whatever_its_cat_says_when_it_is_gone(self) -> None:
-        """At 808a7b7 a busybox-style `cat` made every stop wait and fail
-        with backend_failed, and the record kept the pid."""
+        """A busybox-style `cat` used to make every stop wait and fail with
+        backend_failed, and the record kept the pid."""
         for text in self.GONE:
             with self.subTest(text=text):
                 helper_mod.reset_forward_cache()  # each stop is a new CLI invocation
@@ -1511,7 +1510,7 @@ class CliTests(HelperCase):
         self.assertNotIn("warnings", payload)
 
 
-# --- the test harness default (INV-5) ---------------------------------------------------
+# --- the test harness default -----------------------------------------------------------
 
 class HarnessDefaultTests(unittest.TestCase):
     def test_parallel_workers_get_uiautomator_unless_set(self) -> None:

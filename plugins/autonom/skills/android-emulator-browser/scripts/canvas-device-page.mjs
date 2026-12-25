@@ -33,8 +33,8 @@ import {
 // Inline SVG paths of the page's icons, on a 24 px grid; stroke and size come from the CSS.
 
 /**
- * The Size menu of an Android page (DISPLAY-004, PAGE-001): a popup button over a listbox of
- * the presets with their sizes. The button is enabled once the page may send input.
+ * The Size menu of an Android page: a popup button over a listbox of the presets with
+ * their sizes. The button is enabled once the page may send input.
  */
 function displayPicker(context) {
   if (context.options.platform !== "android") return "";
@@ -51,7 +51,7 @@ function displayPicker(context) {
 }
 
 /**
- * The Shortcuts list of Device settings (QW-03): the chords of the page's platform, rendered
+ * The Shortcuts list of Device settings: the chords of the page's platform, rendered
  * with the macOS glyphs; the page script relabels them with Ctrl elsewhere.
  */
 function shortcutList(platform) {
@@ -63,22 +63,22 @@ function shortcutList(platform) {
 }
 
 /**
- * The Canvas page (PAGE-001..004): toolbar, the device in a frame that follows the video's
- * aspect, a floating pill of device buttons, an inspector and the Tools drawer
- * (canvas-tools-page.mjs), which takes the inspector's column while it is open. Styles, icons and code are
- * inline (the CSP loads nothing else); device and status strings reach the DOM as text only.
+ * The Canvas page: toolbar, the device in a frame that follows the video's aspect, a floating pill of
+ * device buttons, an inspector and the Tools drawer (canvas-tools-page.mjs), which takes the
+ * inspector's column while it is open. Styles, icons and code are inline (the CSP loads nothing else);
+ * device and status strings reach the DOM as text only.
  */
 function renderPage(context, { base = "", embed = false } = {}) {
   const serial = escapeHtml(context.serial);
-  // Extensions of the page (contract 3.12): each adds a button, markup, styles and script
-  // right after the Tools drawer's.
+  // Extensions of the page: each adds a button, markup, styles and script right after the
+  // Tools drawer's.
   const extensions = context.server?.hooks?.pageExtensions ?? [];
   const extension = (part, ...args) => extensions.map((item) => item[part]?.(...args) ?? "").join("");
   const extensionContext = { platform: context.options.platform, id: context.id ?? null, base, embed };
   const android = context.options.platform === "android";
   const platform = android ? "Android" : "iOS";
-  // iOS refuses the Android key buttons, so its page keeps them out of sight (PAGE-003);
-  // Home and Power stay, as the bridge presses the Simulator's Home and Lock for them.
+  // iOS refuses the Android key buttons, so its page keeps them out of sight; Home and
+  // Power stay, as the bridge presses the Simulator's Home and Lock for them.
   const androidOnly = android ? "" : " hidden";
   // Volume buttons: scrcpy on Android; on iOS only the idb transport presses them, so they
   // show there (data-idb) and stay out of sight on screencap.
@@ -319,7 +319,7 @@ ${shortcutFor.toString()}
 ${shortcutLabel.toString()}
 ${listedShortcuts.toString()}
 ${actionChords.toString()}
-// Cmd on macOS, Ctrl elsewhere (DEC-004).
+// Cmd on macOS, Ctrl elsewhere.
 const IS_MAC=isMacPlatform(typeof navigator!=="undefined"?navigator:null);
 const $=id=>document.getElementById(id);
 const image=$("screen"),video=$("video"),device=$("device"),statusEl=$("status"),textInput=$("text"),sizePicker=$("display-preset");
@@ -373,8 +373,8 @@ function closeVideoSocket(){const socket=videoSocket;videoSocket=null;if(socket)
 function connectVideo(){if(videoSocket||view.mode!=="webcodecs")return;const socket=new WebSocket(wsUrl("/ws/video"));let opened=false;socket.binaryType="arraybuffer";videoSocket=socket;socket.onopen=()=>{opened=true;videoRetry=500;videoRefusals=0;watchSent="";reportWatch()};socket.onmessage=event=>{if(videoSocket===socket)onVideoMessage(event.data)};socket.onclose=()=>{if(videoSocket!==socket)return;videoSocket=null;resetVideoDecoder();if(!opened&&++videoRefusals>=4){fallback("the video WebSocket was refused");return}if(view.mode==="webcodecs"&&fastActive()){setTimeout(connectVideo,videoRetry);videoRetry=Math.min(5000,videoRetry*2)}}}
 function onVideoMessage(data){if(typeof data==="string"){try{applyState(JSON.parse(data))}catch{}return}const bytes=new Uint8Array(data);if(!bytes.length)return;const view8=new DataView(data);if(bytes[0]===1&&bytes.length>=9){resetVideoDecoder();setVideoSize(view8.getUint32(1),view8.getUint32(5))}else if(bytes[0]===2){configure(bytes.slice(1))}else if(bytes[0]===3&&bytes.length>=10){stats.packets+=1;stats.bytes+=bytes.length-10;decode((bytes[1]&1)===1,Number(view8.getBigUint64(2)),bytes.subarray(10))}}
 // iOS: this page tells the Canvas over the video socket what it shows of the device, so the stream
-// takes the size of the largest tile and stops when no tile shows it (CU-02, CU-03). A size change
-// settles first; hidden or scrolled out goes at once, and the Canvas lets that settle itself.
+// takes the size of the largest tile and stops when no tile shows it. A size change settles first;
+// hidden or scrolled out goes at once, and the Canvas lets that settle itself.
 const WATCH_REPORT_MS=200;
 let watchSent="",watchTimer=null,watchInView=true;
 function watchMessage(){const rect=device.getBoundingClientRect();return{t:"watch",visible:document.visibilityState!=="hidden"&&watchInView&&rect.width>0&&rect.height>0,width:Math.round(rect.width),height:Math.round(rect.height),dpr:window.devicePixelRatio||1}}
@@ -431,7 +431,7 @@ function onDisplay(display){displayBusy=false;if(display){view.preset=display.pr
 // The menu shows the device's own size beside "Device default" once it has been in effect.
 function rememberDefaultSize(display){if(display&&display.preset==="default")setText(defaultSize,sizeText(display.width,display.height))}
 async function chooseDisplay(preset){if(!preset)return;displayBusy=true;refocusPicker=document.activeElement===sizePicker;syncPicker();if(scrcpyActive()&&sendControl({t:"display",preset}))return;try{onDisplay((await post("/display",{preset})).display)}catch(error){displayBusy=false;note(error.message);syncPicker()}}
-// The Size menu is a popup listbox (PAGE-004): a click or Enter opens it, the keyboard on its
+// The Size menu is a popup listbox: a click or Enter opens it, the keyboard on its
 // first option (ArrowUp: the last), a pointer on the preset in effect; arrows, Home and End
 // move, Enter or a click chooses, Escape, Tab or a click elsewhere closes it unchanged.
 const sizeDropdown=sizePicker?new (${CanvasDropdown.toString()})({trigger:sizePicker,menu:sizeMenu,items:()=>sizeOptions.map(node=>({node,value:node.dataset.preset})),value:()=>view.preset,choose:preset=>{sizePicker.value=preset;chooseDisplay(preset)},onToggle:open=>{menuOpen=open}}):null;
@@ -452,7 +452,7 @@ if(settingsToggle){
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!event.defaultPrevented&&!settingsPanel.hidden){event.preventDefault();if(menuOpen)closeMenu(true);else setSettings(false,true)}});
   for(const id of ["tools-toggle","actions-toggle","inspector-toggle"]){const toggle=$(id);if(toggle)toggle.addEventListener("click",()=>{setSettings(false);if(EMBED&&id!=="inspector-toggle")setInspector(false)})}
 }
-// Controls that cannot act look and are disabled (PAGE-004); handoff goes the way input goes.
+// Controls that cannot act look and are disabled; handoff goes the way input goes.
 function syncControls(){if(typeof syncLanguageControl==="function")syncLanguageControl();const ready=Boolean(view.status)&&canSendInput();for(const control of inputControls){const disabled=!ready||(control.id==="clipboard-paste"&&(view.pasteBusy||!scrcpyActive()))||(control.dataset.system==="rotate"&&view.rotateBusy);if(control.disabled!==disabled)control.disabled=disabled}}
 function setInspector(open,returnFocus=false){document.body.classList.toggle("no-inspector",!open);ui.inspector.setAttribute("aria-pressed",String(open));ui.inspector.title=open?"Hide inspector":"Show inspector";if(returnFocus)ui.inspector.focus()}
 ui.inspector.addEventListener("click",()=>setInspector(document.body.classList.contains("no-inspector")));
@@ -472,7 +472,7 @@ function mirrorId(id){return -1000-id}
 function sendTouch(action,id,at,pinch,p){const mirror=()=>sendControl({t:"touch",a:action,id:mirrorId(id),x:1-at.x,y:1-at.y,p});if(pinch&&iosFast())mirror();sendControl({t:"touch",a:action,id,x:at.x,y:at.y,p});if(pinch&&!iosFast())mirror()}
 // iOS takes two fingers at most, sent as one pinch when either lifts.
 function iosFingers(){let count=0;for(const active of activePointers.values())count+=active.pinch?2:1;return count}
-function onPointerDown(event){if(foreignHeld()){note("Take over to use the screen");return}if(!fastActive()){legacyPointerDown(event);return}if(event.pointerType==="mouse"&&event.button!==0)return;const at=normalized(event,false);if(!at)return;event.preventDefault();const pinch=event.pointerType==="mouse"&&(event.ctrlKey||event.altKey);if(iosFast()&&iosFingers()+(pinch?2:1)>2){note("the iOS Simulator takes two fingers at most, sent as one pinch when one lifts");return}surface().focus();surface().setPointerCapture(event.pointerId);activePointers.set(event.pointerId,{pinch});sendTouch("down",event.pointerId,at,pinch,pressure(event))}
+function onPointerDown(event){if(foreignHeld()){note("Another client has control, so screen input is off until it releases the device");return}if(!fastActive()){legacyPointerDown(event);return}if(event.pointerType==="mouse"&&event.button!==0)return;const at=normalized(event,false);if(!at)return;event.preventDefault();const pinch=event.pointerType==="mouse"&&(event.ctrlKey||event.altKey);if(iosFast()&&iosFingers()+(pinch?2:1)>2){note("the iOS Simulator takes two fingers at most, sent as one pinch when one lifts");return}surface().focus();surface().setPointerCapture(event.pointerId);activePointers.set(event.pointerId,{pinch});sendTouch("down",event.pointerId,at,pinch,pressure(event))}
 function onPointerMove(event){const active=activePointers.get(event.pointerId);if(!active)return;const at=normalized(event,true);if(at)sendTouch("move",event.pointerId,at,active.pinch,pressure(event))}
 function onPointerEnd(event,action){const active=activePointers.get(event.pointerId);if(!active)return;activePointers.delete(event.pointerId);const at=normalized(event,true)||{x:0.5,y:0.5};sendTouch(action,event.pointerId,at,active.pinch,0)}
 function legacyPointerDown(event){const p=point(event);if(!p)return;image.setPointerCapture(event.pointerId);pointer={...p,time:performance.now(),id:event.pointerId}}
@@ -493,8 +493,8 @@ for(const element of [image,video]){
 async function onWheel(event){event.preventDefault();if(fastActive()){const at=normalized(event,false);if(!at)return;const scale=event.deltaMode===1?1/3:event.deltaMode===2?1:1/100;const dx=Math.max(-16,Math.min(16,event.deltaX*scale)),dy=Math.max(-16,Math.min(16,-event.deltaY*scale));if(dx||dy)sendControl({t:"scroll",x:at.x,y:at.y,dx,dy});return}if(!image.naturalWidth)return;const sent=sentSize(),width=sent?sent.dw:image.naturalWidth,height=sent?sent.dh:image.naturalHeight,x=Math.round(width/2),y1=Math.round(height*.55),y2=Math.round(height*(event.deltaY>0?.25:.78));try{await post("/swipe",{x1:x,y1,x2:x,y2,duration:220,...sent})}catch(error){note(error.message)}}
 // Android: the keydown of the shortcut modifier (Cmd on macOS, Ctrl elsewhere) is held back in
 // withheld until the next key shows what the chord is for, so a shortcut never reaches the device
-// as a META or CTRL key (INV-1). Other modifiers pressed meanwhile wait with it. A key the device
-// gets sends them first, in order, so unmapped chords go exactly as before (QW-02); a shortcut or
+// as a META or CTRL key. Other modifiers pressed meanwhile wait with it. A key the device
+// gets sends them first, in order, so unmapped chords go exactly as before; a shortcut or
 // another page chord drops them; a modifier pressed and released alone is sent on release.
 const MODIFIER_FLAGS={ShiftLeft:"shiftKey",ShiftRight:"shiftKey",ControlLeft:"ctrlKey",ControlRight:"ctrlKey",AltLeft:"altKey",AltRight:"altKey",MetaLeft:"metaKey",MetaRight:"metaKey"};
 let withheld=null;
@@ -517,17 +517,17 @@ function pressButton(button){if(fastActive()){if(button.dataset.system){const se
 // The first button of each system operation is the one its shortcut presses.
 const systemButtons={};
 for(const button of document.querySelectorAll("[data-system],[data-code],[data-key]")){if(button.dataset.system&&!systemButtons[button.dataset.system])systemButtons[button.dataset.system]=button;button.addEventListener("click",()=>pressButton(button))}
-// Simulator.app-style shortcuts (QW-01): they run before device key forwarding, so a mapped chord
-// never reaches the device and the browser does not act on it; any other chord goes on as before.
-// A device action presses its button's path (a hidden or disabled button does nothing); screenshot
-// and record go to the Actions drawer as an autonom:capture event, so its busy and lock rules apply.
+// Simulator.app-style shortcuts: they run before device key forwarding, so a mapped chord never
+// reaches the device and the browser does not act on it; any other chord goes on as before. A device
+// action presses its button's path (a hidden or disabled button does nothing); screenshot and record
+// go to the Actions drawer as an autonom:capture event, so its busy and lock rules apply.
 function shortcutHint(action){const chords=actionChords(action,PLATFORM,IS_MAC);return chords?" ("+chords+")":""}
 function requestCapture(action){let handled=false;if(typeof CustomEvent==="function"&&typeof window.dispatchEvent==="function")handled=!window.dispatchEvent(new CustomEvent("autonom:capture",{cancelable:true,detail:{action}}));if(!handled)note(action==="record"?"Recording is not available on this page":"Screenshots are not available on this page")}
 function deviceShortcut(event){const action=shortcutFor(event,PLATFORM,IS_MAC);if(!action)return false;event.preventDefault();if(event.repeat&&action!=="volume-up"&&action!=="volume-down")return true;if(action==="rotate"&&PLATFORM==="ios"){note("Rotate is not available on iOS yet");return true}if(action==="screenshot"||action==="record"){requestCapture(action);return true}const button=systemButtons[SHORTCUT_SYSTEM_OPS[action]];if(button&&!button.hidden&&!button.disabled)pressButton(button);return true}
 // With focus elsewhere in the page the same shortcuts act, except while typing in a field.
 function typingTarget(node){if(!node||typeof node!=="object")return false;if(node.isContentEditable)return true;const tag=node.tagName;if(tag==="TEXTAREA"||tag==="SELECT")return true;if(tag!=="INPUT")return false;const type=String(node.type||(typeof node.getAttribute==="function"&&node.getAttribute("type"))||"text").toLowerCase();return !["checkbox","radio","button","submit","reset","range","color"].includes(type)}
 document.addEventListener("keydown",event=>{if(event.defaultPrevented||event.target===image||event.target===video||typingTarget(event.target))return;deviceShortcut(event)});
-// Tooltips name the chord (QW-03), and the Shortcuts list shows Ctrl off macOS.
+// Tooltips name the chord, and the Shortcuts list shows Ctrl off macOS.
 function labelShortcuts(){const actions=Object.keys(SHORTCUT_SYSTEM_OPS);for(const op of Object.keys(systemButtons)){const button=systemButtons[op],action=actions.find(name=>SHORTCUT_SYSTEM_OPS[name]===op),hint=action?shortcutHint(action):"";if(hint)button.title=(button.getAttribute("aria-label")||button.title)+hint}for(const node of document.querySelectorAll("[data-shortcut]")){const entry=SHORTCUTS[Number(node.dataset.shortcut)];if(entry)setText(node,shortcutLabel(entry,IS_MAC))}}
 labelShortcuts();
 $("clipboard").onclick=()=>sendControl({t:"clipboard-get"});
@@ -589,8 +589,8 @@ html[data-embed="1"] .canvas-settings{top:8px;left:8px;right:auto}
 html[data-embed="1"] .notice{position:absolute;top:8px}
 `;
 
-// The tile side of the workspace messages (contract 3.7). Both sides check the origin, a tile
-// also that the message comes from its parent; unknown types are ignored. Ctrl+Alt+1..4 and
+// The tile side of the workspace messages. Both sides check the origin, a tile also that
+// the message comes from its parent; unknown types are ignored. Ctrl+Alt+1..4 and
 // Ctrl+Alt+Left/Right go to the shell instead of the device.
 const EMBED_SCRIPT = [
   "const EMBED_KEYS={Digit1:\"1\",Digit2:\"2\",Digit3:\"3\",Digit4:\"4\",ArrowLeft:\"ArrowLeft\",ArrowRight:\"ArrowRight\"};",

@@ -130,7 +130,7 @@ export const DAEMON_SCRIPT = fileURLToPath(import.meta.url);
 // Constants (each one is pinned by a unit test).
 // ---------------------------------------------------------------------------
 
-/** DEC-002: five idle minutes without a request and without an attached Canvas. */
+/** Five idle minutes without a request and without an attached Canvas. */
 export const DEFAULT_IDLE_MS = 300_000;
 /** The shortest idle limit AUTONOM_IOSD_IDLE_MS or --idle-ms may set (tests). */
 export const MIN_IDLE_MS = 1000;
@@ -162,7 +162,7 @@ export const MAX_SOCKET_PATH_BYTES = 103;
 export const MAX_LINE_BYTES = 4 * 1024 * 1024;
 /** The first companion with `accessibility_quiescence` and the read backend field. */
 export const MIN_COMPANION_VERSION = Object.freeze([1, 6, 4]);
-/** ID-10 settle values: wait for touches_completed, then a grace period unless busy. */
+/** Settle values: wait for touches_completed, then a grace period unless busy. */
 export const CONFIRM_MS = 500;
 export const GRACE_MS = 300;
 /**
@@ -179,7 +179,7 @@ export const GRACE_MS = 300;
 export const FIRST_TOUCH_CONFIRM_MS = 1500;
 /** The quiet window the open quiet stream is asked for. */
 export const QUIET_WINDOW_MS = 250;
-/** Run 1's default --observe-timeout-ms: the whole settle stays inside it. */
+/** The default of --observe-timeout-ms: the whole settle stays inside it. */
 export const OBSERVE_TIMEOUT_MS = 3000;
 /** Requests that arrive while the companion is being replaced wait this long. */
 export const RESTART_WAIT_MS = 6000;
@@ -207,28 +207,27 @@ export const QUIET_WARM_MS = 2000;
  * unconfirmed; on a running one, after about six Settings relaunches, and in long runs of
  * Settings push/Back taps about once a minute. But a healthy companion idling on the Home
  * screen also sends BUSY with RUN_LOOP_IDLE pending and then nothing for minutes, and
- * reports the next touch at once (REV-055). So silence for QUIET_STUCK_MS after such a
- * report is only a suspicion. Only a state report (SETTLING, QUIET, BUSY) or a
- * touches_completed ends it: the target changes a stuck companion still sends (an app
- * launched, relaunched or brought to the front) do not, since a new app that reports
- * normally sends a state report soon after; nor does another BUSY with RUN_LOOP_IDLE
- * pending (a stuck companion sends one for each app launched on it). A suspicion is
- * checked with a probe: a new quiet stream on the same session, which on a healthy
- * companion sends a state report other than that BUSY within QUIET_STUCK_PROBE_MS and on
- * a stuck one sends none (or only that BUSY). A probe that gets one (or the open stream
- * reporting during it) keeps the companion (logged `quiet_probe` ok). A healthy
- * companion's probe stream too stays silent for the whole QUIET_STUCK_PROBE_MS at times
- * (REV-056: 4 of 83 live probes, more under load), so one silent probe is not the proof:
- * STUCK_SILENT_PROBES silent probes in a row, each on its own new stream and each begun
- * within STUCK_PROBE_FRESH_MS of the last one's answer, are, and a companion the daemon
- * owns is then replaced (at most once per STUCK_RESTART_INTERVAL_MS, a gap that doubles
- * from the third replacement in a row with no sign of health, see STUCK_BACKOFF_MAX_FACTOR;
- * never while the host is overloaded, see HOST_LOAD_FACTOR). The daemon probes
- * while no request runs (a first probe at most once per STUCK_RESTART_INTERVAL_MS, again
- * after it while the silence lasts; the next probe of a silent one at once) and before a
- * touch that finds the stream suspected, inside the touch's deadline, so the touch is
- * reported. A companion it does not own is left as it is (logged `quiet_stuck`); its
- * touches stay unconfirmed, never confirmed.
+ * reports the next touch at once. So silence for QUIET_STUCK_MS after such a report is only
+ * a suspicion. Only a state report (SETTLING, QUIET, BUSY) or a touches_completed ends it:
+ * the target changes a stuck companion still sends (an app launched, relaunched or brought
+ * to the front) do not, since a new app that reports normally sends a state report soon
+ * after; nor does another BUSY with RUN_LOOP_IDLE pending (a stuck companion sends one for
+ * each app launched on it). A suspicion is checked with a probe: a new quiet stream on the
+ * same session, which on a healthy companion sends a state report other than that BUSY
+ * within QUIET_STUCK_PROBE_MS and on a stuck one sends none (or only that BUSY). A probe
+ * that gets one (or the open stream reporting during it) keeps the companion (logged
+ * `quiet_probe` ok). A healthy companion's probe stream too stays silent for the whole
+ * QUIET_STUCK_PROBE_MS at times (4 of 83 live probes, more under load), so one silent probe
+ * is not the proof: STUCK_SILENT_PROBES silent probes in a row, each on its own new stream
+ * and each begun within STUCK_PROBE_FRESH_MS of the last one's answer, are, and a companion
+ * the daemon owns is then replaced (at most once per STUCK_RESTART_INTERVAL_MS, a gap that
+ * doubles from the third replacement in a row with no sign of health, see
+ * STUCK_BACKOFF_MAX_FACTOR; never while the host is overloaded, see HOST_LOAD_FACTOR). The
+ * daemon probes while no request runs (a first probe at most once per
+ * STUCK_RESTART_INTERVAL_MS, again after it while the silence lasts; the next probe of a
+ * silent one at once) and before a touch that finds the stream suspected, inside the
+ * touch's deadline, so the touch is reported. A companion it does not own is left as it is
+ * (logged `quiet_stuck`); its touches stay unconfirmed, never confirmed.
  */
 export const QUIET_STUCK_MS = 3000;
 export const QUIET_STUCK_SIGNAL = "RUN_LOOP_IDLE";
@@ -236,24 +235,24 @@ export const QUIET_STUCK_SIGNAL = "RUN_LOOP_IDLE";
  * How long a stuck-suspicion probe waits for the new stream's first state report other
  * than a BUSY with QUIET_STUCK_SIGNAL pending (or a touches_completed). Measured on
  * idb_companion 1.6.4 (iOS 27.0 Simulator): a healthy companion's new stream sent SETTLING
- * first, 0.37-0.62 s after the call opened at load 9-18 (up to 1.47 s at load 29 in an
- * earlier round); a stuck one, at load 40-50, sent nothing in 2 s, or one BUSY with
+ * first, 0.37-0.62 s after the call opened at load 9-18 (up to 1.47 s at load 29);
+ * a stuck one, at load 40-50, sent nothing in 2 s, or one BUSY with
  * RUN_LOOP_IDLE pending after 0.88-1.43 s and then nothing (its touches went
  * unconfirmed). Every probe gets the whole QUIET_STUCK_PROBE_MS: a shorter one would be a
  * weaker proof.
  */
 export const QUIET_STUCK_PROBE_MS = 2000;
 /**
- * Silent probes in a row that prove a companion stuck (REV-056). A healthy companion's
- * probe stream stayed silent in 4 of 83 live probes (about 5 %), so one silent probe
- * would replace a healthy companion idling for minutes (re-probed every
- * STUCK_RESTART_INTERVAL_MS) within 5 minutes about 40 % of the time; two in a row make
- * that about 0.25 % per check. Before a touch the probes still needed are run only when
- * they (QUIET_STUCK_PROBE_MS each) and a replacement (RESTART_WAIT_MS) all fit in what
- * the input's deadline leaves after its duration and ARM_WAIT_SPARE_MS; otherwise the
- * touch is sent on the current companion and reported as it is (unconfirmed when the
- * companion is stuck), and the idle check carries on after it. With the default deadline
- * (15 s) the whole check fits: 2 x 2 s + 6 s + 1 s.
+ * Silent probes in a row that prove a companion stuck. A healthy companion's probe stream
+ * stayed silent in 4 of 83 live probes (about 5 %), so one silent probe would replace a
+ * healthy companion idling for minutes (re-probed every STUCK_RESTART_INTERVAL_MS) within
+ * 5 minutes about 40 % of the time; two in a row make that about 0.25 % per check. Before
+ * a touch the probes still needed are run only when they (QUIET_STUCK_PROBE_MS each) and
+ * a replacement (RESTART_WAIT_MS) all fit in what the input's deadline leaves after its
+ * duration and ARM_WAIT_SPARE_MS; otherwise the touch is sent on the current companion
+ * and reported as it is (unconfirmed when the companion is stuck), and the idle check
+ * carries on after it. With the default deadline (15 s) the whole check fits: 2 x 2 s + 6
+ * s + 1 s.
  */
 export const STUCK_SILENT_PROBES = 2;
 /** A probe's answer stands this long for the next check of the same suspicion (idle or touch). */
@@ -263,7 +262,7 @@ export const STUCK_RESTART_INTERVAL_MS = 30_000;
 export const STUCK_INTERVAL_ENV = "AUTONOM_IOSD_STUCK_INTERVAL_MS";
 export const MIN_STUCK_INTERVAL_MS = 1000;
 /**
- * Backoff of stuck replacements (r523 live run: seven in a row, one every ~34 s, while the
+ * Backoff of stuck replacements (one live run: seven in a row, one every ~34 s, while the
  * host's 1-minute load was 200-500 on 10 CPUs; each new companion's first report was the
  * same BUSY with RUN_LOOP_IDLE pending). A replacement that follows the last one with no
  * sign in between that the new companion was healthy (a report other than that BUSY on its
@@ -280,11 +279,11 @@ export const STUCK_BACKOFF_MAX_FACTOR = 20;
  * reason `host_load`), and the check comes back after HOST_LOAD_RECHECK_MS (or the
  * interval, if shorter). Under that load a healthy companion answers probes too slowly to
  * tell from a stuck one, and each replacement starts a new idb_companion on a host
- * that is already short of time: in the r523 live run every replacement in the loop came at
+ * that is already short of time: in that live run every replacement in the loop came at
  * a 1-minute load of 20-50 per CPU (205-510 on 10 CPUs). The stuck companions a
  * replacement did fix were seen at 1-minute loads of 17.6 and 27.6 on 10 CPUs (about 2-3
  * per CPU), and a healthy companion's probe stream sent its first event after 1.47 s,
- * against the 2 s probe limit, at 29. No live run covered 60-100 on 10 CPUs, and false
+ * against the 2 s probe limit, at 29. No run covered 60-100 on 10 CPUs, and false
  * silent probes likely rise well before 100, so the limit is 6 per CPU (60 on 10 CPUs, the
  * live script's --max-load). Touches still go to the current companion, once, and are
  * reported as they are.
@@ -295,20 +294,20 @@ export const HOST_LOAD_RECHECK_MS = 10_000;
 export const HOST_LOAD_FILE_ENV = "AUTONOM_IOSD_LOAD_FILE";
 /** Of an input's deadline, what the wait for a cold quiet stream always leaves for the input. */
 export const ARM_WAIT_SPARE_MS = 1000;
-/** At most one `get_orientation` (and `describe`) per simulator in this time, only while watched (CU-04). */
+/** At most one `get_orientation` (and `describe`) per simulator in this time, only while watched. */
 export const ORIENTATION_POLL_MS = 1000;
 /** One `describe` or `get_orientation` of that poll, as the Canvas's own read had. */
 export const TARGET_READ_TIMEOUT_MS = 2000;
-/** Quiet streams that end at once get one `describe` in this time, however many end (CU-04). */
+/** Quiet streams that end at once get one `describe` in this time, however many end. */
 export const QUIET_END_READ_MS = 5000;
 /** The orientations the screen can be drawn in: face up, face down and unknown keep the last one. */
 export const DRAWN_ORIENTATIONS = Object.freeze(["PORTRAIT", "PORTRAIT_UPSIDE_DOWN", "LANDSCAPE_LEFT", "LANDSCAPE_RIGHT"]);
 /** The companion's screenshot call. With RESTART_WAIT_MS it stays inside ios_daemon.SCREENSHOT_TIMEOUT_S. */
 export const SCREENSHOT_TIMEOUT_MS = 10_000;
 export const SCREENSHOT_FORMATS = Object.freeze(["png", "jpeg"]);
-/** One retry of an "unlit display" read, after this pause (ID-13). */
+/** One retry of an "unlit display" read, after this pause. */
 export const UNLIT_RETRY_MS = 300;
-/** ID-09: an `ax` read covering less than this share of the rows below the status bar is incomplete. */
+/** An `ax` read covering less than this share of the rows below the status bar is incomplete. */
 export const COVERAGE_THRESHOLD = 0.5;
 /** Points at the top of the screen left out of the coverage (status bar, Dynamic Island). */
 export const STATUS_BAR_PT = 60;
@@ -321,9 +320,9 @@ export const WEB_CONTENT_APP_NAMES = Object.freeze(["Safari"]);
 /** Element types and roles that mark a web view inside an app. */
 export const WEB_VIEW_TYPES = Object.freeze(["WebView", "WebArea", "WebKitWebView"]);
 export const WEB_VIEW_ROLES = Object.freeze(["AXWebArea"]);
-/** ID-11: one key-up of Left Shift (HID usage 225) warms the input path; it types nothing. */
+/** One key-up of Left Shift (HID usage 225) warms the input path; it types nothing. */
 export const PRIMING_KEYCODE = 225;
-/** ID-12: the CoreDevice flag that, set with no Device Hub running, swallows HID input. */
+/** The CoreDevice flag that, set with no Device Hub running, swallows HID input. */
 export const DTUHIDD_FLAG = "com.apple.coredevice.dtuhidd.active";
 export const DEVICE_HUB_PROCESS = /(^|\/)Device ?Hub$/i;
 /** The display a read hit is not lit yet (foldable or a display change in progress). */
@@ -546,7 +545,7 @@ export function deviceHubIn(listing) {
   return String(listing ?? "").split("\n").some((line) => DEVICE_HUB_PROCESS.test(line.trim()));
 }
 
-/** The cause of an unconfirmed input from the dtuhidd flag and the Device Hub check (ID-12). */
+/** The cause of an unconfirmed input from the dtuhidd flag and the Device Hub check. */
 export function inputWarning({ flag, deviceHub }) {
   const code = flag === 1 && deviceHub === false ? CODE.INPUT_BLOCKED : CODE.INPUT_UNCONFIRMED;
   return { code, hint: HINT[code], dtuhidd_active: flag, device_hub: deviceHub };
@@ -609,7 +608,7 @@ function bundleOf(app) {
 }
 
 /**
- * ID-09 rule after an `ax` read: read again with `axbridge` (interactable filter) when
+ * The rule after an `ax` read: read again with `axbridge` (interactable filter) when
  * the read covers too little of the screen, the frontmost app is on the web-content
  * list, or the tree holds a web view. Returns `{ axbridge, reason, coverage }`.
  */
@@ -1762,11 +1761,10 @@ export class IosDeviceDaemon {
       this.log("quiet_target_first_event", { type: event.type, state: event.state ?? null, ms: Math.round(quiet.lastEventAt - this.#targetChangedAt) });
       this.#targetChangedAt = null;
     }
-    // A stuck companion still reports target changes (REV-043): they neither end the
-    // silence since its last BUSY report nor clear that report's evidence.
-    // Another BUSY report with QUIET_STUCK_SIGNAL still pending is no progress either (a
-    // stuck companion sends one for each app launched on it): the evidence, its silence and
-    // its probe's answer stand.
+    // A stuck companion still reports target changes: they neither end the silence since
+    // its last BUSY report nor clear that report's evidence. Another BUSY report with
+    // QUIET_STUCK_SIGNAL still pending is no progress either (a stuck companion sends one
+    // for each app launched on it): the evidence, its silence and its probe's answer stand.
     if (stream === this.#quietStream && !targetEvent && !(this.#stuckEvidence && stuckReport(event))) {
       // A report other than that BUSY from a companion that serves: it is not stuck.
       if (!stuckReport(event) && this.state === "serving") this.#stuckHealthy(event.type === "touches_completed" ? "touch" : "report");
@@ -2358,7 +2356,7 @@ export class IosDeviceDaemon {
   }
 
   async #dispatch(socket, op, request) {
-    // ID-04: an unsupported daemon answers status and stop only, before any validation.
+    // An unsupported daemon answers status and stop only, before any validation.
     if (this.#unsupported && op !== "status" && op !== "stop") throw this.#unsupportedError();
     switch (op) {
       case "status":
@@ -2669,7 +2667,7 @@ export class IosDeviceDaemon {
     return client.accessibilityInfo(options);
   }
 
-  /** One read with the ID-13 rule: an unlit display is retried once, then reported. */
+  /** One read: an unlit display is retried once, then reported. */
   async #read(options, counter) {
     try {
       return await this.#readOnce(options, counter);
@@ -3041,7 +3039,7 @@ export class IosDeviceDaemon {
   }
 
   /**
-   * ID-10: send the input once, wait up to confirm_ms for touches_completed, give the app
+   * Send the input once, wait up to confirm_ms for touches_completed, give the app
    * grace_ms to turn busy (then wait for quiet within timeout_ms), and read once.
    *
    * The confirmation and grace windows start once the input's events are written, while

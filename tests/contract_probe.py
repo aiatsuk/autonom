@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Record and compare the Android JSON contract of the Autonom CLI.
 
-The golden file this produces is the oracle for VER-001 / RISK-002: it is
-*recorded* from a working build rather than hand-written, so a key that is
-silently renamed during a refactor fails here even though every hand-written
-assertion still passes.
+The golden file this produces is *recorded* from a working build rather than
+hand-written, so a key that is silently renamed during a refactor fails here
+even though every hand-written assertion still passes.
 
 Only key paths and JSON types are compared. Values (session ids, timestamps,
 absolute paths) legitimately vary between runs.

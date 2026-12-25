@@ -1,14 +1,13 @@
-"""iOS accessibility tree -> the compact node schema (CAP-IOSUI-001).
+"""iOS accessibility tree -> the compact node schema.
 
 `idb ui describe-all` returns the *accessibility* hierarchy, not the UIKit or
 SwiftUI view tree. Its quality therefore depends on how well the app is
 labelled; a Flutter app without `Semantics` can produce almost nothing, which
 this module reports as `sparse_accessibility_tree` rather than letting an agent
-conclude the screen is empty (RISK-013).
+conclude the screen is empty.
 
 The parser accepts both a nested (`children`) and a flat element list, because
-the exact shape varies across idb versions (U-001) and is confirmed by the
-TASK-2.0.1 probe rather than assumed.
+the exact shape varies across idb versions.
 """
 from __future__ import annotations
 
@@ -102,7 +101,7 @@ def _bounds(element: dict[str, Any]) -> list[int] | None:
             height = float(_first(frame, "height", "Height", "h") or 0)
         except (TypeError, ValueError):
             return None
-        # Points, never pixels — do not scale by the display factor (INV-06).
+        # Points, never pixels — do not scale by the display factor.
         return [int(x), int(y), int(x + width), int(y + height)]
     return None
 
@@ -189,15 +188,15 @@ def compact_node(element: dict[str, Any], ref: str) -> dict[str, Any]:
         "text": _first(element, "AXValue", "value", "title") or None,
         "desc": _first(element, "AXLabel", "label", "name") or None,
         # The accessibility identifier is iOS's stable selector, the closest
-        # thing to Android's resource-id. Plan §2.4 assumed null here; mapping it
-        # gives Flutter/SwiftUI apps a durable way to be targeted.
+        # thing to Android's resource-id. Mapping it gives Flutter/SwiftUI apps a
+        # durable way to be targeted.
         "resource_id": _first(element, "AXUniqueId", "identifier", "accessibility_identifier") or None,
         "class": str(_first(element, "type", "AXType", "role") or "") or None,
         "package": _first(element, "bundle_id", "bundleID") or None,
         "bounds": _bounds(element),
         "clickable": role in CLICKABLE_ROLES or "Button" in trait_text
         or _truthy(element, "hittable", "AXHittable"),
-        # The Android schema's long-clickable/checkable (C-03 key parity).
+        # The Android schema's long-clickable/checkable, for the same keys.
         # iOS accessibility has no long-press trait; what can be checked is a
         # toggle — the same test that derives `checked` from AXValue below.
         "long_clickable": False,
@@ -210,7 +209,7 @@ def compact_node(element: dict[str, Any], ref: str) -> dict[str, Any]:
         "scrollable": role in {"scroll", "list"},
         "selected": _truthy(element, "selected", "AXSelected"),
         "checked": _checked(element, role),
-        # The Android schema's editable/password (C-03 key parity): a text
+        # The Android schema's editable/password, for the same keys: a text
         # field takes typed text, a secure one hides it.
         "editable": is_text_input(element, role),
         "password": is_secure(element),
@@ -424,7 +423,7 @@ def _idb_read(target: Target, **options: Any) -> tuple[str, int, str | None]:
     size = screen_size_from_nodes(nodes)
     if count and size:
         # The root frame is the screen in points: kept, so a later tap
-        # or swipe guards against it without another full read (AL-01).
+        # or swipe guards against it without another full read.
         _record(target, "idb", meaningful_nodes=count, accessibility="available",
                 geometry=_idb_geometry(size))
         return payload, count, None
@@ -519,8 +518,8 @@ def describe_all(target: Target) -> str:
 
 
 def quiet_route(target: Target) -> bool:
-    """Can settling ask idb whether the app is quiet (AL-08)? Only on the idb
-    route: a session served by the XCUITest runner keeps polling its tree."""
+    """Can settling ask idb whether the app is quiet? Only on the idb route:
+    a session served by the XCUITest runner keeps polling its tree."""
     return selected_backend(target) != "xcuitest"
 
 
@@ -535,7 +534,7 @@ def wait_quiet(target: Target, timeout_ms: int, quiet_ms: int, *,
 
 
 def screen_size(target: Target) -> tuple[int, int] | None:
-    """Screen rectangle in points, used by the tap guard (INV-06).
+    """Screen rectangle in points, used by the tap guard.
 
     Taken from the accessibility tree's own root frame so it is expressed in
     the same coordinate space as the nodes; a mismatch is exactly what the guard
@@ -640,7 +639,7 @@ HID_ENV = "AUTONOM_IOS_HID"
 AXE_ENV = "AUTONOM_AXE"
 HID_MODES = ("auto", "idb", "axe")
 AXE_INSTALL_HINT = "Install AXe: brew install cameroncooke/axe/axe (or set AUTONOM_AXE=/path/to/axe)."
-# Seconds an AXe tap holds the touch down before lifting it (AL-03).
+# Seconds an AXe tap holds the touch down before lifting it.
 AXE_TAP_HOLD_S = 0.12
 
 _hid_probe: dict[str, Any] | None = None
@@ -776,7 +775,7 @@ def _seconds(value: float) -> str:
 
 def _xctest_input(target: Target, verb: str, **values: Any) -> str:
     """One XCUITest runner input. Never retried and never re-sent through idb or
-    AXe: a runner that does not answer raises ``ui_action_uncertain`` (REC-004)."""
+    AXe: a runner that does not answer raises ``ui_action_uncertain``."""
     global _last_backend
     from . import ios_xctest
     ios_xctest.request(target, verb, **values)

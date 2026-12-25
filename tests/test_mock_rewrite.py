@@ -1,4 +1,4 @@
-"""Rewrite rules: edit the real response (MR-06..MR-10).
+"""Rewrite rules: edit the real response.
 
 The addon's request and response hooks run on fake flows whose response
 mimics mitmproxy 12's message API (`get_content(strict=True)` raising
@@ -224,7 +224,7 @@ class Base(unittest.TestCase):
         return caught.exception
 
 
-# --- MR-06 ----------------------------------------------------------------------
+# --- reaching the real server ---------------------------------------------------
 
 
 class ReachRealServerTests(Base):
@@ -237,7 +237,7 @@ class ReachRealServerTests(Base):
                                                        ("Content-Type", "application/json")])
         reader = self.recorder()
         self.assertIsNone(reader.request(flow))
-        self.assertIsNone(flow.response)  # INV-4: the request goes upstream
+        self.assertIsNone(flow.response)  # the request goes upstream
         self.assertEqual(flow.metadata, {"autonom_mock_id": "m_1",
                                          "autonom_mock_kind": "rewrite"})
         flow.response = upstream
@@ -285,7 +285,7 @@ class ReachRealServerTests(Base):
         self.assertEqual(response.status_code, 503)
 
 
-# --- MR-07 -----------------------------------------------------------------------
+# --- body edits ------------------------------------------------------------------
 
 
 class BodyEditTests(Base):
@@ -357,7 +357,7 @@ class BodyEditTests(Base):
                   registry=self.registry)
 
 
-# --- MR-08 ------------------------------------------------------------------------
+# --- edits that fail --------------------------------------------------------------
 
 
 class FailedEditTests(Base):
@@ -513,7 +513,7 @@ class FailedEditTests(Base):
         self.assertEqual(outcome["error"], "invalid_rule")
 
 
-# --- MR-09 -------------------------------------------------------------------------
+# --- delays ------------------------------------------------------------------------
 
 
 class DelayTests(Base):
@@ -631,7 +631,7 @@ class DelayTests(Base):
         self.assertEqual(flow.response.status_code, 503)
 
 
-# --- MR-10 and the registry ---------------------------------------------------------
+# --- the registry -------------------------------------------------------------------
 
 
 class RecordTests(Base):
@@ -796,7 +796,7 @@ class RegistryRewriteTests(Base):
         self.assertEqual(whole["rewrite"], {"remove_headers": ["ETag"]})
 
     def test_round_trip_of_every_field_through_update(self) -> None:
-        """MR-14-S02 at the library level: sending every stored value back changes nothing."""
+        """Sending every stored value back changes nothing."""
         rule = mocks.add(url_glob="*/p", method="POST", mode="rewrite", status=503,
                          headers={"X-A": "1"}, remove_headers=["ETag"],
                          json_set=["user.plan=\"pro\"", "n=2", "auth.token=tk-secret"],

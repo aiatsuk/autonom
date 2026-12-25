@@ -1,4 +1,4 @@
-"""Atlas-lite: a local, observed-only application graph (research doc §10).
+"""Atlas-lite: a local, observed-only application graph.
 
 Atlas never claims to know the whole app — it records screens and
 transitions that were actually seen, with evidence references back to the

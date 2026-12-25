@@ -6,17 +6,19 @@ refuses with `unsupported_on_platform` rather than silently doing nothing — a
 no-op that reports success is worse than an error, because the agent then
 believes the state was set.
 
-None of these are certificate or network-configuration operations, so the C-05
+None of these are certificate or network-configuration operations, so the
 consent gate does not apply; `network attach` is the verb that does (see
 `consent.py`).
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
 import subprocess
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -534,10 +536,27 @@ def add_media(target: Target, path: Path) -> dict[str, Any]:
 
 # --- crashes -----------------------------------------------------------------
 
-_CRASH_LINE = re.compile(
-    r"^(?P<name>\S+\.ips\S*)\s*$|"
-    r"^(?P<date>\d{4}-\d{2}-\d{2}[^\s]*)\s+(?P<other>\S+)"
-)
+def _idb_crash_entry(line: str) -> dict[str, Any] | None:
+    """The entry of one JSON line of `idb crash list`, or None for another form."""
+    try:
+        crash = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(crash, dict) or not crash.get("name"):
+        return None
+    date = crash.get("timestamp")
+    if isinstance(date, (int, float)) and not isinstance(date, bool):
+        try:
+            date = datetime.fromtimestamp(date, timezone.utc).isoformat()
+        except (OverflowError, OSError, ValueError):
+            date = None
+    return {
+        "name": str(crash["name"]),
+        "bundle_id": crash.get("bundle_id") or None,
+        "process": crash.get("process_name") or None,
+        "date": date or None,
+        "raw": line,
+    }
 
 
 def crash_list(target: Target, app_id: str | None = None) -> list[dict[str, Any]]:
@@ -552,6 +571,10 @@ def crash_list(target: Target, app_id: str | None = None) -> list[dict[str, Any]
         for line in raw.splitlines():
             line = line.strip()
             if not line or line.lower().startswith(("name", "----")):
+                continue
+            parsed = _idb_crash_entry(line)
+            if parsed is not None:
+                entries.append(parsed)
                 continue
             fields = line.split()
             name = fields[0]
@@ -609,7 +632,7 @@ def _path_hint(platform: str | None) -> str:
 
 
 def safe_relative(remote: str, platform: str | None = None) -> str:
-    """Reject anything that escapes the app container after normalization (INV-09).
+    """Reject anything that escapes the app container after normalization.
 
     Only a `..` path *component* escapes; a file name that merely contains two
     dots (`a..b`) is an ordinary name and stays allowed."""

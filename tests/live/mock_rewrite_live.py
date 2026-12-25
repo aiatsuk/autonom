@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live check of mock request conditions and response rewrite (VER-003).
+"""Live check of mock request conditions and response rewrite.
 
 Not part of the unit suite. It runs the real mitmdump with this checkout's
 addon in front of a loopback HTTP server and drives curl through it:
@@ -29,8 +29,8 @@ Checks (each decided from curl's own output and the flow store):
 - delay: a rewrite rule with delay 1.5 s holds its answer at least 1.5 s
   longer than the upstream took, while a parallel unmatched request is not
   delayed.
-- old_format: a respond rule written in the shape Autonom main ccf98bb
-  stores (with a body file) is answered as before.
+- old_format: a respond rule in the older stored format (no new fields, with
+  a body file) is still answered.
 - rule_gone: a rewrite rule disabled while the upstream is still answering
   leaves the real answer untouched and records `rewrite.error: rule_gone`.
 
@@ -215,7 +215,7 @@ def run_checks(work: Path) -> dict:
     add("delay", url_glob="*/delayed", mode="rewrite", delay_s=DELAY_S,
         replace=[mocks.parse_replace(("upstream", "edited"))])
     add("gone", url_glob="*/slow", mode="rewrite", status=503)
-    # A respond rule exactly as Autonom main ccf98bb stores it (no new fields).
+    # A respond rule in the older stored format (no new fields).
     legacy_body = mocks.bodies_dir(registry) / "legacy.body"
     legacy_body.write_text('{"legacy":true}', encoding="utf-8")
     stored = mocks.load(registry)

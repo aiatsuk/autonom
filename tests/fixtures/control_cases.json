@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "comment": "Shared by tests/test_control_lease.py and tests/canvas-control.test.mjs: the admission rule (contract 2.4, one or more cases per row) and the lease file names (contract 2.1). Both suites must produce exactly these results.",
+  "comment": "Shared by tests/test_control_lease.py and tests/canvas-control.test.mjs: the admission rule (one or more cases per row) and the lease file names. Both suites must produce exactly these results.",
   "admission": [
     {
       "name": "no lease file, no claim",

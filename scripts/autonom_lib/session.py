@@ -1,10 +1,10 @@
-"""Session records and artifact directories (CAP-PLAT-003).
+"""Session records and artifact directories.
 
 Schema v2 adds `platform`, `target_id`, and the `tooling` / `network` /
 `background` / `consent_log` blocks. Every v1 key is still written, so a 0.4.0
-consumer keeps working (INV-01), and a v1 record found on disk is upgraded **in
-memory only** — an upgrade must never silently rewrite a file this process did
-not create, because a user may be mid-investigation when they update (INV-02).
+consumer keeps working, and a v1 record found on disk is upgraded **in memory
+only** — an upgrade must never silently rewrite a file this process did not
+create, because a user may be mid-investigation when they update.
 """
 from __future__ import annotations
 
@@ -30,10 +30,10 @@ except ImportError:  # pragma: no cover
     fcntl = None  # type: ignore[assignment]
 
 SCHEMA_VERSION = 2
-# The per-session profile (`session start --profile`, AL-09). `default` keeps
-# every reply as it always was; `agent` makes `ui tree` print the outline and
-# the action verbs report the screen they lead to (observe, AL-11). A record
-# without the key (written by an older version) is a `default` session.
+# The per-session profile (`session start --profile`). `default` keeps every
+# reply as it always was; `agent` makes `ui tree` print the outline and the
+# action verbs report the screen they lead to (observe). A record without the
+# key (written by an older version) is a `default` session.
 PROFILES = ("default", "agent")
 DEFAULT_PROFILE = "default"
 AGENT_PROFILE = "agent"
@@ -154,11 +154,11 @@ def new_record(
         # A free-text name a person gave the session (`session start
         # --label`), shown by `session list`; null when none was given.
         "label": label,
-        # `session start --profile` (AL-09): `default` or `agent`.
+        # `session start --profile`: `default` or `agent`.
         "profile": validate_profile(profile),
     }
     if platform == "android":
-        # DEC-004: `serial` and `adb` are permanent for Android callers.
+        # `serial` and `adb` are permanent for Android callers.
         record["serial"] = target_id
         record["adb"] = (tooling or {}).get("adb")
     return record
@@ -590,8 +590,8 @@ def profile_of(record: dict[str, Any] | None) -> str:
 
 
 # The keys of one `session list` entry, in this order. `profile` is on every
-# entry (CO-01): `default` for a session started without `--profile` and for
-# a record an older version wrote without the key (`profile_of`).
+# entry: `default` for a session started without `--profile` and for a
+# record an older version wrote without the key (`profile_of`).
 LIST_KEYS = ("session_id", "platform", "target_id", "label", "started_at",
              "stopped_at", "started_by", "current", "live", "profile")
 
@@ -741,10 +741,6 @@ def _read_stored(path: Path) -> dict[str, Any]:
     except (OSError, ValueError):
         return {}
     return stored if isinstance(stored, dict) else {}
-
-
-def _stopped_on_disk(path: Path) -> bool:
-    return bool(_read_stored(path).get("stopped_at"))
 
 
 def on_disk(record: dict[str, Any]) -> dict[str, Any]:
@@ -949,7 +945,7 @@ def artifact_path(record: dict[str, Any], *parts: str) -> Path:
 
 
 def run_teardown(actions: list[tuple[str, Callable[[], Any]]]) -> list[dict[str, Any]]:
-    """Best-effort teardown (INV-10).
+    """Best-effort teardown.
 
     Each action is isolated: `session stop` must never fail because a proxy was
     already dead or a companion refused to disconnect. Failures are reported per
@@ -967,8 +963,8 @@ def run_teardown(actions: list[tuple[str, Callable[[], Any]]]) -> list[dict[str,
 
 def stop_android_helper(record: dict[str, Any], target: Callable[[], Any], *,
                         gone: bool) -> dict[str, Any]:
-    """The `session stop` step of the on-device Android helper (AH-07): the
-    helper recorded for the session's serial is stopped (quit, a kill of its
+    """The `session stop` step of the on-device Android helper: the helper
+    recorded for the session's serial is stopped (quit, a kill of its
     verified pid, the removal of its own forward only). Without a record it
     is a no-op: no device call, no warning. A target that is gone took its
     helper and forward with it, so only the record is dropped."""
@@ -989,7 +985,7 @@ def reap_owned_processes(record: dict[str, Any]) -> dict[str, Any]:
         from . import processes
 
         return processes.reap_session(record)
-    except Exception as exc:  # noqa: BLE001 - teardown must not raise (INV-10)
+    except Exception as exc:  # noqa: BLE001 - teardown must not raise
         return {"terminated": [], "companion_left_running": [], "error": str(exc)}
 
 
@@ -1256,7 +1252,7 @@ def _install_ios_guards() -> None:
     ``launchApp``/``stopApp`` steps and Canvas all call them through the
     module attribute. Every one of those callers imports this module, so the
     guarded functions are in place before the first call. The guard (budget
-    and allowed apps, tp-006) runs before any simctl command, including the
+    and allowed apps) runs before any simctl command, including the
     ``listapps`` install check.
 
     A fresh launch is ``terminate`` then ``launch`` of the same app: one

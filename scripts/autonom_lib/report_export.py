@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from .contracts import canonical_json, stable_id
+from .contracts import canonical_json
 from . import report_model
 
 

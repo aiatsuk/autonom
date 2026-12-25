@@ -1,4 +1,4 @@
-"""Metrics foundation (§2.2–2.3, §2.7): snapshots, series math, presets.
+"""Metrics foundation: snapshots, series math, presets.
 
 The meminfo parser and the series algorithm are ports of the proven
 android-memory-leaks skill script; equivalence tests pin library and script

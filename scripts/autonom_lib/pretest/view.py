@@ -1,4 +1,4 @@
-"""Offline HTML view of a pre-test pack (tp-019): the pack's ``index.html``.
+"""Offline HTML view of a pre-test pack: the pack's ``index.html``.
 
 ``render(summary, review=None)`` turns a ``summary.json`` dict (schema
 ``autonom.pretest-summary/v1``) and an optional review status into one
@@ -10,7 +10,7 @@ self-contained HTML document a QA engineer opens straight from the pack:
 - a rail with the review choices and their copyable commands, the edge-case
   kit coverage and the timing.
 
-Rules the document keeps (tp-019, design brief):
+Rules the document keeps (design brief):
 
 - Offline: inline CSS, one small inline script, no font, image or script
   from anywhere else. Screenshots are ``<img>`` tags whose ``src`` is a

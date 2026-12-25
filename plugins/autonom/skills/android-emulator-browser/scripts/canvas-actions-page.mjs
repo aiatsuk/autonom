@@ -263,11 +263,10 @@ function clock(ms){const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/6
 function timeOf(iso){const d=new Date(iso);return isNaN(d)?"":d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})}
 // The chord of a capture shortcut for a tooltip, " (⌘S)", when the device page has shortcuts.
 function chord(action){try{return typeof shortcutHint==="function"?shortcutHint(action):""}catch{return""}}
-function baseName(path){const parts=String(path||"").split("/");return parts[parts.length-1]||String(path||"")}
 
 // Device changes follow the page's control rule; the reason shows while they are off.
 function allowed(){try{return Boolean(canSendInput())}catch{return true}}
-function lockReason(){if(view&&view.paused)return"Input is paused, so device actions are off. Resume input to use them.";if(view&&view.owner==="agent")return"An agent has control, so device actions are off. Take control to use them.";return"Another client has control, so device actions are off."}
+function lockReason(){if(view&&view.paused)return"Input is paused, so device actions are off until it is resumed.";if(view&&view.owner==="agent")return"An agent has control, so device actions are off until it releases control.";return"Another client has control, so device actions are off."}
 function syncLock(){const ok=allowed();if(lock){lock.hidden=ok;if(!ok)text("actions-lock",lockReason())}for(const control of [...drawer.querySelectorAll("[data-mutate]"),dockShot,dockRecord].filter(Boolean)){const off=!ok||control.getAttribute("data-busy")==="1"||(dockRecord&&!state.record.known&&(control===dockRecord||control===$("actions-record")));if(control.disabled!==off)control.disabled=off}}
 async function mutate(control,op,payload){if(!allowed()){syncLock();return null}const peers=op==="capture.screenshot"?[$("actions-shot"),dockShot]:op==="record.start"||op==="record.stop"?[$("actions-record"),dockRecord]:[control];const controls=peers.filter(Boolean);if(controls.some(button=>button.getAttribute("data-busy")==="1"))return null;message("capture");for(const button of controls){button.setAttribute("data-busy","1");button.setAttribute("aria-busy","true")}syncLock();try{return await call(op,payload)}catch(error){showError("capture",error);return null}finally{for(const button of controls){button.removeAttribute("data-busy");button.removeAttribute("aria-busy")}syncLock()}}
 

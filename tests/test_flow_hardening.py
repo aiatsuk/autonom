@@ -95,7 +95,7 @@ class _InProcess(EnvSandboxMixin, unittest.TestCase):
 
 
 class TerminalFailureTests(_InProcess):
-    """FLOW-001(c): `failure` names the step that ended the run."""
+    """`failure` names the step that ended the run."""
 
     def test_a_recovered_retry_attempt_is_not_the_failure(self) -> None:
         flow = self._build(
@@ -144,7 +144,7 @@ class TerminalFailureTests(_InProcess):
 
 
 class RunFlowReplayTests(_InProcess):
-    """FLOW-001-S01: the brief's --until-step for a first-child failure replays."""
+    """The brief's --until-step for a first-child failure replays."""
 
     def test_until_step_from_the_brief_replays(self) -> None:
         self._write("child.yaml",
@@ -233,7 +233,7 @@ class RequireFocusTests(_InProcess):
 
 
 class SensitiveEnvTests(_InProcess):
-    """SEC-004: --env feeding `sensitive: true` is redacted like a secret."""
+    """--env feeding `sensitive: true` is redacted like a secret."""
 
     def test_env_value_in_a_sensitive_slot_never_persists(self) -> None:
         flow = self._build(
@@ -301,7 +301,7 @@ class SensitiveEnvTests(_InProcess):
 
 
 class JUnitBrokenRunTests(_InProcess):
-    """FLOW-003: an aborted run is an error in JUnit, never green."""
+    """An aborted run is an error in JUnit, never green."""
 
     def test_an_unreached_replay_step_exports_an_error(self) -> None:
         flow = self._build("- assertVisible:\n    selector:\n      text: Settings\n")
@@ -366,7 +366,7 @@ class JUnitBrokenRunTests(_InProcess):
 
 
 class StaticCheckTests(unittest.TestCase):
-    """FLOW-005: errors that used to wait for the device, caught by check."""
+    """Errors that used to wait for the device, caught by check."""
 
     def _error(self, body: str, head: str = _HEAD) -> errors.AutonomError:
         with self.assertRaises(errors.AutonomError) as caught:
@@ -483,7 +483,7 @@ class StaticCheckTests(unittest.TestCase):
 
 
 class SuiteDiscoveryTests(EnvSandboxMixin, unittest.TestCase):
-    """FLOW-006: app overlay scaffolding is not a suite member."""
+    """App overlay scaffolding is not a suite member."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()

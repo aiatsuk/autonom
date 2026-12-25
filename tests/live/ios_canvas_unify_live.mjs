@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Live check VER-003 (ios-canvas-unify, CU-01..CU-05): the iOS Canvas on the iOS device
- * daemon, in a real browser, on a fresh Simulator this script creates and deletes itself.
+ * Live check of the iOS Canvas on the iOS device daemon, in a real browser, on a fresh
+ * Simulator this script creates and deletes itself.
  *
  * Not part of `node --test tests/*.test.mjs`. With --create-simulator the script creates
  * "Autonom CU live <date time>" (iPhone 17 Pro, iOS 27.0), boots it and opens Settings,
@@ -19,24 +19,24 @@
  *             (framesDecoded / framesRendered deltas from window.autonomCanvas.stats()); ps
  *             sampled every 500 ms over the Canvas process tree (the Canvas, its tools
  *             server and the device daemon it started) finds no new simctl or xcrun process;
- *             companion, daemon and Canvas CPU over the window are recorded (CU-01-S01, CU-04-S01).
+ *             companion, daemon and Canvas CPU over the window are recorded.
  *   join      a second page on the same device: its first frame within 1 s of its video
- *             socket opening (the time from navigation is recorded too) (CU-01-S02).
+ *             socket opening (the time from navigation is recorded too).
  *   scale     a page sized to a quarter tile (about 300 CSS px wide at devicePixelRatio 2,
  *             the size a tile of the 4-tile workspace grid has): /status
- *             stream_settings.scale_factor is 0.5 (CU-02-S01). The workspace grid itself is
- *             not used: a workspace attaches devices from discovery, which this check keeps
- *             away from other Simulators.
+ *             stream_settings.scale_factor is 0.5. The workspace grid itself is not used:
+ *             a workspace attaches devices from discovery, which this check keeps away from
+ *             other Simulators.
  *   hidden    the page hidden for 5 s (its window minimized through CDP; when that does not
  *             hide it, document.visibilityState is overridden and visibilitychange fired, as
  *             the unit tests do): /status idb.video_stopped within 2 s, and after it is shown
- *             again a new frame within 1 s (CU-03-S01).
+ *             again a new frame within 1 s.
  *   capture   the page's Capture path (the autonom:capture event the Capture button and
  *             Cmd+S send; POST /tools/call capture.screenshot when no page handles it): one
  *             PNG 1206x2622 in the captures folder, reply `source: "companion"`, and no
- *             simctl or xcrun process in the Canvas tree meanwhile (ps every 100 ms) (CU-05-S01).
+ *             simctl or xcrun process in the Canvas tree meanwhile (ps every 100 ms).
  *   shutdown  `xcrun simctl shutdown <created udid>`: the tile shows "The Simulator is shut
- *             down" within 3 s of the command returning (CU-04-S02).
+ *             down" within 3 s of the command returning.
  *   cleanup   the Canvas and its daemon stopped, no companion left for the created
  *             Simulator, the Simulator deleted and the temporary folders removed.
  *
@@ -45,16 +45,16 @@
  * an environment fault (load above --max-load, no Playwright or Chromium, no Xcode or iOS
  * 27.0 runtime, the Simulator could not be created or booted).
  *
- * Playwright comes from --playwright, AUTONOM_PLAYWRIGHT, ~/pr/platform/node_modules/playwright,
- * then a `playwright` package Node can resolve; /opt/pw-browsers is used as the browser
- * folder when it exists and PLAYWRIGHT_BROWSERS_PATH is not set. Chromium runs headed with
- * its window off screen (as canvas_ios_live.mjs), --headless runs it headless.
+ * Playwright comes from --playwright, AUTONOM_PLAYWRIGHT, then a `playwright` package Node
+ * can resolve. Set PLAYWRIGHT_BROWSERS_PATH when the browsers are not in Playwright's
+ * default folder. Chromium runs headed with its window off screen (as
+ * canvas_ios_live.mjs), --headless runs it headless.
  */
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { cpus, homedir, loadavg, tmpdir } from "node:os";
+import { cpus, loadavg, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs as parseCliArgs } from "node:util";
@@ -65,14 +65,14 @@ const REPORT_NAME = "ios-canvas-unify.json";
 const CAPTURE_NAME = "ios-canvas-unify-capture.png";
 const EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2, environment: 3 });
 
-// The Simulator this script creates (27.1 does not create on this Mac).
+// The Simulator this script creates.
 const DEVICE_TYPE = "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro";
 const RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-27-0";
 const NAME_PREFIX = "Autonom CU live";
 const SETTINGS = "com.apple.Preferences";
 const FULL_SIZE = { width: 1206, height: 2622 };
 
-// VER-003 bars.
+// What a passing run must reach.
 const STILL_MS = 30_000;
 const STILL_FRAMES_MAX = 5;
 const PS_INTERVAL_MS = 500;
@@ -95,7 +95,7 @@ const CHECK_NAMES = ["still", "join", "scale", "hidden", "capture", "shutdown", 
 const USAGE = `usage: ios_canvas_unify_live.mjs --create-simulator --evidence-dir DIR [--max-load 60]
        [--playwright DIR] [--python python3] [--xcrun xcrun] [--headless] [--keep-home]
 
-Live check VER-003: creates its own Simulator "${NAME_PREFIX} <date>" (iPhone 17 Pro, iOS 27.0),
+Live check of the iOS Canvas: creates its own Simulator "${NAME_PREFIX} <date>" (iPhone 17 Pro, iOS 27.0),
 runs this checkout's iOS Canvas on it in Playwright Chromium and checks still, join, scale,
 hidden, capture, shutdown and cleanup. It never touches another Simulator and deletes its own
 at the end. Writes DIR/${REPORT_NAME}. Exit 0 all ok, 1 a check failed, 2 usage, 3 environment.`;
@@ -201,11 +201,7 @@ async function ownDevice() {
 // --- environment ---------------------------------------------------------------------------
 
 async function loadPlaywright() {
-  if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync("/opt/pw-browsers")) {
-    process.env.PLAYWRIGHT_BROWSERS_PATH = "/opt/pw-browsers";
-  }
-  const candidates = [args.playwright, process.env.AUTONOM_PLAYWRIGHT,
-    join(homedir(), "pr/platform/node_modules/playwright")].filter(Boolean);
+  const candidates = [args.playwright, process.env.AUTONOM_PLAYWRIGHT].filter(Boolean);
   for (const directory of candidates) {
     const entry = join(directory, "index.mjs");
     if (existsSync(entry)) return { module: await import(pathToFileURL(entry).href), source: directory };
@@ -1010,7 +1006,7 @@ function cleanup(report) {
 
 const startedAt = Date.now();
 const report = {
-  check: "VER-003",
+  check: "ios-canvas-unify",
   ok: false,
   started_at: new Date(startedAt).toISOString(),
   host: { cpus: cpus().length, loadavg_start: hostLoad(), max_load: maxLoad },
@@ -1033,7 +1029,7 @@ async function finish() {
     console.error(`ios_canvas_unify_live: could not write ${reportPath}: ${error.message}`);
   }
   const failed = CHECK_NAMES.filter((name) => report.checks[name]?.ok !== true);
-  console.log(JSON.stringify({ check: "VER-003", ok: report.ok, exit: report.exit, failed,
+  console.log(JSON.stringify({ check: "ios-canvas-unify", ok: report.ok, exit: report.exit, failed,
     environment_fault: report.environment_fault ?? null, report: reportPath }));
   process.exit(report.exit);
 }

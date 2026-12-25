@@ -1,4 +1,4 @@
-"""Android emulator proxy attach/detach (CAP-ATTACH-002, INV-07).
+"""Android emulator proxy attach/detach.
 
 Attach points the emulator at the host's loopback proxy through `10.0.2.2`, the
 address the emulator uses for the host loop-back interface. That is precisely why

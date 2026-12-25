@@ -1,9 +1,8 @@
-"""Session → Flow compiler (§8): record with the CLI, compile, replay.
+"""Session → Flow compiler: record with the CLI, compile, replay.
 
-The research doc's Phase-2 exit criteria, verified end to end against the
-fakes: a manual login-shaped session becomes a validated flow; secrets never
-appear in the output; the generated flow replays green on the same backend;
-coordinate taps are flagged, not approximated.
+Verified end to end against the fakes: a manual login-shaped session becomes a
+validated flow; secrets never appear in the output; the generated flow replays
+green on the same backend; coordinate taps are flagged, not approximated.
 """
 from __future__ import annotations
 
@@ -95,7 +94,7 @@ class CompilerEndToEndTests(unittest.TestCase):
         check = self._cli("flow", "check", str(out))
         self.assertEqual(check.returncode, 0, check.stderr)
 
-        # replay on the same fakes — the §17 Phase-2 criterion
+        # replay on the same fakes
         replay_env = dict(self.env)
         replay_env["SECRET_1"] = "hunter2"
         replay = subprocess.run(
@@ -114,7 +113,7 @@ class CompilerEndToEndTests(unittest.TestCase):
         self.assertNotIn("hunter2", blob)
 
     def test_recorded_fills_compile_and_replay(self) -> None:
-        # AT-02: a fill is tapOn + eraseText + inputText; a sensitive one a secret
+        # a fill is tapOn + eraseText + inputText; a sensitive one a secret
         search = "com.example.app:id/search"
         for step in [("session", "start", "--app-id", "com.example.app"),
                      ("session", "launch", "com.example.app"),

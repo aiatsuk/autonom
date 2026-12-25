@@ -1,9 +1,9 @@
-"""PR Proof: connect a code diff to runtime verification, locally (§11).
+"""PR Proof: connect a code diff to runtime verification, locally.
 
 ``autonom proof --base <ref>`` reads the git diff, selects the smallest
 sufficient flow suite, runs it against the active session's target, and
 emits a verdict with evidence references. The verdict vocabulary is fixed
-and never upgraded (§11.4):
+and never upgraded:
 
 - ``pass``       — every selected flow passed, and something was selected;
 - ``fail``       — at least one selected flow failed as a test failure;

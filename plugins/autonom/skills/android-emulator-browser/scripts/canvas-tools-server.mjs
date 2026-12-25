@@ -14,10 +14,10 @@
  * than a reader can read (a booted iOS Simulator logs thousands of lines a second) cannot
  * push the lines asked for out of the ring.
  *
- * The Actions drawer's ops (contract section 5.4) travel the same way: `ACTION_*_OPS` are
- * accepted by /tools/call next to the Tools ops, and GET /tools/captures/<name> streams one
- * capture file (located by the internal `captures.file` op) with Range support. Every call
- * through createCanvasTools is written to the Canvas command log when one is given.
+ * The Actions drawer's ops travel the same way: `ACTION_*_OPS` are accepted by /tools/call
+ * next to the Tools ops, and GET /tools/captures/<name> streams one capture file (located
+ * by the internal `captures.file` op) with Range support. Every call through
+ * createCanvasTools is written to the Canvas command log when one is given.
  */
 import { spawn } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
@@ -85,16 +85,14 @@ export const ACTION_LOCAL_OPS = Object.freeze(["captures.delete", "captures.open
 // `captures.file` is internal: only the file route asks it, /tools/call refuses it.
 const CALLABLE_OPS = Object.freeze([...TOOLS_OPS, ...ACTION_READ_OPS, ...ACTION_DEVICE_OPS, ...ACTION_LOCAL_OPS]);
 
-// The device ops admitted against the host control lease (contract 4.3; the same list as
+// The device ops admitted against the host control lease (the same list as
 // LEASED_TOOLS_OPS in scripts/autonom_canvas_tools.py). Reads, host-side work
 // (`network.start`, `mocks.*`) and observation (`capture.screenshot`, `record.*`,
 // `captures.*`) never need a lease and never take one.
 export const LEASED_TOOLS_OPS = Object.freeze(["permissions.set", "location.set", "location.clear", "simulate",
   "network.capture", "network.attach", "network.detach", "network.stop", "app.install", "app.launch", "app.open_url", "app.locale", "device.language.set"]);
 
-const READ_OPS = new Set(TOOLS_READ_OPS);
 const LEASED = new Set(LEASED_TOOLS_OPS);
-const ALL_OPS = new Set(TOOLS_OPS);
 const CALLABLE = new Set(CALLABLE_OPS);
 const CONTROLLED = new Set([...TOOLS_MUTATING_OPS, ...ACTION_DEVICE_OPS]);
 
@@ -112,7 +110,7 @@ const STATUS_409 = new Set([
   "recording_not_active",
   // A push the emulator did not deliver (`reason`: no_root, no_receiver, not_received, rejected).
   "push_not_delivered",
-  // The host control lease and the bound session (contract 6.5).
+  // The host control lease and the bound session.
   "control_held", "control_generation_stale", "control_lease_expired", "control_not_held",
   "session_stopped", "session_not_found",
 ]);
@@ -138,14 +136,6 @@ export function toolsErrorStatus(code) {
   if (STATUS_409.has(code)) return 409;
   if (STATUS_413.has(code)) return 413;
   return 502;
-}
-
-export function isToolsOp(op) {
-  return typeof op === "string" && ALL_OPS.has(op);
-}
-
-export function isMutatingToolsOp(op) {
-  return isToolsOp(op) && !READ_OPS.has(op);
 }
 
 /** An op /tools/call accepts: the Tools ops and the Actions ops (never `captures.file`). */
@@ -242,7 +232,7 @@ function terminate(child, { group = false, graceMs = CHILD_KILL_GRACE_MS } = {})
 
 /**
  * The client of the tools process. `spawnTools()` returns a new child process speaking the
- * NDJSON protocol of the contract; `call` never rejects, it resolves {status, body}.
+ * NDJSON protocol of that process; `call` never rejects, it resolves {status, body}.
  */
 export class ToolsClient {
   constructor({
@@ -255,8 +245,8 @@ export class ToolsClient {
     binding = null,
   }) {
     this.spawnTools = spawnTools;
-    // The request fields of the device's session binding and lease claim (contract 6.5):
-    // only the known ones are written, so other requests stay as they were.
+    // The request fields of the device's session binding and lease claim: only the known
+    // ones are written, so other requests stay as they were.
     this.binding = binding;
     this.timeoutMs = timeoutMs;
     this.opTimeoutsMs = opTimeoutsMs ?? {};
@@ -906,8 +896,8 @@ function refusedAnswer(refused) {
  * authorization and CSRF. `readBody()` reads the JSON body (with the Canvas body limit);
  * `refusal(origin, {leased})` is the Canvas control rule: null, or a message (or
  * {message, code}) when input is refused; the host lease applies only to leased ops.
- * `acquire(origin)`, when given, takes the human lease before a person's leased op
- * (contract 6.4): it resolves null, or the failure {status, code, message}.
+ * `acquire(origin)`, when given, takes the human lease before a person's leased op:
+ * it resolves null, or the failure {status, code, message}.
  */
 export async function handleToolsRoute(tools, {
   method, url, origin, readBody, refusal, acquire = null, request = null, response = null,

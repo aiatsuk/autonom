@@ -7,7 +7,7 @@
    documentation links and inspect the active project instead.
 3. Add tests for selector, parser, or bridge behavior before changing it.
 4. Run `./scripts/run_checks.sh` before committing. CI (`checks` workflow) runs
-   the same script on every PR and push to main across ubuntu and macOS —
+   the same script on every PR and push to main on Ubuntu —
    local green is still required, CI green is what merges.
 5. Tests that mutate `os.environ` must use `tests/env_isolation.py`
    (`EnvSandboxMixin.set_env` / `sandbox_home`) so ambient values are restored;
@@ -19,6 +19,7 @@
 9. Releasing: bump the three version files in one commit
    (`scripts/autonom_lib/__init__.py`, both `plugins/autonom/.*-plugin/plugin.json`),
    add the `CHANGELOG.md` section, check version-anchored prose
-   (e.g. `docs/CAPABILITIES.md`'s history notes), then tag `v<version>` and
-   push the tag — the `release` workflow validates tag↔version agreement,
-   re-runs checks, and publishes the tarball with `SHA256SUMS`.
+   (`docs/CAPABILITIES.md`'s history notes and the `--ref v<version>` example
+   in `README.md` and `docs/INSTALL.md`), then tag `v<version>` and push the
+   tag — the `release` workflow validates tag↔version agreement, re-runs
+   checks, and publishes the tarball with `SHA256SUMS`.

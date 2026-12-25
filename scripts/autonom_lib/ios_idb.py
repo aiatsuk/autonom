@@ -1,14 +1,14 @@
-"""`idb` wrapper — the iOS Development Bridge (DEC-002).
+"""`idb` wrapper — the iOS Development Bridge.
 
 idb is to iOS roughly what adb is to Android: a companion process talks to the
 simulator or device, and a thin client drives it — optionally from another
-machine, which is what makes a remote Mac farm possible (CAP-IOSS-006).
+machine, which is what makes a remote Mac farm possible.
 
 idb reaches its capabilities through Apple private frameworks, so it is the part
-of the stack most likely to break on an Xcode upgrade (RISK-006). Every piece of
-knowledge about idb's command line is therefore confined to this module; the
-parser above it is fixture-driven and shape-tolerant, so a drift costs one
-adapter rather than a rewrite.
+of the stack most likely to break on an Xcode upgrade. Every piece of knowledge
+about idb's command line is therefore confined to this module; the parser above
+it is fixture-driven and shape-tolerant, so a drift costs one adapter rather
+than a rewrite.
 """
 from __future__ import annotations
 
@@ -92,13 +92,13 @@ def idb_is_overridden(explicit: str | None = None) -> bool:
     return bool(explicit or os.environ.get("AUTONOM_IDB"))
 
 
-# Where an idb call to a local or remote companion failed (AL-04, DEC-005).
-# Before a connection existed — the companion socket is gone (ENOENT: a
-# killed companion's registration outlives it until `idb list-targets`
-# prunes it) or nobody accepted the connection — nothing reached the device,
-# so any command may be sent again. After the connection was made (a reset,
-# a dropped gRPC stream, UNAVAILABLE mid-call) the command may already have
-# run on the device: only a read is sent again, never an input (C-8).
+# Where an idb call to a local or remote companion failed. Before a
+# connection existed — the companion socket is gone (ENOENT: a killed
+# companion's registration outlives it until `idb list-targets` prunes it)
+# or nobody accepted the connection — nothing reached the device, so any
+# command may be sent again. After the connection was made (a reset, a
+# dropped gRPC stream, UNAVAILABLE mid-call) the command may already have
+# run on the device: only a read is sent again, never an input.
 BEFORE_CONNECTION = "before_connection"
 AFTER_CONNECTION = "after_connection"
 _REFUSED = re.compile(r"connection refused|\berrno 61\b|\beconnrefused\b", re.I)
@@ -151,7 +151,7 @@ def is_read_only(args: Sequence[str]) -> bool:
 
 
 def _may_resend(stage: str | None, args: Sequence[str]) -> bool:
-    """The AL-04 retry rule: everything before a connection, only reads after."""
+    """The retry rule: everything before a connection, only reads after."""
     if stage == BEFORE_CONNECTION:
         return True
     return stage == AFTER_CONNECTION and is_read_only(args)
@@ -184,7 +184,7 @@ def _command_words(args: Sequence[str]) -> str:
     return " ".join(words) or "command"
 
 
-# --- the iOS device daemon seam (ID-06..ID-08, DEC-007) --------------------------
+# --- the iOS device daemon seam --------------------------------------------------
 #
 # Six `idb ui` subcommands are served by the simulator's device daemon
 # (`ios_daemon`) when it can be used: `describe-all --json`, `quiet`, `tap`,
@@ -195,7 +195,7 @@ def _command_words(args: Sequence[str]) -> str:
 # without a UDID stay on the idb process. When the daemon was wanted and not
 # used, the call goes to the idb process as before, and the reason is kept for
 # the reply (`transport_reason`). An input the daemon may have received is never
-# sent again through idb (INV-1): it fails with the after-connection error.
+# sent again through idb: it fails with the after-connection error.
 
 TRANSPORT_DAEMON = "daemon"
 TRANSPORT_SUBPROCESS = "subprocess"
@@ -214,7 +214,7 @@ ACT_MARGIN_S = 25.0
 # at its DEFAULT_HID_WAIT_MS (15 s) from arrival, cancels what the companion has
 # not performed, and replies within INPUT_REPLY_SLACK_MS (3 s) after that, so
 # its `input_unconfirmed` reply always arrives before this runs out and nothing
-# is performed after the CLI gave up (REV-029). Tests pin the pairing.
+# is performed after the CLI gave up. Tests pin the pairing.
 DAEMON_INPUT_BUDGET_S = 20.0
 # The act an observed action armed in this thread (see `arm_act`).
 _ACT = threading.local()
@@ -265,9 +265,9 @@ def _note_transport(udid: str, args: Sequence[str], transport: str, *,
 
 def arm_act(udid: str, timeout_ms: int) -> None:
     """The next input this thread sends to ``udid`` on the daemon route is
-    an observed one (ID-10): one `act` request sends it, waits for the
-    confirmation and the settle within ``timeout_ms``, and reads the screen
-    once; the observe step takes the result with ``take_act``."""
+    an observed one: one `act` request sends it, waits for the confirmation
+    and the settle within ``timeout_ms``, and reads the screen once; the
+    observe step takes the result with ``take_act``."""
     _ACT.armed = {"udid": udid, "timeout_ms": max(int(timeout_ms), 0)}
     _ACT.result = None
 
@@ -398,9 +398,9 @@ def _unconfirmed_error(args: Sequence[str], error: dict[str, Any],
 def xcuitest_session(udid: str) -> bool:
     """Is ``udid`` served by the XCUITest runner (``--ui-backend xcuitest``,
     AUTONOM_UI_BACKEND, the session's preference, or an auto session that
-    switched to it)? Such a session never starts or uses the device daemon
-    (ID-06). When the backend cannot be told, the answer is yes: the idb
-    process serves the call, as before the daemon existed."""
+    switched to it)? Such a session never starts or uses the device daemon.
+    When the backend cannot be told, the answer is yes: the idb process
+    serves the call, as before the daemon existed."""
     try:
         from . import ui_ios
         from .platform import IOS
@@ -484,7 +484,7 @@ def _via_daemon(args: Sequence[str], udid: str, timeout: float | None,
                 transport=TRANSPORT_DAEMON)
         if code == errors.INPUT_UNCONFIRMED and is_input:
             # sent once and given up at the daemon's deadline (its calls cancelled) or
-            # lost with the companion: never resent, never served by idb (INV-1)
+            # lost with the companion: never resent, never served by idb
             _note_transport(udid, args, TRANSPORT_DAEMON)
             raise _unconfirmed_error(args, error, message)
         if stage != ios_daemon.BEFORE_SEND and is_input:
@@ -527,7 +527,7 @@ def _remaining_budget(
     took a read and gave no usable reply: ``resend`` (the caller's own
     deadline) when there is one, else ``timeout`` less what the daemon took.
     Raises ``backend_failed`` when nothing worth a call is left, so one read
-    never takes about twice its budget (RISK-012)."""
+    never takes about twice its budget."""
     detail = str(spent.get("message") or "no reply")
     if resend is not None:
         again = resend()
@@ -568,14 +568,14 @@ def run_idb(
     # event when the app stayed busy). Any other non-zero exit is classified
     # and retried exactly as without it.
     # `resend`: for a call bounded by its caller's deadline. Asked right
-    # before the one AL-04 retry (after the prune), it returns the argv and
+    # before the one retry (after the prune), it returns the argv and
     # process timeout to send again — the same command, carrying only what is
     # left of the budget — or None when nothing is left, and the failure is
     # then raised as it is. Without it the retry repeats `args` and `timeout`.
     # `--companion` is a top-level idb option, so it goes before the verb.
     endpoint = companion or companion_endpoint()
     if udid and _retry:
-        # the device daemon first (DEC-007); a remote companion is never its
+        # the device daemon first; a remote companion is never its
         if endpoint:
             _note_transport(udid, args, TRANSPORT_SUBPROCESS, wanted=False)
         else:
@@ -590,7 +590,7 @@ def run_idb(
                 return served
             if "after_send_s" in spent:
                 # a read the daemon took and never answered: the idb process
-                # gets only what is left of the caller's budget (RISK-012)
+                # gets only what is left of the caller's budget
                 args, timeout = _remaining_budget(args, timeout, spent, resend)
     command = [idb, *(["--companion", endpoint] if endpoint else []), *args]
     if udid:
@@ -601,7 +601,7 @@ def run_idb(
     # companion is on another Mac and never ours to track. The tracker lists
     # every process on the machine before and after the call; when idb's
     # registry already holds a live local companion for the simulator, idb
-    # uses that one and spawns none, so there is nothing to find (AL-02).
+    # uses that one and spawns none, so there is nothing to find.
     tracker = (processes_mod.track_idb_companions(udid)
                if udid and not endpoint and not _state_lists_live_companion(udid)
                else contextlib.nullcontext())
@@ -623,7 +623,7 @@ def run_idb(
         # the message names the command words alone: the argv also holds the
         # caller's values (the text `ui text` types, which may be sensitive),
         # and a typed "errno 61" or "connect" must neither reach the envelope
-        # nor read as a connection failure that sends the input again (INV-1).
+        # nor read as a connection failure that sends the input again.
         detail = (raw or "").strip()
         message = detail or f"idb {_command_words(args)} failed ({completed.returncode})"
         if is_hid_framework_failure(detail):
@@ -884,13 +884,8 @@ def connect(idb: str, endpoint: str | None, udid: str) -> None:
     run_idb(idb, ["connect", udid], timeout=30, check=False)
 
 
-def _client(target: Target, args: Any = None) -> str:
-    idb = find_idb(getattr(args, "idb", None) if args else None)
-    return idb
-
-
 def probe(idb_path: str | None = None, endpoint: str | None = None) -> dict[str, Any]:
-    """Readiness snapshot cached in the session record (CAP-IOSS-006)."""
+    """Readiness snapshot cached in the session record."""
     import time
 
     try:
@@ -926,10 +921,10 @@ def describe_all(target: Target, *, idb_path: str | None = None, timeout: float 
     return completed.stdout or ""
 
 
-# `idb ui quiet <seconds> --json --quiet-window-ms <ms>` (fb-idb 1.6.5 on the
-# bench Mac, AL-08) waits until the frontmost application is quiet — its run
-# loop idle and no animation running, for the whole quiet window — and exits
-# 0; each change of state is one JSON line (`{"event": "state", "state":
+# `idb ui quiet <seconds> --json --quiet-window-ms <ms>` (seen on fb-idb 1.6.5)
+# waits until the frontmost application is quiet — its run loop idle and no
+# animation running, for the whole quiet window — and exits 0; each change of
+# state is one JSON line (`{"event": "state", "state":
 # "settling"|"busy"|"quiet", "pid": N}`). When the timeout passes first it
 # prints `{"event": "timed_out", ...}` and exits 1. A timeout of 0 would mean
 # "wait for as long as it takes", so a budget is never sent as 0.
@@ -1004,11 +999,11 @@ def ui_quiet(target: Target, timeout_ms: int, quiet_ms: int, *,
     (``backend_failed``, ``idb_companion_unavailable``) for any other failure,
     including a call that outlives its timeout by more than QUIET_GRACE_S.
     A dead companion is pruned and the call retried once like any read
-    (AL-04: `ui quiet` sends nothing to the app), but the retry carries only
-    what is left before ``deadline`` on ``clock`` (by default ``timeout_ms``
-    from now; a caller with its own budget passes its deadline), and is not
-    sent when nothing is left (RISK-012): the whole wait stays within the
-    budget plus one QUIET_GRACE_S.
+    (`ui quiet` sends nothing to the app), but the retry carries only what
+    is left before ``deadline`` on ``clock`` (by default ``timeout_ms`` from
+    now; a caller with its own budget passes its deadline), and is not sent
+    when nothing is left: the whole wait stays within the budget plus one
+    QUIET_GRACE_S.
     """
     if deadline is None:
         deadline = clock() + max(int(timeout_ms), 0) / 1000
@@ -1081,7 +1076,7 @@ def ui_quiet(target: Target, timeout_ms: int, quiet_ms: int, *,
         if isinstance(signals, list) else [],
     }
     if getattr(completed, "transport", None) == TRANSPORT_DAEMON:
-        # answered from the daemon's open quiet stream (ID-10)
+        # answered from the daemon's open quiet stream
         answer["transport"] = TRANSPORT_DAEMON
     return answer
 

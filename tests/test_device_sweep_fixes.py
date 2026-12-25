@@ -1,4 +1,4 @@
-"""Regressions for what the 2026-09-02 device sweep found.
+"""Regressions for what a sweep of the verbs on live devices found.
 
 Every case here reproduces a behaviour observed on a real emulator or
 simulator with the fakes, so the fix is pinned without the hardware: an

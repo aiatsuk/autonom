@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live end-to-end check of `autonom pretest` on one test emulator or Simulator (tp-029).
+"""Live end-to-end check of `autonom pretest` on one test emulator or Simulator.
 
 Not part of the unit suite: it installs and launches a real app, runs a flow, forces an
 HTTP 500 through the MITM proxy and packs the result. Test devices only:
@@ -742,9 +742,9 @@ def step_check_network(autonom: Autonom, report: dict[str, Any], plan: dict[str,
                            "--note", f"pretest-live-{run_id}")
             state["mock_id"] = (mock.get("mock") or {}).get("id")
             result["mock_id"] = state["mock_id"]
-        # The mocked endpoint is often requested only when its screen opens (the sample app
-        # asks for /api/v1/catalog on the Catalog tab, not at launch): drive the app
-        # there with the covering flow, inside this open check.
+        # The mocked endpoint is often requested only when its screen opens (not
+        # at launch): drive the app there with the covering flow, inside this
+        # open check.
         nav = (nav_flow_path(state.get("selected_flow_paths") or [], plan,
                              (report.get("repo") or {}).get("path"))
                if plan["mock_glob"] else None)
@@ -1364,9 +1364,9 @@ class SelfTest(unittest.TestCase):
         self.assertEqual(mock_glob("/api/catalog"), "*/api/catalog*")
         self.assertEqual(mock_glob("api/x"), "*/api/x*")
         glob = mock_glob("/api/v1/catalog")
-        for url in ("https://api.example.com/v1/catalog",
-                    "https://api.example.com/v1/catalog?filters=",
-                    "https://api.example.com/v1/catalog?filters=a&page=2"):
+        for url in ("https://backend.example.com/api/v1/catalog",
+                    "https://backend.example.com/api/v1/catalog?filters=",
+                    "https://backend.example.com/api/v1/catalog?filters=a&page=2"):
             with self.subTest(url=url):
                 self.assertTrue(fnmatch.fnmatchcase(url, glob))
         self.assertFalse(fnmatch.fnmatchcase("https://h/api/v1/cart?x=1", glob))

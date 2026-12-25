@@ -1,4 +1,4 @@
-"""The edge-case kit (tp-016): stable ids an agent plans checks from.
+"""The edge-case kit: stable ids an agent plans checks from.
 
 Each case names the risk it probes and the existing Autonom verbs that set it
 up on a device. A check refers to a case with ``--case <id>``; ``coverage``

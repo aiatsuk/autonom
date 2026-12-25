@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import tempfile
 import urllib.request
@@ -110,7 +109,7 @@ def publish(campaign_dir: Path, destination: str) -> dict[str, Any]:
     """Publish to a filesystem path or generic HTTP PUT endpoint.
 
     The execution outcome is never rewritten by publication failure; callers
-    receive a separate publication status as required by the blueprint.
+    receive a separate publication status.
     """
     final = campaign_dir / "final.json"
     if not final.is_file():

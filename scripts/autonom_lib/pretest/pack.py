@@ -1,4 +1,4 @@
-"""The pre-test pack (tp-013): one finalized, integrity-checked directory.
+"""The pre-test pack: one finalized, integrity-checked directory.
 
 ``build(session, record, out=None, target=None)`` ends the pre-test and
 writes, through ``bundle_writer.BundleWriter`` (a private staging directory
@@ -66,25 +66,25 @@ only when it still matches the pre-test. The match compares the sealed record
 digest in the pack's manifest (``record_digest``: the folded checks, the
 folded findings, the health report without its ``computed_at``, and the
 record without ``status``, ``pack`` and ``ended_at``) with the same digest of
-the pre-test as it is now (contract section 13.4); the end time is never
-compared, so a ``pretest stop`` after the crash does not make a matching pack
-stale. When the pre-test changed after that pack was sealed, the build
-refuses with ``report_bundle_finalized`` (``stale: true`` and the names of the
-differing record files) and leaves both the old pack and the record as they
-are. Every refusal about a pack that already exists (another ``--out`` for
-a packed pre-test, a changed pack, a stale pack found by ``_adopt``) uses
+the pre-test as it is now; the end time is never compared, so a ``pretest
+stop`` after the crash does not make a matching pack stale. When the pre-test
+changed after that pack was sealed, the build refuses with
+``report_bundle_finalized`` (``stale: true`` and the names of the differing
+record files) and leaves both the old pack and the record as they are. Every
+refusal about a pack that already exists (another ``--out`` for a packed
+pre-test, a changed pack, a stale pack found by ``_adopt``) uses
 ``FINALIZED_HINT``: verify the original pack or start a new pre-test; no
 hint says to pack again into a new directory.
 
-``verify(pack)`` first walks the whole pack with ``lstat`` only and refuses
-it, reading nothing, when any entry is a symlink or special file (contract
-section 16); then it checks every listed digest, the finalization record and
-each nested bundle (``report_bundle.verify``), and reports every file or
-directory the catalogue does not cover, except OS metadata files; it opens a
-file only after ``lstat`` shows a regular file (see ``verify``). Empty
-directories of a nested bundle are pruned before it is copied in, so a pack
-holds no directory without a listed file;
-``is_pack(path)`` says whether a directory is a pre-test pack (never raises).
+``verify(pack)`` first walks the whole pack with ``lstat`` only and refuses it,
+reading nothing, when any entry is a symlink or special file; then it checks
+every listed digest, the finalization record and each nested bundle
+(``report_bundle.verify``), and reports every file or directory the catalogue
+does not cover, except OS metadata files; it opens a file only after ``lstat``
+shows a regular file (see ``verify``). Empty directories of a nested bundle are
+pruned before it is copied in, so a pack holds no directory without a listed
+file; ``is_pack(path)`` says whether a directory is a pre-test pack (never
+raises).
 """
 from __future__ import annotations
 
@@ -124,8 +124,7 @@ CORE_FILES = ("manifest.json", store.RECORD_FILE, "summary.json", "summary.md",
 _RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 # Files an operating system drops into any directory it shows (Finder,
-# Explorer); compared by exact name (contract section 17), plus AppleDouble
-# "._<name>" files.
+# Explorer); compared by exact name, plus AppleDouble "._<name>" files.
 _OS_METADATA = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
 _RECORDING_SUFFIXES = (".mp4", ".mov", ".webm")
 MAX_CHECK_REQUESTS = 200
@@ -197,10 +196,10 @@ def _mtime(path: Path) -> float | None:
 
 def read_regular_bytes(path: Path) -> bytes:
     """The bytes of ``path``, opened only after ``lstat`` shows a regular
-    file (contract section 14.3): a symlink, FIFO, socket, device node or
-    directory is an ``OSError`` and is never opened. The open itself does not
-    follow a symlink and does not block, and the opened file is checked again,
-    so a file swapped in between is refused too."""
+    file: a symlink, FIFO, socket, device node or directory is an ``OSError``
+    and is never opened. The open itself does not follow a symlink and does
+    not block, and the opened file is checked again, so a file swapped in
+    between is refused too."""
     info = os.lstat(path)
     if not stat.S_ISREG(info.st_mode):
         raise OSError(errno.EINVAL, "not a regular file", str(path))
@@ -310,7 +309,7 @@ _TYPED_FIELDS = ("text", "value", "typed", "input", "clipboard")
 
 def _action_payload(payload: Any) -> Any:
     """An action detail with every typed value replaced by ``<redacted>``, for
-    every action kind and regardless of ``sensitive`` (contract section 10)."""
+    every action kind and regardless of ``sensitive``."""
     if not isinstance(payload, dict):
         return payload
     if not any(payload.get(name) not in (None, "") for name in _TYPED_FIELDS):
@@ -567,7 +566,7 @@ def _run_ids(checks: list[dict[str, Any]], findings: list[dict[str, Any]]
 def _prune_empty_dirs(root: Path) -> None:
     """Remove empty directories under ``root`` (a nested bundle in scratch):
     a pack holds no directory without a listed file, so ``verify`` can report
-    every unlisted directory (contract section 14.2)."""
+    every unlisted directory."""
     for current, _dirs, _names in os.walk(root, topdown=False):
         if Path(current) == root:
             continue
@@ -740,8 +739,8 @@ def _adopt(session: dict[str, Any], record: dict[str, Any], out: Path) -> dict[s
     """A finalized pack of this very pre-test whose record was never marked
     (a crash between finalize and mark): verify it and mark the record.
 
-    Only ``lstat`` is used until the up-front scan of contract section 16
-    has passed; a pack holding a symlink or special file anywhere is
+    Only ``lstat`` is used until the up-front scan (``_scan_refusal``) has
+    passed; a pack holding a symlink or special file anywhere is
     ``report_integrity_failed`` before its manifest or record is opened."""
     if not out.is_dir() or not _plain_file(out / bundle_writer_mod.FINALIZED_NAME) \
             or entry_kind(out / bundle_writer_mod.DESCRIPTOR_NAME) is None:
@@ -797,9 +796,9 @@ _DIGEST_PARTS = (("record", store.RECORD_FILE), ("checks", store.CHECKS_FILE),
 
 
 def record_digest(session: dict[str, Any], record: dict[str, Any]) -> dict[str, str]:
-    """The sealed record digest (contract section 13.4): one SHA-256 per part
-    (``record``, ``checks``, ``findings``, ``health``) over canonical JSON, and
-    ``sha256`` over the four.
+    """The sealed record digest: one SHA-256 per part (``record``, ``checks``,
+    ``findings``, ``health``) over canonical JSON, and ``sha256`` over the
+    four.
 
     ``checks`` and ``findings`` are the folded states (a torn line that the
     readers skip changes nothing); ``health`` is ``health.json`` without
@@ -1142,7 +1141,7 @@ def entry_kind(path: Path) -> str | None:
 
 def catalogue_path(raw: Any) -> tuple[str | None, str | None]:
     """``(normalized, None)`` for a usable catalogue path, else
-    ``(None, reason)`` (contract section 15.3).
+    ``(None, reason)``.
 
     The path is normalized as a POSIX path before it is compared with
     entries on disk, the same way ``bundle_writer.verify_tree`` joins it, so
@@ -1174,9 +1173,9 @@ def _unlisted(root: Path, listed: set[str]) -> tuple[list[dict[str, Any]], set[s
     and the set of listed paths that exist on disk as regular files under
     exactly that name.
 
-    Names are compared exactly, byte for byte, on every volume type
-    (contract section 17): an entry whose name differs from a listed path
-    only by letter case is ``unlisted``, and the listed path is missing.
+    Names are compared exactly, byte for byte, on every volume type: an
+    entry whose name differs from a listed path only by letter case is
+    ``unlisted``, and the listed path is missing.
 
     Each entry is classified by ``lstat`` and never opened: a symlink is
     ``symlink``; a FIFO, socket or device node is ``not-a-regular-file`` when
@@ -1246,9 +1245,9 @@ def _unsafe_entries(base: Path) -> list[dict[str, Any]]:
     a tree could follow a link out of the pack or block on a FIFO.
 
     The walk never follows a symlink (``os.walk(followlinks=False)`` and an
-    ``lstat`` of every name, whichever list ``os.walk`` put it in) and opens
-    no file; it is the up-front scan of contract section 16 when ``base`` is
-    the pack root, and covers ``annotations/`` and nested bundles too."""
+    ``lstat`` of every name, whichever list ``os.walk`` put it in) and opens no
+    file; it is the up-front scan when ``base`` is the pack root, and covers
+    ``annotations/`` and nested bundles too."""
     out: list[dict[str, Any]] = []
 
     def unreadable(exc: OSError) -> None:
@@ -1286,7 +1285,7 @@ def _integrity_refusal(root: Path, failures: list[dict[str, Any]],
 
 
 def _scan_refusal(root: Path) -> errors.AutonomError | None:
-    """The up-front scan of contract section 16: ``None`` when every entry
+    """The up-front scan of a pack: ``None`` when every entry
     in the pack (``annotations/`` and nested bundles included) is a real
     directory or a regular file, else the ``report_integrity_failed`` error
     naming every symlink, FIFO, socket, device node or unreadable entry.
@@ -1320,18 +1319,17 @@ def verify(pack: str | Path) -> dict[str, Any]:
     ``report_integrity_failed`` naming every changed, missing or unlisted file
     (nested bundle failures are prefixed with ``runs/<run_id>/``).
 
-    One up-front scan comes first (contract section 16): once
-    ``manifest.json`` is known to exist (by ``lstat``), the whole pack tree,
-    ``annotations/`` and nested bundles included, is walked with ``lstat``
-    only, before any file is opened or hashed (``manifest.json`` too). When
-    any entry anywhere is a symlink, FIFO, socket, device node or other
-    non-regular non-directory, or cannot be listed, verify raises
-    ``report_integrity_failed`` naming those paths (reasons ``symlink``,
-    ``not-a-regular-file``, ``unreadable``, plus ``integrity.json:
-    digests-not-checked``) and reads nothing else. So a directory with
-    ``manifest.json`` and a symlink is a damaged pack even if its manifest
-    is not a pre-test manifest. The per-path checks below still run after a
-    clean scan; they are no longer the guarantee.
+    One up-front scan comes first: once ``manifest.json`` is known to exist
+    (by ``lstat``), the whole pack tree, ``annotations/`` and nested bundles
+    included, is walked with ``lstat`` only, before any file is opened or
+    hashed (``manifest.json`` too). When any entry anywhere is a symlink,
+    FIFO, socket, device node or other non-regular non-directory, or cannot
+    be listed, verify raises ``report_integrity_failed`` naming those paths
+    (reasons ``symlink``, ``not-a-regular-file``, ``unreadable``, plus
+    ``integrity.json: digests-not-checked``) and reads nothing else. So a
+    directory with ``manifest.json`` and a symlink is a damaged pack even if
+    its manifest is not a pre-test manifest. The per-path checks below still
+    run after a clean scan; they are no longer the guarantee.
 
     Unlisted means present in the pack but absent from ``integrity.json``
     (reason ``unlisted``); a directory is unlisted when it holds no listed
@@ -1353,35 +1351,33 @@ def verify(pack: str | Path) -> dict[str, Any]:
 
     Every file verify reads (``manifest.json``, ``integrity.json``,
     ``finalized.json``, the listed files, nested bundle files) is opened only
-    after ``lstat`` shows a regular file (contract section 14.3). When a
-    listed path, ``integrity.json`` or ``finalized.json`` is not one, the
-    digests are not read at all (reason ``digests-not-checked``); a nested
-    bundle holding anything but directories and regular files is reported
-    entry by entry and not read.
+    after ``lstat`` shows a regular file. When a listed path,
+    ``integrity.json`` or ``finalized.json`` is not one, the digests are
+    not read at all (reason ``digests-not-checked``); a nested bundle
+    holding anything but directories and regular files is reported entry
+    by entry and not read.
 
-    Catalogue paths are normalized as POSIX paths before they are compared
-    with entries on disk (``./x`` is ``x``, ``a//b`` is ``a/b``); an absolute
-    path or one with ``..`` is ``path-forbidden``, an empty one
-    ``malformed-entry``, and either stops the digests from being read
-    (contract section 15.3). Normalized catalogue paths are then compared
-    with the names on disk exactly, on every volume type (contract section
-    17): an entry on disk that does not exactly match a listed path is
-    ``unlisted`` and a listed path without an exactly named regular file on
-    disk is ``missing``, even where the volume would open it under another
-    letter case.
+    Catalogue paths are normalized as POSIX paths before they are compared with
+    entries on disk (``./x`` is ``x``, ``a//b`` is ``a/b``); an absolute path
+    or one with ``..`` is ``path-forbidden``, an empty one ``malformed-entry``,
+    and either stops the digests from being read. Normalized catalogue paths
+    are then compared with the names on disk exactly, on every volume type: an
+    entry on disk that does not exactly match a listed path is ``unlisted`` and
+    a listed path without an exactly named regular file on disk is ``missing``,
+    even where the volume would open it under another letter case.
 
     Nested bundles are read only through real directories: ``runs/`` and
     ``runs/<run_id>/`` must ``lstat`` as directories. When ``runs/`` is a
     symlink or not a directory it is reported and every declared run is
     ``not-checked`` (``ok: false``) without being read; a run directory that
-    is a symlink or not a directory is reported the same way (contract
-    section 15.2). Directories inside a nested bundle are walked by ``lstat``
-    before ``report_bundle.verify`` reads anything.
+    is a symlink or not a directory is reported the same way. Directories
+    inside a nested bundle are walked by ``lstat`` before
+    ``report_bundle.verify`` reads anything.
 
     ``not_a_pretest_pack`` means ``manifest.json`` is absent or is a regular
     file that is not a pre-test manifest. A ``manifest.json`` that exists but
     is not a regular file (symlink, FIFO, socket, device node, directory) is
-    ``report_integrity_failed`` naming it (contract section 15.1).
+    ``report_integrity_failed`` naming it.
 
     Malformed data never escapes as a Python error: unreadable or non-object
     JSON in the pack or in a nested bundle, a catalogue that is not a list,
@@ -1401,7 +1397,7 @@ def verify(pack: str | Path) -> dict[str, Any]:
     manifest_kind = entry_kind(root / bundle_writer_mod.DESCRIPTOR_NAME)
     if manifest_kind is None:
         raise _not_a_pack(root)
-    # contract 16: one lstat-only scan of the whole tree before anything is read
+    # one lstat-only scan of the whole tree before anything is read
     try:
         refusal = _scan_refusal(root)
     except Exception as exc:  # noqa: BLE001 - a scan that cannot finish proves nothing
@@ -1497,8 +1493,8 @@ def _verify_pack(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]
         unsafe |= {item["path"] for item in found
                    if item["reason"] in ("symlink", "not-a-regular-file")
                    and item["path"] in reach}
-        # contract 17: a listed path needs an entry of exactly that name, also
-        # where the volume would open it under another letter case
+        # a listed path needs an entry of exactly that name, also where the
+        # volume would open it under another letter case
         reported = {item["path"] for item in found}
         failures.extend({"path": path, "reason": "missing"}
                         for path in sorted(listed - present - reported))
@@ -1521,7 +1517,7 @@ def _verify_pack(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]
             if isinstance(run_id, str)}
     runs_dir = root / "runs"
     # every directory between the pack root and a nested bundle must lstat as
-    # a real directory before anything below it is read (contract 15.2)
+    # a real directory before anything below it is read
     runs_kind = entry_kind(runs_dir)
     if runs_kind == "dir":
         try:
@@ -1557,8 +1553,4 @@ def _verify_pack(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]
         if item not in unique:
             unique.append(item)
     return unique, nested, len(catalogue)
-
-
-def default_pack_dir(session: dict[str, Any], pretest_id: str) -> Path:
-    return store.pretest_dir(session, pretest_id) / PACK_DIR
 

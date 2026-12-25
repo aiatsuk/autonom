@@ -20,7 +20,6 @@ import {
   parseArgs,
   parseControlMessage,
   parseCookies,
-  parseWmSize,
   screenrecordMaxSize,
   streamMaxSize,
   streamMaxFps,
@@ -139,14 +138,6 @@ test("tokens, keycodes, and conservative text encoding", () => {
   assert.throws(() => encodeAdbText("こんにちは"), /conservative ASCII/);
 });
 
-test("wm size parsing prefers the active override", () => {
-  assert.deepEqual(parseWmSize("Physical size: 1080x2400\nOverride size: 720x1600"), {
-    width: 720,
-    height: 1600,
-  });
-  assert.equal(parseWmSize("n/a"), null);
-});
-
 test("JPEG extraction preserves partial frames across chunks", () => {
   const first = Buffer.from([0x00, 0xff, 0xd8, 0x01, 0x02]);
   const parsedFirst = extractJpegFrames(first);
@@ -214,7 +205,7 @@ test("control messages are validated strictly and keep only known fields", () =>
   }
 });
 
-test("stream messages (QW-04) carry only the Display menu's values; 0 (On change) is refused on Android", () => {
+test("stream messages carry only the Display menu's values; 0 (On change) is refused on Android", () => {
   assert.deepEqual([...STREAM_FPS], [60, 30, 15, 0]);
   assert.deepEqual([...STREAM_FPS_ANDROID], [60, 30, 15]);
   assert.deepEqual([...STREAM_SIZES], ["full", "half"]);
@@ -226,7 +217,7 @@ test("stream messages (QW-04) carry only the Display menu's values; 0 (On change
   // fps null keeps the stream's own frame rate (a Size picked alone), on both platforms.
   assert.deepEqual(parse({ t: "stream", fps: null, size: "half" }, "android"), { t: "stream", fps: null, size: "half" });
   assert.deepEqual(parse({ t: "stream", fps: null, size: "full" }, "ios"), { t: "stream", fps: null, size: "full" });
-  // QW-04-S03: anything else is refused with an error for "stream" that names the allowed values.
+  // Anything else is refused with an error for "stream" that names the allowed values.
   const refused = (message, platform, pattern) => assert.throws(() => parse(message, platform),
     (error) => error.for === "stream" && pattern.test(error.message), JSON.stringify(message));
   refused({ t: "stream", fps: 45, size: "full" }, "ios", /fps must be one of: 60, 30, 15, 0 .*or null to keep the stream's own frame rate/);
@@ -238,7 +229,7 @@ test("stream messages (QW-04) carry only the Display menu's values; 0 (On change
   refused({ t: "stream", fps: 15 }, "android", /size must be one of/);
 });
 
-// Workspace and multi-device options (contract 3.5); appended, the tests above are unchanged.
+// Workspace and multi-device options; appended, the tests above are unchanged.
 test("parseArgs: no device flags is the single-device Canvas, as before", () => {
   const options = parseArgs([]);
   assert.equal(options.mode, "single");

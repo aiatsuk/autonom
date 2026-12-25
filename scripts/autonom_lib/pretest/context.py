@@ -1,4 +1,4 @@
-"""Diff context for a pre-test (tp-002): what changed, where, and what covers it.
+"""Diff context for a pre-test: what changed, where, and what covers it.
 
 ``diff_files`` reads the diff three ways — ``--name-status`` for status and
 renames, ``--numstat`` for binary files, ``-U0`` for the changed line ranges of
@@ -292,7 +292,7 @@ def _hunks(repo: Path, target: str, cap_bytes: int,
                     current["ranges"].append([start, start + count - 1])
                 # The function context is git's nearest preceding top-level
                 # line, which in a .env or settings file can be a credential:
-                # it is masked like any free text, then cut (contract 8.3).
+                # it is masked like any free text, then cut.
                 raw_function = match.group(3)
                 function = store.clip(raw_function, FUNCTION_LIMIT) \
                     if raw_function.strip() and current.get("code") \

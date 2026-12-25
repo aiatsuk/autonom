@@ -12,11 +12,11 @@ strengthened, never silently weakened.
   docstring).
 - The code `flow_not_found` belongs to **network capture** (a recorded HTTP
   request is a "flow" in mitmproxy's vocabulary; `scripts/autonom_lib/network/store.py`).
-  It is reserved there forever. The Flow DSL (house Phase 5) uses a distinct
+  It is reserved there forever. The Flow DSL uses a distinct
   code family (`flow_file_not_found`, `flow_parse_error`, …) and must never
   mint `flow_not_found`.
-- Codes added in the 0.31.0 hardening pass, pinned by
-  `tests/test_error_codes_additive.py` together with every older value:
+- Codes added in 0.31.0, pinned by `tests/test_error_codes_additive.py`
+  together with every older value:
 
   | Code | Emitted by |
   | --- | --- |
@@ -30,8 +30,9 @@ strengthened, never silently weakened.
   | `stale_ref`, `run_not_found`, `step_not_found` | reserved; no verb emits them yet |
 
   `selector_required` already existed; it now also answers `ui find` and
-  `network mock add` without a target.
-- Warning codes added in the same pass (a `warnings[].code`, never an
+  `network mock add` without a target. `report_merge_conflict` and
+  `gate_failed` are reserved too; no verb emits them yet.
+- Warning codes added in the same release (a `warnings[].code`, never an
   `error_code`, so not in `errors.py`): `stale_pin_dropped` — a status-bar or
   animation record taken on another emulator (or an earlier boot) on the same
   serial was dropped unsent; `pin_not_device_bound` — the emulator's boot
@@ -44,14 +45,14 @@ strengthened, never silently weakened.
   `flow_command_invalid` itself is unchanged and still answers bad
   `--value` keys and values. An agent that matched the old code for unknown
   actions should match both.
-- The live-testing fix round (0.31.0, after the hardening pass) adds one
-  code, pinned by `tests/test_fix_ui_core.py` (`ErrorCodeTests`):
+- 0.31.0 also adds one UI code, pinned by `tests/test_fix_ui_core.py`
+  (`ErrorCodeTests`):
 
   | Code | Emitted by |
   | --- | --- |
   | `element_offscreen` | `ui tap` (and a long press) on a node that is not laid out on screen — iOS lists Flutter's scroll cache at a 0x0 frame, and the tap used to land on the screen's origin and report success. The envelope carries `ref`, `bounds` and `match_count`; nothing is dispatched. A flow classifies it as `test_failure` |
 
-- **Emitted codes that changed in the same round** — each used to be the
+- **Other emitted codes that changed in 0.31.0** — each used to be the
   wrong answer, and each is pinned by a regression test:
 
   | Situation | Was | Now |
@@ -66,7 +67,7 @@ strengthened, never silently weakened.
   | `flow run <dir>` with a flow whose platforms exclude the target (`requires.platform` names the other platform, or an Android-only step on iOS — `flow_validator.flow_platforms`) | the suite aborted with that flow's pre-flight code (`unsupported_on_platform`, `unsupported_key_for_platform`, or `flow_requirements_unmet` for the declared platform) | the flow is skipped with a `flow_skipped_for_platform` warning and listed in `skipped_flows`; when no flow can run, `flow_no_flows_found` (with `skipped`). Only a platform mismatch is skipped: a flow refused for anything else — a missing capability from `requires.capabilities` or `setup` (`flow_requirements_unmet` from the provider pre-flight) — still stops the suite as before, and a single file is still refused at its step |
   | Android `network attach` when adb cannot read the current global proxy | exit 0; adb's error text was saved as the previous proxy and written back to the device by `detach` | `backend_failed` before anything is written |
 
-- Warning codes added in the same round (`warnings[].code`, never an
+- Other warning codes added in 0.31.0 (`warnings[].code`, never an
   `error_code`): `url_opened_chooser`, `url_not_handled` (`open`);
   `unverified_skipped` (a recorded pid that `ps` cannot vouch for was not
   signalled: `cleanup`, `session stop`, `record stop`, and the log-stream
@@ -85,46 +86,53 @@ strengthened, never silently weakened.
   `open_url_not_recoverable` (`flow create`).
   `network status` now raises `persistent_mocks_active` as `network start`
   and `doctor` do.
-- The shared control round adds four codes, `control_held`,
+- Shared control (0.36.0) adds four codes, `control_held`,
   `control_generation_stale`, `control_lease_expired` and `control_not_held`,
   and the warning codes `evidence_write_failed` and `session_unreadable`; see
-  [Concurrent sessions and shared control](#concurrent-sessions-and-shared-control-unreleased).
+  [Concurrent sessions and shared control](#concurrent-sessions-and-shared-control-0360).
 - The ticket pre-test follow-ups (0.36.2) add five codes,
   `clipboard_unavailable`, `pretest_damaged`, `race_needs_count`,
   `check_not_ended` and `git_missing`, and change three emissions; see
   [Ticket pre-test follow-ups](#ticket-pre-test-follow-ups-0362).
-- The Android read round adds one code, `ui_not_idle`, and changes one
+- Android reads (0.37.0) add one code, `ui_not_idle`, and change one
   emission (a screen that never goes idle was `backend_failed`); see
-  [Android reads: never-idle screens and element state](#android-reads-never-idle-screens-and-element-state-unreleased).
-- The agent profile round adds one code, `interrupted` (the exit-130
+  [Android reads: never-idle screens and element state](#android-reads-never-idle-screens-and-element-state-0370).
+- The agent profile (0.37.0) adds one code, `interrupted` (the exit-130
   envelope of an interrupt now carries `error_code` and `hint` like every
   other envelope; it had neither), and one warning code,
   `ui_do_not_compilable`; see
-  [Agent profile, one-line JSON and observe](#agent-profile-one-line-json-and-observe-unreleased).
-- The Android helper round adds one code, `android_helper_unavailable`, and
-  the warning code `invalid_android_ui_backend` (`doctor`); see
-  [Android helper: lifecycle and `ui helper`](#android-helper-lifecycle-and-ui-helper-unreleased).
+  [Agent profile, one-line JSON and observe](#agent-profile-one-line-json-and-observe-0370).
+- The iOS device daemon (0.37.0) adds five codes, `input_unconfirmed` (a
+  warning code, and an `error_code` for an input whose events
+  `idb_companion` did not confirm), `ios_input_blocked` (a warning code),
+  `ios_display_not_lit` (an `error_code`), `companion_too_old` and
+  `daemon_unreachable` (values of the new `transport_reason` key, and the
+  daemon's own error codes), and no emission on the `idb` process changes; see
+  [iOS device daemon](#ios-device-daemon-0370).
+- The Android helper (0.38.0) adds one code, `android_helper_unavailable`,
+  and the warning code `invalid_android_ui_backend` (`doctor`); see
+  [Android helper: lifecycle and `ui helper`](#android-helper-lifecycle-and-ui-helper-0380).
   Routing the Android `ui` verbs through the helper adds no code; see
-  [Android UI through the helper](#android-ui-through-the-helper-reads-inputs-settle-and-the-guard-unreleased).
-- The Android typing round adds two codes, `text_not_typable` and
+  [Android UI through the helper](#android-ui-through-the-helper-reads-inputs-settle-and-the-guard-0380).
+- Android typing (0.38.0) adds two codes, `text_not_typable` and
   `fill_target_mismatch`, the warning codes `text_incomplete` and
   `text_mismatch`, and a new emission of `no_focused_field` (the Android
   helper) and of `invalid_value` (`ui key` names); see
-  [Android typing, `ui fill` and key names](#android-typing-ui-fill-and-key-names-unreleased).
-- Simulator slimming adds four codes, `slim_unsupported_runtime`,
+  [Android typing, `ui fill` and key names](#android-typing-ui-fill-and-key-names-0380).
+- Simulator slimming (0.39.0) adds four codes, `slim_unsupported_runtime`,
   `slim_not_persisted`, `slim_profile_invalid` and
   `simulator_service_disabled`, and the warning codes `slim_not_started`,
-  `slim_core_kept`, `slim_pair_split`, `slim_protected_off`,
-  `slim_universal_links_off` and `slim_push_off`; see
-  [Simulator slimming](#simulator-slimming-unreleased).
-- Push compose and Android delivery add one code, `push_not_delivered`
+  `slim_core_kept`, `slim_universal_links_off` and `slim_push_off`; after
+  0.40.2 the warning codes `slim_pair_split` and `slim_protected_off` were
+  added; see [Simulator slimming](#simulator-slimming-0390).
+- Push compose and Android delivery (0.39.0) add one code, `push_not_delivered`
   (`reason`: `no_root`, `no_receiver`, `not_received`, `rejected`, and on iOS
   `no_visible_content`), the warning codes `push_payload_large`,
   `push_notifications_denied`, `push_shade_only` and
   `push_silent_unconfirmed`, and change two emissions: `simulator push send`
   on an Android emulator was `unsupported_capability` and now delivers, and a
   push the iOS Simulator refuses for showing nothing was `backend_failed`; see
-  [Push compose and Android delivery](#push-compose-and-android-delivery-unreleased).
+  [Push compose and Android delivery](#push-compose-and-android-delivery-0390).
 
 ## Response shape
 
@@ -134,15 +142,15 @@ strengthened, never silently weakened.
   indented form had; stderr error envelopes and NDJSON streams were already
   one line per object. Pinned by `tests/test_one_line_json.py` and the
   `ui tap` pin in `tests/test_control_cli.py`; see
-  [Agent profile, one-line JSON and observe](#agent-profile-one-line-json-and-observe-unreleased).
+  [Agent profile, one-line JSON and observe](#agent-profile-one-line-json-and-observe-0370).
 - Response keys are **additive-only**. Removing, retyping, or renaming a key
   fails `tests/contract_probe.py` `compare()` against
   `tests/fixtures/android_contract_golden.json`.
 - The golden is **never regenerated in a feature PR**: `contract_probe.py
   --write` re-blesses whatever the current build emits, silently erasing the
   protection. New probes are appended to the fixture by hand.
-- `--serial` and the `serial` response key are **permanent** (DEC-004,
-  `scripts/autonom_lib/platform.py`; guarded by
+- `--serial` and the `serial` response key are **permanent**
+  (`scripts/autonom_lib/platform.py`; guarded by
   `tests/test_contract_golden.py`). Device-touching payloads always merge
   `target.identity()` — `platform`, `target_id`, and `serial` on Android.
 - Success payloads carry `"ok": true`. Soft problems ride in a `warnings`
@@ -209,8 +217,8 @@ strengthened, never silently weakened.
 - **A recorded flow's `host` is the requested name.** The addon
   (`scripts/autonom_lib/network/mitm_addon.py`) used to record
   `flow.request.host`, which is the CONNECT target; under the emulator's
-  `-http-proxy` every CONNECT names an IP, so `host` read `203.0.113.68` while
-  the app asked for `api.example.com`, and `network requests list --host` and
+  `-http-proxy` every CONNECT names an IP, so `host` read that IP while
+  the app asked for a name, and `network requests list --host` and
   `network mock add --host` both missed every flow. `host` (and host-based mock
   matching) now use mitmproxy's `pretty_host` — the Host header / `:authority`,
   falling back to `request.host`. When the CONNECT target is a literal IP that
@@ -219,7 +227,7 @@ strengthened, never silently weakened.
   the CONNECT target disagree (in practice, the transparent path). Flows recorded
   earlier keep their stored `host`.
 
-### Behaviour and value changes in the live-testing fix round
+### Behaviour and value changes (0.31.0)
 
 Key sets stay additive except where a row says a key is dropped; these
 change what a value means or what a verb does, so an agent that branched on
@@ -232,7 +240,7 @@ the old answer must read them.
 | `ui find` (no `--all`), `ui tap` | every match counted, off-screen copies included | on-screen matches first (see the code table above) — the node `ui tap` acts on is the node `ui find` answers; its match carries the additive `index` too (the `--index` that selects it) |
 | `ui wait --settled`, flow `waitForSettled` | an unsettled result always read "the tree was still changing … (0 change(s) over 1 snapshots)" | "still changing" only when the last snapshot was a change; "the tree changed N time(s), then held still for X ms, less than the Y ms quiet window" when it settled too late; "could not confirm the screen settled: only 1 snapshot fit in N ms (a dump takes ~M ms); raise --timeout-ms" (or identical snapshots that held still for less than the quiet window) when nothing was seen changing — with one hint per case. Same code (`screen_not_settled`), same exit 1 / `ok: false`; the result gains `dump_ms` (the slowest dump) and `stable_ms` (how long the last tree held still) |
 | `session stop`, `record stop`, `record start` | signalled (or, for `record start`, trusted) the log-stream and recorder pids stored in the session file | a pid is signalled only once its command line shows it is still that process — whole arguments, never substrings: the bounded writer's own script line plus the session's stream file followed by its cap (not `tail -f <file>`, not `<file>.bak`); `recordVideo`, the UDID and the recording path; `screenrecord`, `/sdcard/autonom-recording.mp4` and the adjacent pair `-s <serial>` (a session on `R58M123` never claims `R58M123ABCD`'s recorder) — and, where there is a registry row, its signature too; otherwise nothing is sent (`unverified_skipped` warning when `ps` cannot say) and `session stop` adds `teardown_verification`. `teardown[].detail` keeps its bool type |
-| log-stream restart (`simulator keyboard pin` reboot, `session clear --strategy reinstall`) | — (new in this round) | a reboot never signals the old writer; a reinstall stops it only once verified. A recorded pid that now runs something else is not the writer, so a new stream is started; one `ps` cannot vouch for is left alone with no second writer (`unverified_skipped`) |
+| log-stream restart (`simulator keyboard pin` reboot, `session clear --strategy reinstall`) | — (new in 0.31.0) | a reboot never signals the old writer; a reinstall stops it only once verified. A recorded pid that now runs something else is not the writer, so a new stream is started; one `ps` cannot vouch for is left alone with no second writer (`unverified_skipped`) |
 | `metrics frames capture` | a window of 0 frames reported gfxinfo's `percentile_*_ms` (its histogram's top bucket, 4950 ms) and `janky_percent: 0` | those keys are **dropped** for 0 frames, and `no_frames` is warned (also at the top level) |
 | `metrics snapshot` (Android) | `cpu.process_percent` from `dumpsys cpuinfo`, whose window may have closed minutes earlier | a fresh sample (two `/proc` reads 0.5 s apart) on the one-core scale (two busy cores read 200); cpuinfo only as the fallback, with its window in the additive `cpu_sampling` and a `cpu_stale` warning when old |
 | `metrics trace --preset simpleperf` | `simpleperf record -p <pid>` with the default event | `record --app <id> -e cpu-cycles` when `simpleperf list hw` lists it, else `cpu-clock` |
@@ -307,7 +315,7 @@ changes the display runs no `wm` command and behaves as before.
 
 | Surface | Before | Now |
 | --- | --- | --- |
-| `POST /display` | 404 | `{"preset": "small" \| "pixel-11" \| "pixel-fold" \| "tablet" \| "default"}`, under the token or cookie plus `X-Autonom-CSRF`, `Host` and handoff rules of `/tap`. 200 `{"ok": true, "display": {"preset", "width", "height", "density"}}` once the change reads back; 400 for an unknown preset (naming the valid ids) or on iOS (`Display presets are Android-only`); 409 when paused, owned by another origin, or replaced by a newer request (`superseded: true`); 502 when a `wm` command fails or the read-back differs (naming the command and the values in effect); 503 while the Canvas stops. A refused request runs no `wm` command |
+| `POST /display` | 404 | `{"preset": "small" \| "pixel-10" \| "pixel-fold" \| "pixel-fold-closed" \| "tablet" \| "default"}` (0.37.0 replaced `pixel-11` with `pixel-10` and added `pixel-fold-closed`), under the token or cookie plus `X-Autonom-CSRF`, `Host` and handoff rules of `/tap`. 200 `{"ok": true, "display": {"preset", "width", "height", "density"}}` once the change reads back; 400 for an unknown preset (naming the valid ids) or on iOS (`Display presets are Android-only`); 409 when paused, owned by another origin, or replaced by a newer request (`superseded: true`); 502 when a `wm` command fails or the read-back differs (naming the command and the values in effect); 503 while the Canvas stops. A refused request runs no `wm` command |
 | `POST /tap`, `POST /swipe` | `x`, `y` (`x1`, `y1`, `x2`, `y2`, `duration`) in display pixels | additive optional `dw`, `dh`: the display size the points were computed for. When both are given and differ from the size read back when the input's turn comes, the points are scaled to that size, so a page that has not yet polled a display change made elsewhere still taps where it shows; the page sends them once it knows the size. 400 (`dw and dh must both be integers from 1 to 10000`) with no device action when only one is given or either is not such an integer. Requests without them, as agents send, behave as before |
 | `/ws/control` | `{"t": "display"}` refused as an unknown message type | `{"t": "display", "preset": ...}` accepted under the handoff rules; replies `{"t": "display", "ok": true, "display": {...}}`, or `error` with `for: "display"` (and `superseded: true` for a replaced request) |
 | `/status` `display` (Android) | `width`, `height` from the action bridge | `width`, `height` and the additive `density` from `wm size` / `wm density`, read at most every 2 s (the bridge's size when `wm` cannot be read); additive `preset` (a preset id, `default`, or null for an override the Canvas did not make) and `presets` (`id`, `label`, `width`, `height`, `density`; `default` has no numbers). iOS unchanged |
@@ -356,7 +364,6 @@ No flag, code or field is added or removed.
 | --- | --- | --- |
 | `canvas serve --bit-rate` default (scrcpy, idb, screenrecord) | 8000000 | 12000000, so each frame at 60 fps gets about 90% of the bits it had at about 36 fps and 8 Mbit/s (8 Mbit/s would leave 60%); `--bit-rate` still overrides it, and the out-of-range hint says `The default is 12000000.` |
 | scrcpy page presentation | only the newest decoded frame waits for a screen refresh; an earlier one is closed and counted in `framesDropped` | decoded frames are shown in order, at most two waiting, one per refresh; only a third waiting frame is dropped. `framesRendered` rises and `framesDropped` falls for the same stream; latency grows by about 6-13 ms on average |
-| `tests/live/canvas_scrcpy_live.mjs --case bench` | brow, input moves tied to animation frames, scrcpy compared with screencap | Playwright Chromium (headed off screen, `--headless` optional), input from a 16 ms timer; reports device, received, decoded, presented and distinct fps, latency and host load; passes on presented median >= 55 with distinct median >= 45 |
 
 ### Mobile Canvas iOS volume, clipboard and pinch (0.34.0)
 
@@ -402,6 +409,18 @@ which came from 4 vCPUs and a loaded host:
 
 At the new default on a host at load average 4-5 the live bench presented a
 median of 57 fps (runs 52, 59, 57) with 84.5 ms median latency.
+
+### Compact Android software-encoder preview (0.37.0)
+
+Without an explicit `--max-size`, software H.264 encoders use 1280 px on the
+longer side instead of 2048. Hardware encoders still use native resolution,
+and an unreadable encoder list still falls back to 1280. Software encoders
+default to a 30 fps cap; hardware or unknown encoders keep 60 fps. An explicit
+`--fps` overrides either default. Bitrate, background profile, device display
+size and capture resolution are unchanged. `--max-size 2048` or `--max-size 0`
+remains available for larger previews. This reduces encoded pixels by about
+61% at the same aspect ratio; it is not a measured CPU improvement. The
+benchmark table above was taken before this change.
 
 ### Mobile Canvas web controls (0.35.0)
 
@@ -478,7 +497,7 @@ action ran once and the command still exits 0) and `session_unreadable`
 | Surface | Before | Now |
 | --- | --- | --- |
 | No lease file for a target and no human Canvas input on it | — | every CLI verb, flow, Canvas route, WebSocket message, bridge and tools op behaves and answers exactly as before: no `control` key, same exit codes, same journal entries |
-| `session list [--all]` | — | `{"ok", "sessions": [{"session_id", "platform", "target_id", "label", "started_at", "stopped_at", "started_by", "current", "live"}], "count"}` (`warnings` only when non-empty); read-only, no device call, target flags filter it. Since the agent profile (Unreleased) every entry adds `"profile"` after `"live"`: `"default"` for a session started without `--profile` and for a record written before profiles existed |
+| `session list [--all]` | — | `{"ok", "sessions": [{"session_id", "platform", "target_id", "label", "started_at", "stopped_at", "started_by", "current", "live"}], "count"}` (`warnings` only when non-empty); read-only, no device call, target flags filter it. Since 0.38.0 every entry adds `"profile"` after `"live"`: `"default"` for a session started without `--profile` and for a record written before profiles existed |
 | `session start --label TEXT` | — | 1..64 printable characters (`invalid_value` otherwise), stored as the record's `label` and echoed in the start payload; records without it read `label: null`. `--la` still means `--launch` |
 | `session start` refusals, `--alongside`, `--started-by`, `current.json`, `--session-id` rules, `session_target_mismatch`, `session stop` | — | unchanged |
 | `control status [--all]`, `control acquire --holder ID [--kind] [--label] [--ttl] [--takeover]`, `control release`, `control renew` | — | new verbs; JSON answers `acquired`/`renewed`/`taken_over`/`released`/`was_expired`, `lease`, `generation`, `state`, the target identity, and `env` (`AUTONOM_CONTROL_HOLDER`, `AUTONOM_CONTROL_GENERATION`) for acquire and renew. Holder id `^[A-Za-z0-9._:@-]{1,128}$`, label 1..80 printable characters, TTL 5..3600 s (agent default 60, human 30) |
@@ -491,19 +510,19 @@ action ran once and the command still exits 0) and `session_unreadable`
 | `flow run --dry-run` under someone else's lease | — | read-only: plans the steps (`status: "planned"`, exit 0) and is never refused; a real run under the same lease is still refused |
 | `canvas serve --control-idle SECONDS` | — | 15..3600 (`invalid_value` otherwise, before node starts), passed to node only when given, so the node argv of a Canvas without it is unchanged byte for byte |
 | Single-device Canvas (`canvas serve --serial X`) | — | same node argv, stdout, routes, headers and `/status` keys; additions are `lease` and `session_stopped` in `/status`, state messages, `POST /control` and `/api/devices` (the `/d/<id>/status` `device` keys are unchanged) |
-| A person's first Canvas input on a device nobody holds | the input ran; agents kept working | **intentional change:** the Canvas takes the host-wide human lease first, so CLI agents and flows on that device are refused `control_held` until Hand back, idle release (`--control-idle`, default 120 s) or expiry (about 30 s after the last page closes). The Canvas's own answers, journal and local owner rule stay as before: HTTP input bodies are unchanged, the automatic grant journals nothing, and agent input of the same Canvas is still admitted |
+| A person's first Canvas input on a device nobody holds | the input ran; agents kept working | **intentional change:** the Canvas takes the host-wide human lease first, so CLI agents and flows on that device are refused `control_held` until a release, idle release (`--control-idle`, default 120 s) or expiry (about 30 s after the last page closes). The Canvas's own answers, journal and local owner rule stay as before: HTTP input bodies are unchanged, the automatic grant journals nothing, and agent input of the same Canvas is still admitted |
 | Canvas lease refusals | — | HTTP input and `/tools/call` answer 409 with `error_code` (`control_held`, `control_generation_stale`, `control_lease_expired`, `control_not_held`, `session_stopped`, `session_target_mismatch`, `session_not_found`); pause and local-owner refusals keep their old answers (409 without `error_code`; 403 `control_refused` on `/tools/call`); WebSocket `error` messages add `code` |
 | Canvas `control` journal records | modes `pause`, `resume`, `takeover`, `release` | adds `lost` (the lease moved to another holder or expired) and `idle` (idle release) |
 | Bridge and tools NDJSON requests | `id`, `op`, `payload`, `origin` | unchanged without the new optional `session_id` and `control`; with them, a stopped, missing or foreign session is refused before any device action; new bridge ops `control-acquire`, `control-release`, `control-renew`, `control-status`; the tools `context` answer adds `session_id` |
 | Action detail names | `NNNN_<slug>.json`, numbered by count | same pattern, numbered after the highest existing index and written by hard link or `O_EXCL`, so concurrent writers never share or overwrite a name; readers unchanged |
 
-Residual (RISK-002): admission is checked immediately before each device
-call, not atomically with it. A Take over that lands in that window lets one
-already admitted input through: milliseconds for flow steps and Canvas
-input, up to one UI snapshot (about 1-3 s) for a selector `ui tap` or
-`ui type`, which admit once when their target is resolved.
+Residual: admission is checked immediately before each device call, not
+atomically with it. A Take over that lands in that window lets one already
+admitted input through: milliseconds for flow steps and Canvas input, up to
+one UI snapshot (about 1-3 s) for a selector `ui tap` or `ui type`, which
+admit once when their target is resolved.
 
-Residual (RISK-019): the lease is a coordination rule between cooperating
+Residual: the lease is a coordination rule between cooperating
 processes of one user, not a security boundary. An agent's `control acquire
 --takeover` is refused (`takeover_requires: "human"`), but any process of the
 same user can pass `--kind human --takeover`, or reuse the holder id and
@@ -521,7 +540,7 @@ Error codes added (pinned by `tests/test_error_codes_additive.py`):
 
 | Code | Emitted by |
 | --- | --- |
-| `clipboard_unavailable` | Android `simulator clipboard get`: Android does not let a shell read the clipboard (Android 10+); the hint says to paste into a text field and read it with `ui find`. Since the helper clipboard (Unreleased) only when the on-device helper cannot serve the read |
+| `clipboard_unavailable` | Android `simulator clipboard get`: Android does not let a shell read the clipboard (Android 10+); the hint says to paste into a text field and read it with `ui find`. Since the helper clipboard (0.40.0) only when the on-device helper cannot serve the read |
 | `pretest_damaged` | a guarded device action (a CLI verb, a flow step, a Canvas input of any origin but `human`, a warm-up tap) and the pre-test verbs that need the active record while its `pretest.json` is unreadable; nothing is sent. `pretest status` answers `status: damaged` instead, and `pretest stop --force` recovers the record (also `pretest_damaged` when it cannot) |
 | `race_needs_count` | `pretest check end --verdict pass` of a `double-tap` check without `--observed-count N`; `pretest check amend --verdict pass` of one when neither `--observed-count` nor a count stored at `check end` exists |
 | `check_not_ended` | `pretest check amend` of a check that is added or open, not ended |
@@ -537,15 +556,7 @@ Error codes added (pinned by `tests/test_error_codes_additive.py`):
 
 An agent that matched an old code for these situations should match both.
 
-- The iOS device daemon round adds five codes, `input_unconfirmed` (a
-  warning code, and an `error_code` for an input whose events
-  `idb_companion` did not confirm), `ios_input_blocked` (a warning code),
-  `ios_display_not_lit` (an `error_code`), `companion_too_old` and
-  `daemon_unreachable` (values of the new `transport_reason` key, and the
-  daemon's own error codes), and no emission on the `idb` process changes; see
-  [iOS device daemon](#ios-device-daemon-unreleased).
-
-### Every Canvas is a workspace (Unreleased)
+### Every Canvas is a workspace (0.37.0)
 
 No `error_code` is added. Scripts that need the one-device page add `--single`.
 
@@ -562,7 +573,7 @@ No `error_code` is added. Scripts that need the one-device page add `--single`.
 | `POST /api/devices` without `tab` (and `canvas attach` without `--tab`, and a page boot with no tab) | the active tab; `tab_full` when it has no empty tile | the active tab, its layout grown up to 4 tiles, else another tab with room, else a new tab; `tab_limit` (409, existing code) when 8 tabs are full; a device already placed stays in its tab (`attached: false`). The room is made only after the target checks pass, and a grown layout or new tab is taken back when the attach fails |
 | two or more `--device` at start | one tab each when the first tab is full | side by side in the first tab (grown up to 4 tiles) |
 
-### Android reads: never-idle screens and element state (Unreleased)
+### Android reads: never-idle screens and element state (0.37.0)
 
 Error code added (pinned by `tests/test_android_read_fixes.py` and
 `tests/test_error_codes_additive.py`):
@@ -583,7 +594,7 @@ Only a read uiautomator serves can end in `ui_not_idle`. Since the on-device
 helper (the `auto` default, below), such a screen is read through the helper
 after at most 2000 ms and marked `settled: false`; `ui_not_idle` remains
 under the explicit `uiautomator` choice and after an `auto` fall-back. See
-[Android UI through the helper](#android-ui-through-the-helper-reads-inputs-settle-and-the-guard-unreleased).
+[Android UI through the helper](#android-ui-through-the-helper-reads-inputs-settle-and-the-guard-0380).
 
 | Surface | Before | Now |
 | --- | --- | --- |
@@ -592,7 +603,7 @@ under the explicit `uiautomator` choice and after an `auto` fall-back. See
 | Compact nodes (Android and iOS: `ui tree`, `ui find`, saved trees, flow hierarchy evidence) | — | additive `editable` (Android: an EditText or a subclass, or a node with a `hint`; iOS: a text field, secure field, text view or search field) and `password` (Android: UI Automator's `password`; iOS: a secure text field). Where Autonom asks whether a node takes text (`ui type`'s focus check, the `inputText` focus poll, `--interactable`), an Android node with a `hint` now counts as a text field too |
 | `ui tree --format outline` | a state word only when true: `clickable scrollable focused selected checked`, then `disabled`, `offscreen` | every checkable node says `checked` or `unchecked` (an off switch printed no state word); `editable` and `password` when true; in the order `clickable scrollable focused selected checked`/`unchecked` `editable password disabled offscreen` |
 
-### Agent profile, one-line JSON and observe (Unreleased)
+### Agent profile, one-line JSON and observe (0.37.0)
 
 Pinned by `tests/test_agent_profile.py`, `tests/test_one_line_json.py`,
 `tests/test_observe.py`, `tests/test_ui_do.py` and
@@ -623,7 +634,7 @@ this, such an entry was left out without a word.
 | `replay --run` (or `--bundle`) of a `ui do` run | — | `replay_manifest_invalid` (an existing code) naming the run: its steps came on stdin (`flow_path: "<stdin>"`), so there is no flow file to replay; the hint says to send the steps to `ui do` again or save them as a flow file and use `flow run`. No file of the steps is written for replay, so a sensitive value a step types never sits on disk |
 | iOS idb input that fails with nothing on stderr | `error` was `idb <argv> failed (<exit>)`, the whole argv with the typed text, and that text was read for connection words (a typed `errno 61` sent `ui text` again after a prune) | `error` names the command words only (`idb ui text failed (1)`) and only idb's own stderr is classified: such a failure is `backend_failed`, never retried, and the input is sent once |
 
-### Agent fast loop: waits, text replies, the fast-path line and `--shot` (Unreleased)
+### Agent fast loop: waits, text replies, the fast-path line and `--shot` (0.39.0)
 
 Pinned by `tests/test_wait.py` and `tests/test_brief.py`. No error code is
 added. Three warning codes are added (a `warnings[].code`, never an
@@ -644,7 +655,7 @@ sent again) and `shot_failed` (an action whose `--shot` took no screenshot).
 | `ui do` | — | additive `--json` and `--screen` (see the row above) |
 | `autonom screenshot` | — | unchanged; `--shot` uses the same code path |
 
-### MCP server for the agent loop (Unreleased)
+### MCP server for the agent loop (0.39.0)
 
 Pinned by `tests/test_mcp_server.py`. No error or warning code is added.
 
@@ -654,7 +665,7 @@ Pinned by `tests/test_mcp_server.py`. No error or warning code is added.
 | Verbs run through the server | — | `canvas`, `canvas serve`, `report serve` and `mcp serve` are `usage_error` (they serve until stopped); `logs follow`, `network requests follow` and `journal --follow` are `usage_error` without `--max-seconds`. Outside the server these verbs are unchanged |
 | Plugin manifests | skills only | `plugins/autonom/.mcp.json` declares the server (`command: autonom`, `args: ["mcp", "serve"]`) and `.codex-plugin/plugin.json` points at it (`mcpServers`). A host that loads plugin MCP servers starts it per session; when `autonom` is not on that host's `PATH` the server fails to start and the skills work as before |
 
-### iOS device daemon (Unreleased)
+### iOS device daemon (0.37.0)
 
 Additive: on by default, and `AUTONOM_IOS_DAEMON=off` (also `0`, `false`,
 `no`) restores the `idb` process for every call. Pinned by
@@ -685,7 +696,7 @@ Codes added (in `scripts/autonom_lib/errors.py`):
 | Companion lifetime | each `idb` call could start a companion; the Canvas ran its own | one companion per Simulator: the live one idb started for it, found in the process table (`idb_companion --udid <UDID> --grpc-domain-sock <dir>/<UDID>_companion.sock`; used, never stopped by the daemon; the daemon reads none of idb's files, and a companion that serves only TCP is not used), else one the daemon starts with `idb connect` and restarts after a crash (0.5 s growing to 5 s). The daemon stops after 5 minutes with no request and no Canvas attached, and then ends only a companion it started (`idb disconnect`, SIGTERM, SIGKILL after 3 s) |
 | Canvas idb transport | its own companion on a private socket | the daemon's companion (`attach`, then its own gRPC session for video; `detach` when the device leaves); a private companion only with `AUTONOM_IOS_DAEMON=off` or a daemon that cannot serve. `/status` `idb` adds `companion_source` (`daemon` or `private`), `daemon_attached`, `daemon_fallback`, `companion_attaches` and `hid_lost` (input events the companion never confirmed, each also reported as an error). The Canvas, too, ends each `hid` call 250 ms after its last event (10 s while a press is held) |
 
-### Mock matching and response rewrite (Unreleased)
+### Mock matching and response rewrite (0.38.0)
 
 Additive: a rule without the new fields is stored, matched, listed and
 exported exactly as before, and a missing `mode` means `respond`. Pinned by
@@ -708,7 +719,7 @@ makes no sense, is `invalid_value` naming the flag, and nothing is stored.
 | Pre-test `mock_state` and `mocks_active` | `id`, URL glob, `method`, `host`, `status`, `enabled` | additive `mode` (rewrite rules only) and `conditions` (a count, when there are any) |
 | Older releases reading this registry | — | they ignore `mode`, conditions and edits: a rule with conditions matches more requests there, and a rewrite rule acts as a respond rule (it fakes the answer instead of editing the real one). Disable such rules before going back to an older release |
 
-### iOS Canvas on the daemon (Unreleased)
+### iOS Canvas on the daemon (0.38.0)
 
 Additive, except the default iOS Canvas frame rate: a Canvas without a Display
 choice now streams "On change" (`stream_settings.fps: 0`) instead of 60 fps; a
@@ -730,7 +741,7 @@ fixed rate chosen in the Display menu is honored as before. Pinned by
 - The Canvas tools `capture.screenshot` reply adds `source` (`companion` or
   `simctl`, iOS only) and `fallback_reason` when `simctl` took the picture.
 
-### Android helper: lifecycle and `ui helper` (Unreleased)
+### Android helper: lifecycle and `ui helper` (0.38.0)
 
 Autonom's own on-device helper (`native/android/helper`, protocol 1) is
 started, checked and stopped by the host client
@@ -747,17 +758,17 @@ started, checked and stopped by the host client
 | --- | --- | --- |
 | `ui helper status\|stop` | — | new Android verbs (iOS: `unsupported_on_platform`). `status` is read-only and starts nothing: `{"ok", "running", "build", "pid", "port", "idle_ms", "idle_limit_ms", ...identity}`, plus `protocol`, `sdk_int`, `started_at` while it runs, `answering: false` and `error` for a recorded helper that does not answer, `other_pids` for `autonom-helper` processes this state directory did not start, `unavailable` (`code`, `reason`, `at`) for a remembered failure; its hello restarts the helper's idle clock. `stop` (mutating under the control lease) answers `stopped`, `was_running`, `pid`, `port`, `build`, `quit`, `killed`, `forward_removed` (`kill_verification` when a recorded pid was not the helper); when adb cannot tell whether the recorded pid is still the helper (a timed-out `cat /proc/<pid>/cmdline`, or adb's own failure such as `error: device offline`; the device's "No such file or directory" or "No such process", in any wording, means gone), it kills nothing, removes no forward, keeps the pid in the device record and fails with `backend_failed`, and a helper restart, the end of a stuck helper and the replacement of a dead helper or one of another build do the same, so the call falls back or fails (`android_helper_unavailable` under `--ui-backend helper`) and no second helper is started; with no record it answers `stopped: false` without a device call. Both hold the device's use lock for their hello: `stop` waits up to 20 s and, past that, fails with `android_helper_unavailable` (`helper_busy`) and stops nothing; holding it, a helper that does not answer hello is stuck and is killed (its verified pid) without a quit (`stuck: true`); while `adb forward --list` shows another host port forwarded to the helper (another Autonom state directory), `stop` first waits up to 20 s for that hello, so a call of that directory that ends in time is not cut. `status` waits up to 2 s; while another Autonom process holds the lock it sends nothing and adds `in_use` (`{"pid"}`, null when unknown), with `running`, `build` and `pid` as the record has them; when the lock file cannot be made it sends nothing either (`answering: null`, `error`) |
 | `session stop` (Android) | — | a teardown action `android_helper` after `network_stop`: the helper recorded for the session's serial is stopped as `ui helper stop` does (same detail). With no record its detail is `{"was_running": false}` and nothing reaches the device; on a target that is gone only the record is dropped (`skipped: stale_target`). No warning is added either way |
-| What the client sends | — | `adb push` of `/data/local/tmp/autonom-helper-<build>.dex` (other `autonom-helper-*.dex` files there removed by exact name), a detached `app_process` start named `autonom-helper` with `--idle-ms 120000`, `adb forward tcp:0 localabstract:autonom-helper` (a recorded port is used, and reused, only while `forward --list` shows `<serial> tcp:<port> localabstract:autonom-helper` for this target's serial, read once per CLI process per device (a long-lived process, such as the Mobile Canvas bridge, reads it again when its reading is 30 s old): hello names no device, so after an adb server restart a host port listed for another serial, or not at all, is never sent to, quit through or removed; a fresh forward for the serial is made instead, `ui helper status` answers `answering: false` with an `error` for it, and `ui helper stop` ends the recorded pid without a quit), and on stop `forward --remove tcp:<recorded port>` only when listed for the serial, never `--remove-all`; `kill` only of a pid whose `/proc/<pid>/cmdline` starts with `autonom-helper`. An input written to the helper and not answered is `ui_action_uncertain` (`request_id`, `op`, `backend: "helper"`) and is never sent again. A read that is not answered is sent once more after a restart that kills only the helper that failed it, and only while the device record still names its pid (a helper another caller started meanwhile is left running and serves the retry). A start that fails after its launch (no hello, an adb failure or timeout, no forward port, a record that cannot be written) ends what its launch added and removes its forward: only `autonom-helper` pids that `pidof` did not show before the launch, each verified; a helper that was already running is never killed by that cleanup, and a launched pid adb cannot check is not killed but kept in the device record with its forward, checked again by the next call before it starts anything. When such a helper holds the socket (the new one exits with `socket_in_use`), its hello decides: one that answers with the expected build serves the call; one that answers at once with another build or protocol is idle and is replaced as a recorded one is (AH-03): `quit` on its own connection, a `kill` of its pid only if it is still there 1 s later and `/proc/<pid>/cmdline` still names `autonom-helper`, then the expected build is started again (once per start: a second helper of another build on the socket makes the call unavailable, nothing remembered); one whose hello stays queued behind its call until the 5 s start budget ends is busy: the call fails with `helper_busy` (`helper_foreign_pids`, `backend_failed` in auto, `android_helper_unavailable` under `--ui-backend helper`), nothing is remembered, nothing is killed and that helper is left running (it stops by itself 2 minutes after its last call) |
-| Use lock | — | a process talks to a device's helper only while it holds an exclusive `flock` on `<state>/android-helper/devices/<serial>.use.lock` (the connect, the hello, the request and its reply, the read retry; a stop; a status hello; on a device with a helper record, the stop before a `uiautomator dump` and the dump together), plus a lock per serial for the threads of one process; the record lock is taken only inside it. The holder writes `{"pid", "since"}` to `<serial>.use.owner`, and the system lets the lock go when its process dies. A caller waits up to 20 s for it (`status` 2 s); past that another Autonom process is using the helper: nothing is sent, stopped or dumped, and the call fails with `backend_failed` (auto: `backend`, `helper_busy: true`, `reason` starting `helper_busy:`, `helper_owner_pid` when known) or `android_helper_unavailable` (`--ui-backend helper`, `ui helper stop`) with the same keys. Holding the lock, a helper whose hello is not answered within 2 s is stuck: its verified pid is killed, its recorded forward removed, and it is started once (AH-05). The lock is per state directory, the helper's socket the device's: while `adb forward --list` shows another host port forwarded to this device's `localabstract:autonom-helper` (another Autonom state directory, under its own lock), an unanswered hello may be that directory's call, so hello is sent again and waited for up to 20 s; still unanswered, the call fails as above with `helper_shared_forward` (`tcp:<port>`) and nothing is sent or stopped (`ui helper stop` ends the helper after that wait). That check is one `forward --list`, made only after a hello went unanswered |
+| What the client sends | — | `adb push` of `/data/local/tmp/autonom-helper-<build>.dex` (other `autonom-helper-*.dex` files there removed by exact name), a detached `app_process` start named `autonom-helper` with `--idle-ms 120000`, `adb forward tcp:0 localabstract:autonom-helper` (a recorded port is used, and reused, only while `forward --list` shows `<serial> tcp:<port> localabstract:autonom-helper` for this target's serial, read once per CLI process per device (a long-lived process, such as the Mobile Canvas bridge, reads it again when its reading is 30 s old): hello names no device, so after an adb server restart a host port listed for another serial, or not at all, is never sent to, quit through or removed; a fresh forward for the serial is made instead, `ui helper status` answers `answering: false` with an `error` for it, and `ui helper stop` ends the recorded pid without a quit), and on stop `forward --remove tcp:<recorded port>` only when listed for the serial, never `--remove-all`; `kill` only of a pid whose `/proc/<pid>/cmdline` starts with `autonom-helper`. An input written to the helper and not answered is `ui_action_uncertain` (`request_id`, `op`, `backend: "helper"`) and is never sent again. A read that is not answered is sent once more after a restart that kills only the helper that failed it, and only while the device record still names its pid (a helper another caller started meanwhile is left running and serves the retry). A start that fails after its launch (no hello, an adb failure or timeout, no forward port, a record that cannot be written) ends what its launch added and removes its forward: only `autonom-helper` pids that `pidof` did not show before the launch, each verified; a helper that was already running is never killed by that cleanup, and a launched pid adb cannot check is not killed but kept in the device record with its forward, checked again by the next call before it starts anything. When such a helper holds the socket (the new one exits with `socket_in_use`), its hello decides: one that answers with the expected build serves the call; one that answers at once with another build or protocol is idle and is replaced as a recorded one is: `quit` on its own connection, a `kill` of its pid only if it is still there 1 s later and `/proc/<pid>/cmdline` still names `autonom-helper`, then the expected build is started again (once per start: a second helper of another build on the socket makes the call unavailable, nothing remembered); one whose hello stays queued behind its call until the 5 s start budget ends is busy: the call fails with `helper_busy` (`helper_foreign_pids`, `backend_failed` in auto, `android_helper_unavailable` under `--ui-backend helper`), nothing is remembered, nothing is killed and that helper is left running (it stops by itself 2 minutes after its last call) |
+| Use lock | — | a process talks to a device's helper only while it holds an exclusive `flock` on `<state>/android-helper/devices/<serial>.use.lock` (the connect, the hello, the request and its reply, the read retry; a stop; a status hello; on a device with a helper record, the stop before a `uiautomator dump` and the dump together), plus a lock per serial for the threads of one process; the record lock is taken only inside it. The holder writes `{"pid", "since"}` to `<serial>.use.owner`, and the system lets the lock go when its process dies. A caller waits up to 20 s for it (`status` 2 s); past that another Autonom process is using the helper: nothing is sent, stopped or dumped, and the call fails with `backend_failed` (auto: `backend`, `helper_busy: true`, `reason` starting `helper_busy:`, `helper_owner_pid` when known) or `android_helper_unavailable` (`--ui-backend helper`, `ui helper stop`) with the same keys. Holding the lock, a helper whose hello is not answered within 2 s is stuck: its verified pid is killed, its recorded forward removed, and it is started once. The lock is per state directory, the helper's socket the device's: while `adb forward --list` shows another host port forwarded to this device's `localabstract:autonom-helper` (another Autonom state directory, under its own lock), an unanswered hello may be that directory's call, so hello is sent again and waited for up to 20 s; still unanswered, the call fails as above with `helper_shared_forward` (`tcp:<port>`) and nothing is sent or stopped (`ui helper stop` ends the helper after that wait). That check is one `forward --list`, made only after a hello went unanswered |
 | `doctor` `capabilities` | `android`, `ios_session`, `ios_ui`, `network`, `ios_tree`, `ios_hid` | the same plus `android_helper`: `ready` (adb, the tools, no failed build), `needs`, `backend`, and, unless `AUTONOM_ANDROID_UI_BACKEND=uiautomator` (then `reason` says so and no tool is asked), `tools`, `javac`, `d8`, `android_jar`, `build`, `cached`, `failed`, `reason`, `hint`. It is not in `tools`, so `--strict` is unchanged. A consumer that pinned the exact capability keys sees one more |
 | Environment | — | `AUTONOM_ANDROID_UI_BACKEND` (`auto`, `helper`, `uiautomator`; anything else is `invalid_value`, and a `doctor` warning `invalid_android_ui_backend`). The test harness sets `uiautomator`. `AUTONOM_REQUIRE_ANDROID_BUILD=1` (tests only) runs the one test that builds the real helper with the machine's JDK and SDK, and makes a missing toolchain fail it instead of skipping it. The build reads `JAVA_HOME`, `PATH`, `ANDROID_HOME` and `ANDROID_SDK_ROOT` (see `docs/INSTALL.md`) |
 | Machine state | — | `<state>/android-helper/devices/<serial>.json` (`serial`, `port`, `pid`, `build`, `started_at`, `last_request_at`, `unavailable`), a `.lock` beside it, and the use lock `<serial>.use.lock` with its owner file `<serial>.use.owner` (the `devices` directory is made with mode `0700`); the build cache `<state>/android-helper/builds/<id>/` (`classes.dex` and a `complete` marker; `builds/<id>.failed` with the tool output's tail for a build that failed, not tried again for that id), `build.lock` and `tool-versions.json`; `<state>` is `AUTONOM_HOME`, else `XDG_STATE_HOME/autonom`, else `~/.local/state/autonom` |
 | Device state | — | `/data/local/tmp/autonom-helper-<build>.dex` (the only `autonom-helper-*.dex` kept: another build's is removed by exact name when a build starts; it stays after a stop), `/data/local/tmp/autonom-helper.log` (start and exit lines), a process named `autonom-helper` while the helper runs (it exits 120 s after its last request), and one `adb forward tcp:<port> localabstract:autonom-helper` per state directory using the device |
 
-### Android UI through the helper: reads, inputs, settle and the guard (Unreleased)
+### Android UI through the helper: reads, inputs, settle and the guard (0.38.0)
 
 The Android `ui` verbs are served by the on-device helper or by
-uiautomator and adb input (AU-01..AU-05). Pinned by
+uiautomator and adb input. Pinned by
 `tests/test_android_helper_backend.py`, `tests/test_ui_rotation.py` and
 `tests/test_startup_imports.py`. No error code is added: the helper path
 uses `android_helper_unavailable`, `ui_action_uncertain`, `backend_failed`
@@ -766,21 +777,21 @@ and `invalid_value`, all listed above.
 | Surface | Before | Now |
 | --- | --- | --- |
 | `--ui-backend` | `auto\|idb\|xcuitest` (iOS); on an Android target the value was ignored | also `helper` and `uiautomator`. An Android target takes `auto\|helper\|uiautomator`, an iOS target `auto\|idb\|xcuitest`; a value of the other platform is `invalid_value` (`flag`, `value`, `platform`) before any call to the device itself (finding the target may list the attached devices first), on every verb that resolves a target: the `ui` verbs, `ui do`, `flow run`, `proof`, `replay`, `report serve` (before its server starts), `devices boot`/`shutdown` and the rest, since the value reaches every read and input of the invocation. On an iOS target that includes `session start` (before the session exists), as the flag's choices refused an Android value before. One exception on Android, kept as it was: `session start` still stores an iOS value, from which its Android verbs then read no choice. `AUTONOM_ANDROID_UI_BACKEND` and the stored session choice pick the Android backend when the flag is absent; `auto` is the default |
-| `--ui-backend uiautomator` / `AUTONOM_ANDROID_UI_BACKEND=uiautomator` (the test harness default) / a session started with `--ui-backend uiautomator` | — | the explicit opt-out: today's `uiautomator dump` and `adb shell input` commands and today's replies, byte for byte, so a reply carries no `ui_backend`, `input_backend` or `fallback_reason`; no helper is built, pushed or contacted. The provenance keys appear whenever the helper or the automatic choice is in play: a read or input the helper served, and an `auto` fall-back to uiautomator and adb, with its `fallback_reason`. Only the coordinate guard's size lookups shrink (below), and a helper still alive from an earlier call is stopped before the first dump |
+| `--ui-backend uiautomator` / `AUTONOM_ANDROID_UI_BACKEND=uiautomator` (the test harness default) / a session started with `--ui-backend uiautomator` | — | the explicit opt-out: the `uiautomator dump` and `adb shell input` commands and the replies from before the helper, byte for byte, so a reply carries no `ui_backend`, `input_backend` or `fallback_reason`; no helper is built, pushed or contacted. The provenance keys appear whenever the helper or the automatic choice is in play: a read or input the helper served, and an `auto` fall-back to uiautomator and adb, with its `fallback_reason`. Only the coordinate guard's size lookups shrink (below), and a helper still alive from an earlier call is stopped before the first dump |
 | Android `ui tree`, `ui find`, selector reads (auto or helper) | `uiautomator dump`; a never-idle screen was `ui_not_idle` | the helper's `read`: the same XML and node schema, read after 500 ms without accessibility events (at most 2000 ms). A screen that never goes quiet is still read, and every read the helper served says whether it got there: `ui tree` and `ui find` add `settled` (false then) and `settle_ms`, as do an observed action's `screen`, `ui do`'s final `screen` (and the trees they save) and a Flow `flow.step.finished` payload whose `screen` fingerprint came from a helper read (a `waitForSettled` step keeps its own settle); the helper path never answers `ui_not_idle`. A read uiautomator served (the opt-out, or after an `auto` fall-back, which names its `ui_backend` and `fallback_reason`) adds neither key. `ui tree`'s `screen` comes from the read's display (no `wm size` call) |
-| Android `ui tap`, long press, `ui swipe`, `ui key` (auto or helper) | `adb shell input` | injected by the helper (`backend: "helper"`), same argument checks, coordinate guard, reply keys and exit codes; an input that is not observed does not wait for a settle. `ui key` sends a key number: a `KEYCODE_*` name Autonom cannot number, `0` (`KEYCODE_UNKNOWN`) or a number above 283 (the highest API 26, the helper's minimum, knows) goes through `adb shell input keyevent` as given (a bare name with `KEYCODE_` in front) in auto mode, with `fallback_reason` and `fallback_hint`; with `--ui-backend helper` an unknown name and `0` are `invalid_value`, and a higher number goes to the helper, whose device decides (`backend_failed`, `helper_error: bad_request`, nothing performed, when it does not know it). A long press or swipe of 0 ms reaches the helper as 1 ms and a negative one as 300 ms (as `adb shell input swipe` reads them); one above 60000 ms (one helper request's limit) goes through adb in auto mode with `fallback_reason` and is `invalid_value` with `--ui-backend helper`. `ui type` goes through the helper too; see [Android typing, `ui fill` and key names](#android-typing-ui-fill-and-key-names-unreleased) |
+| Android `ui tap`, long press, `ui swipe`, `ui key` (auto or helper) | `adb shell input` | injected by the helper (`backend: "helper"`), same argument checks, coordinate guard, reply keys and exit codes; an input that is not observed does not wait for a settle. `ui key` sends a key number: a `KEYCODE_*` name Autonom cannot number, `0` (`KEYCODE_UNKNOWN`) or a number above 283 (the highest API 26, the helper's minimum, knows) goes through `adb shell input keyevent` as given (a bare name with `KEYCODE_` in front) in auto mode, with `fallback_reason` and `fallback_hint`; with `--ui-backend helper` an unknown name and `0` are `invalid_value`, and a higher number goes to the helper, whose device decides (`backend_failed`, `helper_error: bad_request`, nothing performed, when it does not know it). A long press or swipe of 0 ms reaches the helper as 1 ms and a negative one as 300 ms (as `adb shell input swipe` reads them); one above 60000 ms (one helper request's limit) goes through adb in auto mode with `fallback_reason` and is `invalid_value` with `--ui-backend helper`. `ui type` goes through the helper too; see [Android typing, `ui fill` and key names](#android-typing-ui-fill-and-key-names-0380) |
 | Android replies (auto or helper) | — | additive `ui_backend` (`helper` or `uiautomator`: what served the latest read; for an input without a read, `helper` for a helper input and `uiautomator` once auto fell back, absent for an input auto sent with adb for a reason of its own), `input_backend` (`helper` or `adb`) after a read or an input of the invocation, and, when auto did not use the helper, `fallback_reason` (what was missing or failed: `javac not found`, a failed build, a remembered device failure, `the helper could not read the screen (...)`) and `fallback_hint` (what to install, set or stop); the rest of that invocation stays on uiautomator and adb, and each later reply says so; an input auto sent with adb for its own reason (a key or gesture above) leaves the rest on the helper. A Flow `flow.step.finished` payload of a step that read or sent carries the same keys for that step's own reads and inputs (an assertion after a tap names no `input_backend`) |
 | An input written to the helper and not acknowledged | — | `ui_action_uncertain` (`request_id`, `op`, `backend: "helper"`), exit 2; never re-sent by the helper, adb or a Flow `retry`; a Flow step fails as `infrastructure`. An error reply to an input is `backend_failed` with `helper_error` (`inject_failed`/`internal`: it may have been injected in part) and is not re-sent either |
-| Observed actions (`--observe`, agent profile) through the helper | settle by polling reads | the input asks for its settle and the screen after it in the same request (first accessibility event at most 300 ms, then 500 ms without events, ending 2000 ms after the input for the default 3000 ms `--observe-timeout-ms`; a longer budget less one second, at most 60000 ms, one helper request's limit; a shorter one whole): no read of observe's own. When the read after such an input fails (`read_error`), observe reads once more within what is left of the budget counted from the end of the input (a helper start before the input and a gesture's own length are not spent; with nothing left, one read that does not wait), so the budget holds. An input that went through adb is observed by one helper read that waits for quiet within the budget. The reply adds `settled` and `settle_ms`; `screen_not_settled` is warned only when `settled` is false, and its text names the accessibility events the helper saw (`busy`). It says the screen was still changing only when an event came within the last quiet window of a wait at least that long; with no wait (a 0 ms budget asks for `settle: false`), a wait shorter than the quiet window, or no event seen, it says settling could not be confirmed, or that the screen may have just settled, and how much to raise the budget. An interrupt (Ctrl-C, SIGINT) while the helper settles after an observed input, once its request was written, is observe's interrupt (AL-11): the reply is `ok: true` with `observe_error` `interrupted` (the input was sent: do not send it again), the journal records the action ok, and the command exits 130; an interrupt before the request was written is still the exit-130 envelope, with nothing sent |
+| Observed actions (`--observe`, agent profile) through the helper | settle by polling reads | the input asks for its settle and the screen after it in the same request (first accessibility event at most 300 ms, then 500 ms without events, ending 2000 ms after the input for the default 3000 ms `--observe-timeout-ms`; a longer budget less one second, at most 60000 ms, one helper request's limit; a shorter one whole): no read of observe's own. When the read after such an input fails (`read_error`), observe reads once more within what is left of the budget counted from the end of the input (a helper start before the input and a gesture's own length are not spent; with nothing left, one read that does not wait), so the budget holds. An input that went through adb is observed by one helper read that waits for quiet within the budget. The reply adds `settled` and `settle_ms`; `screen_not_settled` is warned only when `settled` is false, and its text names the accessibility events the helper saw (`busy`). It says the screen was still changing only when an event came within the last quiet window of a wait at least that long; with no wait (a 0 ms budget asks for `settle: false`), a wait shorter than the quiet window, or no event seen, it says settling could not be confirmed, or that the screen may have just settled, and how much to raise the budget. An interrupt (Ctrl-C, SIGINT) while the helper settles after an observed input, once its request was written, is observe's interrupt: the reply is `ok: true` with `observe_error` `interrupted` (the input was sent: do not send it again), the journal records the action ok, and the command exits 130; an interrupt before the request was written is still the exit-130 envelope, with nothing sent |
 | `ui wait --settled` through the helper | `method: poll` | `method: helper`: one read that waits for `--quiet-ms` without events within `--timeout-ms` (`snapshots: 1`, `settle_ms`, `busy` when not settled; exit 1 then). A `--timeout-ms` above 60000 (one helper request's limit) is spent over several such reads until one is settled (`snapshots` counts them); a `--quiet-ms` above 60000 is polled (`method: poll`) through helper reads. When that read falls back to uiautomator it polls within what is left, starting from the uiautomator read the fallback made, and adds `quiet_fallback` |
 | Coordinate guard on Android (both backends) | `wm size` plus the rotation sources before every tap, long press and swipe | the size of the read this command made (a selector tap's own read: the helper read's `display`, or the root node of the `uiautomator dump`, whose bounds uiautomator clips to the display in its current rotation; the dump's size is kept for this invocation only, as a dialog's root covers less than the display), else the geometry the latest read recorded: in this invocation, or the session's new record key `android_geometry` (`width`, `height`, `rotation`, written by a helper read and by `ui tree`'s `screen`, only when it changed), else one lookup (the helper's `display`, else `wm size` and the rotation sources). A point refused on a size it did not look up is decided again on one fresh lookup, so a rotation since the read, or a dialog's smaller root, never refuses a valid point. A size this command measured accepts a point as it is; a size an earlier command left in the session (`android_geometry`) accepts one without a lookup only when the point is inside both that size and its transpose, and any other point is decided on one fresh lookup, so a rotation since that command never sends a point off the screen (recorded 1080x2400, turned to 2400x1080: `ui tap --x 500 --y 2000` is `coordinate_space_mismatch` after one lookup). A caller that passes the size (the Flow executor's cache) makes no lookup. A selector tap (one dump, then `input tap` on the uiautomator backend) makes no `wm size`, `dumpsys input`, `dumpsys window` or `settings get` call. A tap after `ui tree` in the same session makes none only for a point inside both the recorded size and its transpose (inside 1080x1080 for a recorded 1080x2400); any other point is decided on one fresh lookup: one `display` request through the helper, `wm size` and the rotation sources on the uiautomator path. A coordinate tap with no read in its command and nothing recorded looks up once. Size lookups outside the guard (Mobile Canvas's status poll and its recordings on an emulator, the Flow engine's cached size) stay `wm size` and the rotation sources on every backend and never start, ask or wait for the helper |
 | Before a `uiautomator dump` | — | a helper this state directory recorded as running on the device is stopped first (quit, the verified pid, its own forward), whether the dump comes from the explicit `uiautomator` backend, a fallback or the sparse-tree recovery; with no helper record nothing is added to the adb calls. The stop and the dump hold the device's use lock together (taken only when a helper record exists), so the stop never cuts another Autonom process's request and no helper of this state directory starts during the dump; holding it, a helper that does not answer is stuck and is ended (its verified pid, its forward) before the dump, after a wait of up to 20 s for its hello while another Autonom state directory forwards to it. When another process keeps the lock past the 20 s wait, nothing is stopped and no dump is made (uiautomator cannot read beside the helper): the read fails with `backend_failed` (`backend: "uiautomator"`, `helper_busy: true`, `helper_owner_pid` when known) |
-| Mobile Canvas bridge actions (Android) | `adb shell input` | taps, swipes, keys and text that the Canvas sends through its bridge (`scripts/autonom_canvas_bridge.py`) follow the normal Android backend choice (owner decision ODA-003): in `auto` the helper serves them (started on first use, with the same use lock, single-fire input and fallback rules), and it stops by itself 2 minutes after the last Canvas action. Canvas status polls and recording size lookups stay on `wm size` and the rotation sources (DEC-020), so an open Canvas page alone never starts the helper or keeps it alive; scrcpy video and scrcpy-streamed input are unchanged |
+| Mobile Canvas bridge actions (Android) | `adb shell input` | taps, swipes, keys and text that the Canvas sends through its bridge (`scripts/autonom_canvas_bridge.py`) follow the normal Android backend choice: in `auto` the helper serves them (started on first use, with the same use lock, single-fire input and fallback rules), and it stops by itself 2 minutes after the last Canvas action. Canvas status polls and recording size lookups stay on `wm size` and the rotation sources, so an open Canvas page alone never starts the helper or keeps it alive; scrcpy video and scrcpy-streamed input are unchanged |
 
-### Android typing, `ui fill` and key names (Unreleased)
+### Android typing, `ui fill` and key names (0.38.0)
 
 Typing on Android goes through the on-device helper, a new verb `ui fill`
-replaces a field's text, and `ui key` checks its key name (AT-01..AT-03).
+replaces a field's text, and `ui key` checks its key name.
 Pinned by `tests/test_android_text_fill.py`, `tests/test_security_hardening.py`,
 `tests/test_journal.py`, `tests/test_fix_flows.py`, `tests/test_flow_compiler.py`,
 `tests/test_verb_classification.py`, `tests/test_control_cli.py` and
@@ -788,7 +799,7 @@ Pinned by `tests/test_android_text_fill.py`, `tests/test_security_hardening.py`,
 
 | Code | Emitted by |
 | --- | --- |
-| `text_not_typable` | `ui type`, `ui fill`, and every other Android typing (a Flow `inputText` or `pasteText`, Mobile Canvas text) when the text cannot be typed the way the call sends it, before anything is typed: on the uiautomator/adb way (`--ui-backend uiautomator`, the test harness default, or an `auto` fall-back) any character outside printable ASCII (space to `~`; `characters`, `first_position`, `backend: "adb"`, and `fallback_reason` after a fall-back; the characters themselves are never named), and through the helper text that needs set-text in a password field, whose current text cannot be read, when it is not known to be empty (`helper_error`, `op`, `backend: "helper"`). Any other field that shows no text counts as empty and is typed into, as Android reports an empty field without a hint the same way (owner decision ODA-002; a custom field that hides its text from accessibility could have it replaced) |
+| `text_not_typable` | `ui type`, `ui fill`, and every other Android typing (a Flow `inputText` or `pasteText`, Mobile Canvas text) when the text cannot be typed the way the call sends it, before anything is typed: on the uiautomator/adb way (`--ui-backend uiautomator`, the test harness default, or an `auto` fall-back) any character outside printable ASCII (space to `~`; `characters`, `first_position`, `backend: "adb"`, and `fallback_reason` after a fall-back; the characters themselves are never named), and through the helper text that needs set-text in a password field, whose current text cannot be read, when it is not known to be empty (`helper_error`, `op`, `backend: "helper"`). Any other field that shows no text counts as empty and is typed into, as Android reports an empty field without a hint the same way (a custom field that hides its text from accessibility could have it replaced) |
 | `fill_target_mismatch` | `ui fill` through the helper when the field that has input focus after the focusing tap is not at the target's bounds (the tap did not focus it); nothing was typed (`helper_error`, `op: "set_text"`, `backend: "helper"`) |
 
 | Surface | Before | Now |
@@ -798,12 +809,12 @@ Pinned by `tests/test_android_text_fill.py`, `tests/test_security_hardening.py`,
 | `ui fill TEXT` | — | new Android verb (iOS: `unsupported_on_platform` with a hint to use `ui type`, before any call to the simulator itself; finding the target may list the simulators first). The selector flags of `ui tap` name the field, or without them the focused field; `--sensitive`, `--observe`, `--no-observe`, `--observe-timeout-ms` as for `ui type`. One read; a target that is not editable is refused before any input (`invalid_value` with `reason: "not_editable"` and `node`; without a selector `no_focused_field`, also when nothing is focused). Through the helper: a tap at the field's centre (with a selector) that settles and reads the screen after it, the field found again there with the same selector (the keyboard may move it), then `set_text` with `expect_bounds` (`fill_target_mismatch` when another field has focus) and its read-back. The adb way: the tap, `input keyevent KEYCODE_MOVE_END` plus one `KEYCODE_DEL` per character the tree shows in the field (at least one; at most 100 keys per call), then `input text`. Reply: `ok`, `filled` (the text, or `<N chars>` with `--sensitive`, then `sensitive: true`), `ref`, `field` (`ref`, `role`, `resource_id`, `desc`), `tapped`, `x`/`y` when tapped, `backend`, `method` (`set_text` through the helper, `keys` the adb way), through the helper `text_after`, `complete` and, except for a password field, `text_matches` (null when the field shows no text; warning `text_mismatch` when false), the adb way `deleted`; `detail`, observe keys and the provenance keys as for the other inputs. A MUTATING verb under the control lease; the pre-test guard counts a fill with a selector as a tap (with the forbidden-text check on the field) and a type. Exit 0 once the text was set, whatever `text_matches` says |
 | Journal and records of `ui fill` | — | the entered text is masked like `ui type`'s (`<N chars>`, with or without `--sensitive`) wherever it sits in argv; selector values are kept. The action detail (`kind: "fill"`) keeps the text only without `--sensitive`, as `ui type`'s does |
 | Flow compiler (`flow create --from-session`, `teach compile`, `pretest flow-draft`) | — | a recorded `ui fill` compiles to `tapOn` with the field's selector (none for a fill of the focused field), `eraseText` (`chars` when the field showed more than 50 characters) and `inputText` (`${SECRET_n}` with `sensitive: true` for `--sensitive` or a credential-shaped field; no `inputText` for an emptied field); without a detail record it is skipped with the warning `filled_text_not_recorded` |
-| Android `ui key`, Flow `pressKey` (`flow run`, `ui do`) and Mobile Canvas bridge keys | any word reached `adb shell input keyevent` | a `KEYCODE_[A-Z0-9_]+` name, a bare upper-case name `[A-Z][A-Z0-9_]*` sent as `KEYCODE_<name>` (`ui key BACK` sends `KEYCODE_BACK`, as `input keyevent BACK` resolved it before; owner decision ODA-004), or a decimal key number of 1 to 4 digits (up to 9999, above every Android key code); anything else (shell text, spaces, lower case, punctuation, an empty word, `KEYCODE_` alone, a longer number) is `invalid_value` before any call to the device itself (without `--serial`, finding the target may list the attached devices first): for `ui key` an envelope with `flag: "keycode"` and `value`, for a Flow step a failed step (`invalid_value`, failure class `infrastructure`). The `ui key` reply's `keycode` is the word as given. iOS keys are unchanged |
+| Android `ui key`, Flow `pressKey` (`flow run`, `ui do`) and Mobile Canvas bridge keys | any word reached `adb shell input keyevent` | a `KEYCODE_[A-Z0-9_]+` name, a bare upper-case name `[A-Z][A-Z0-9_]*` sent as `KEYCODE_<name>` (`ui key BACK` sends `KEYCODE_BACK`, as `input keyevent BACK` resolved it before), or a decimal key number of 1 to 4 digits (up to 9999, above every Android key code); anything else (shell text, spaces, lower case, punctuation, an empty word, `KEYCODE_` alone, a longer number) is `invalid_value` before any call to the device itself (without `--serial`, finding the target may list the attached devices first): for `ui key` an envelope with `flag: "keycode"` and `value`, for a Flow step a failed step (`invalid_value`, failure class `infrastructure`). The `ui key` reply's `keycode` is the word as given. iOS keys are unchanged |
 
-### Android keyboard and dialog signals, agent screenshots (Unreleased)
+### Android keyboard and dialog signals, agent screenshots (0.38.0)
 
 Android reads report a keyboard and a dialog, and `screenshot` can make a
-small JPEG for an agent (AS-01..AS-03). Additive; no error code is added
+small JPEG for an agent. Additive; no error code is added
 (`invalid_value`, `unsupported_on_platform`, `android_helper_unavailable` and
 `backend_failed` are listed above), and one warning code, `out_renamed` (a
 `warnings[].code`, never an `error_code`: an agent screenshot's PNG fallback
@@ -813,16 +824,16 @@ written under its `.jpg`/`.jpeg` `--out` name with `.png`). Pinned by `tests/tes
 | Surface | Before | Now |
 | --- | --- | --- |
 | Android `ui tree` (auto or helper), an observed action's `screen` and `ui do`'s final `screen` | — | additive `signals: {"keyboard", "dialog"}` (for `ui tree` at the top level after `settle_ms`; for observe inside `screen`), also in the tree they save. `keyboard`: `{"visible", "package", "bounds"}` from the helper's windows list (`visible: false` with nulls when no input-method window shows), `null` (unknown) for a read uiautomator served in an `auto` fall-back (no extra device call). `dialog`: `{"kind", "package", "title", "buttons": [{"label", "resource_id"}]}` with `kind` `permission`, `alert` or `window` (helper reads only, not in split screen: another application window over the app's, or a modal dialog seen from the active window leaving the screen partly uncovered: the active application window and every listed window together leave at least 10% of the read's `display` uncovered, as a modal Compose dialog does, since Android then leaves the app's window beneath it out of the windows list), `title` null when unknown, at most 8 buttons; `null` when none. Reporting only: nothing is clicked. After `ui type --sensitive` a title or label that may show the value reads `<N chars>`; after `ui do`, every sensitive value of the batch is matched on its own, N its own length |
-| The same reads under the explicit `uiautomator` choice (flag, `AUTONOM_ANDROID_UI_BACKEND=uiautomator`, a session started with it, the test harness default) | — | unchanged: no `signals` key, today's reply byte for byte (DEC-018) |
-| `screenshot --agent [--max-edge N]`; a plain `screenshot` in an agent-profile session on Android | the full-size PNG | the helper's JPEG (quality 80, long edge at most N, default 1000, never upscaled), named `NNNN_HHMMSS_<label>.jpg`; the reply adds `format: "jpeg"`, `screen` `[width, height]`, `scale` (screen long edge / image long edge, a number such as `2.4`) and `coordinates` (`image pixel (x, y) → ui tap --x round(x*S) --y round(y*S)` with S filled in); `width`/`height` are the image's, read from its start-of-frame header; `metadata_embedded: false` (a JPEG carries no `iTXt`); the `shots/index.jsonl` row adds `format`, `screen` and `scale`. An agent screenshot (`--agent`, `--max-edge`, or the agent-profile default) with an `--out` not ending in `.jpg` or `.jpeg` is `invalid_value` before any capture (hint: use a .jpg name or drop --agent), so a JPEG is never written under another suffix; in an agent-profile session a plain `screenshot --out NAME.png` (no `--agent`, no `--max-edge`) is today's PNG, the file type asked for winning. Without the helper the PNG fallback is never written under the `.jpg`/`.jpeg` `--out` name: it goes to the same path with `.png` (a file already there is replaced, as `--out` replaces one), `path`/`copies` name that file, and `warnings` adds `{"code": "out_renamed", "requested": "<x.jpg>", "written": "<x.png>", "hint": "the helper was not available, so this is today's PNG"}`. No image is written under another format's suffix. `--no-agent` keeps today's PNG in an agent session |
-| The same without the helper | — | today's full-size PNG and index row, plus `format: "png"`, `screen` (the PNG's size), `scale: 1`, `coordinates` and `fallback_reason` (`fallback_hint`): no JDK or SDK, a device where the helper cannot run, a helper another Autonom process is using (the screencap does not cut that call), a reply without a usable JPEG, or the `uiautomator` choice (no helper is contacted). Under `--ui-backend helper` an unusable helper is `android_helper_unavailable` and an unusable reply `backend_failed` (`helper_error`), with nothing written |
+| The same reads under the explicit `uiautomator` choice (flag, `AUTONOM_ANDROID_UI_BACKEND=uiautomator`, a session started with it, the test harness default) | — | unchanged: no `signals` key, the same reply byte for byte |
+| `screenshot --agent [--max-edge N]`; a plain `screenshot` in an agent-profile session on Android | the full-size PNG | the helper's JPEG (quality 80, long edge at most N, default 1000, never upscaled), named `NNNN_HHMMSS_<label>.jpg`; the reply adds `format: "jpeg"`, `screen` `[width, height]`, `scale` (screen long edge / image long edge, a number such as `2.4`) and `coordinates` (`image pixel (x, y) → ui tap --x round(x*S) --y round(y*S)` with S filled in); `width`/`height` are the image's, read from its start-of-frame header; `metadata_embedded: false` (a JPEG carries no `iTXt`); the `shots/index.jsonl` row adds `format`, `screen` and `scale`. An agent screenshot (`--agent`, `--max-edge`, or the agent-profile default) with an `--out` not ending in `.jpg` or `.jpeg` is `invalid_value` before any capture (hint: use a .jpg name or drop --agent), so a JPEG is never written under another suffix; in an agent-profile session a plain `screenshot --out NAME.png` (no `--agent`, no `--max-edge`) is the full-size PNG, the file type asked for winning. Without the helper the PNG fallback is never written under the `.jpg`/`.jpeg` `--out` name: it goes to the same path with `.png` (a file already there is replaced, as `--out` replaces one), `path`/`copies` name that file, and `warnings` adds `{"code": "out_renamed", "requested": "<x.jpg>", "written": "<x.png>", "hint": "the helper was not available, so this is the full-size PNG"}`. No image is written under another format's suffix. `--no-agent` keeps the full-size PNG in an agent session |
+| The same without the helper | — | the full-size PNG and its index row, plus `format: "png"`, `screen` (the PNG's size), `scale: 1`, `coordinates` and `fallback_reason` (`fallback_hint`): no JDK or SDK, a device where the helper cannot run, a helper another Autonom process is using (the screencap does not cut that call), a reply without a usable JPEG, or the `uiautomator` choice (no helper is contacted). Under `--ui-backend helper` an unusable helper is `android_helper_unavailable` and an unusable reply `backend_failed` (`helper_error`), with nothing written |
 | `screenshot --max-edge` | — | from 16 to 100000, else `invalid_value` before any device call; also `invalid_value` without agent mode (`--no-agent`, or outside an agent-profile session without `--agent`). `--agent` and `--max-edge` are matched only when spelled in full |
 | `screenshot --agent` / `--max-edge` on iOS | — | `unsupported_on_platform` before any capture; a plain iOS `screenshot` (agent session included) is unchanged |
 | `screenshot` without `--agent` outside an agent-profile session, Flow `takeScreenshot`, iOS | the PNG | unchanged: the same file, reply keys and index row |
 | `shots show` | the PNG's header size and embedded metadata | also a JPEG's size from its frame header; its `metadata` is empty (a JPEG's metadata is in the index row) |
 | Shot numbering | counted `*.png` | counts `*.png` and `*.jpg` together, so a number is never used twice |
 
-### Simulator slimming (Unreleased)
+### Simulator slimming (0.39.0)
 
 A new simulator control, `simulator slim`, switches iOS Simulator background
 services off. Everything is additive: no existing verb, key or code changes.
@@ -862,7 +873,30 @@ by `tests/test_ios_slim_catalog.py`, `tests/test_ios_slim_legacy_state.py` and
 | Control lease | — | `presets`, `show`, `suggest` and `verify` are READONLY, as is `metrics simulator`; `apply`, `enable`, `disable` and `restore` are MUTATING |
 | State | — | `$AUTONOM_HOME/simulator-slim/<UDID>.json`, else `$XDG_STATE_HOME/autonom/simulator-slim/`, else `~/.local/state/autonom/simulator-slim/` (`status`, `profile`, `disabled`, `previous`, `written`, `pending`, `live`, `applied_at`) and `<UDID>.lock`, held by the one command that changes the simulator (a second one waits up to 30 s, then `backend_failed`); `session stop` and `cleanup` leave the file and the simulator's overrides alone |
 
-### Push compose and Android delivery (Unreleased)
+After 0.40.2 the service catalog was made anew from our own measurements. That
+changes ids, what the presets switch off, and one reply. The keys of `simulator
+slim presets` that are renamed or dropped are an exception to the additive
+rule; no error code changes, and two warning codes are new.
+
+| Surface | Before | Now |
+| --- | --- | --- |
+| `simulator slim presets`, `categories` | `description`, `downside`, `approx_memory_mb` | `summary` (one text for both), `measured_mb`, and `optimized` |
+| `simulator slim presets`, top level | `catalog_labels`, `catalog_source` | `total_labels`; `catalog_source` is dropped; adds `protected` and `measured_on`. Each feature adds `protected` |
+| what `optimized` switches off | among others iCloud, the Apple Account, access to Siri, Spotlight search, Wallet, Game Center, MusicKit, ShazamKit, Focus and alarms, Managed Settings, checks for sensitive content and the recent documents of the document picker worked | they are off as well (`presets` lists every area). Purchases, website links, push, photos, contacts, calendars and sharing stay on. An app that uses one that is off names it: `need=icloud`, `need=sirikit`, `need=core-spotlight`, `need=passkit`, `need=game-center`, `need=document-picker` and so on; `enable=focus-and-clock` keeps Focus, and `enable=wallpaper` the wallpaper, which was off before too |
+| what `minimal` switches off | the share sheet, access to Siri, passkeys, Game Center, ShazamKit, Focus, alarms and Managed Settings worked | they are off as well, and the document picker is nearly empty: `need=share-sheet`, `need=sirikit`, `need=authentication-services`, `need=game-center`, `need=shazamkit`, `need=alarmkit`, `need=family-controls`, `need=document-picker`, and `enable=focus-and-clock` for Focus |
+| `apply`, `enable`, `disable`, `devices boot --slim` and `session start --slim` with a state file that cannot be used, or an override store that cannot be read | a damaged state file was written over | `backend_failed` before anything changes; `simulator slim restore` with `all=true` clears a damaged state file |
+| category and feature ids in settings, `ids=` and profile files | the ids of the earlier catalog | the ids that `presets` lists; a few are the same. Any other is `slim_profile_invalid` with `field` and `item`, before anything is written, and so is a service in `keep` that the catalog no longer lists. The replies of `show` and `suggest` use the new ids. A category no longer shares a service with another one |
+| a simulator slimmed by 0.39.0 to 0.40.2 | — | `restore` puts back every recorded entry, in the catalog or not. `apply`, `devices boot --slim` and `session start --slim` put back the recorded services that the catalog no longer lists (counted in `changed`, compared after the boot, then dropped from the record); `enable` and `disable` keep the record. `verify` compares them too, `show` lists them in `state_file.outside_catalog`. A stored profile with old ids is shown as it is. Until you apply again, `verify` reports the difference between the old and the new catalog (exit 1), and `--slim` refuses a booted simulator. Run `simulator slim apply` with your settings and `reboot=true` once |
+| `simulator slim` with `reboot=true` when the simulator does not finish its shutdown | `simulator_must_be_shutdown` with `state` | the same, after an attempt to boot it again (`simulator_state`: how it was left) |
+| `simulator slim apply` and `--slim` on a booted simulator that is as asked already | `verified: true`, the store was not looked at | the same, and a store that says something else is brought in line without a reboot (`store_updated` in the reply of `apply`, `note` in that of `--slim`) |
+| `simulator slim apply` and `restore` with `reboot=true` when the store or the state file cannot be written | `backend_failed`; the simulator was booted again without a word about it | the same, and the error adds `rebooted` and `simulator_state` |
+| `simulator slim enable` and `disable` when the state file cannot be written | `backend_failed` after the services were switched, without a record | `backend_failed` before any service is switched |
+| `simulator slim apply` and `restore` when something else boots the simulator, which was shut down, during the write | `ok: true` with `verification: "store_written"`, although it ran with the earlier services | `simulator_must_be_shutdown` with `store_written: true`, `store`, `state_file` and `simulator_state`; the list counts from the next boot |
+| `--slim` on a booted simulator that differs, with a runtime older than iOS 18.5 | `simulator_must_be_shutdown` | `slim_unsupported_runtime`, because a shutdown would not help |
+| two commands that change the services of one simulator at the same time | both ran, and records could be lost | the second one waits up to 30 s, then `backend_failed` |
+| `simulator slim restore` with a value that is not a boolean, such as `details=maybe` | the error came after the restore was done and the state file deleted | refused before anything changes |
+
+### Push compose and Android delivery (0.39.0)
 
 A push is described once as a push message (`autonom.push/v1`,
 `schemas/push-v1.schema.json`, `scripts/autonom_lib/push_message.py`) and
@@ -982,36 +1016,38 @@ Behaviour changes:
   frame, or fails is served by the XCUITest runner when full Xcode is
   present, instead of returning the empty tree or the idb error.
 
-
 ## Exit codes and streams
 
 - `0` success · `2` expected failure (`AutonomError` as one JSON object on
   **stderr**: `{"ok": false, "error_code", "error", "hint"}`) · `130`
   interrupt (the `interrupted` envelope on stderr: `error_code` and `error`
-  `interrupted` and a `hint`, since the agent profile release; it carried
-  only `"error": "interrupted"` before; an action interrupted
-  while it observes the new screen prints its `ok: true` reply with
+  `interrupted` and a `hint`, since 0.37.0; it carried only
+  `"error": "interrupted"` before; an action interrupted while it observes the
+  new screen prints its `ok: true` reply with
   `observe_error` `interrupted` on stdout instead, see
-  [Agent profile, one-line JSON and observe](#agent-profile-one-line-json-and-observe-unreleased)).
-  Argument errors (unknown verb, misspelt flag, a value that
-  looks like an option) are the same envelope with `error_code:
-  usage_error` and the usage line in `hint` — never argparse prose. `doctor` exits `0` unless `--strict` (then `1` when unhealthy, with
-  `ok: false` and `strict_failures`) —
-  a diagnostic that fails is useless in a pipeline (`scripts/autonom.py`).
+  [Agent profile, one-line JSON and observe](#agent-profile-one-line-json-and-observe-0370)).
+  Argument errors (unknown verb, misspelt flag, a value that looks like an
+  option) are the same envelope with `error_code: usage_error` and the usage
+  line in `hint` — never argparse prose. `doctor` exits `0` unless `--strict`
+  (then `1` when unhealthy, with `ok: false` and `strict_failures`) — a
+  diagnostic that fails is useless in a pipeline (`scripts/autonom.py`).
   `ui wait --settled` exits `1` when the screen never settled within
   `--timeout-ms`, like `flow run`'s test failures; so do `ui wait` by
   selector and `network requests wait` that ended unmet, and an action verb
   whose `--until` ended unmet (its reply keeps `ok: true`: the input was
-  sent). `flow run` also exits `1`
-  for a run that ended `interrupted` by the control lease.
+  sent).
+- `flow run` classifies a failure with `failure_class`. `test_failure`, and
+  `control_lost` when the run lost the control lease (its status is then
+  `interrupted`), exit `1` with the class under `failure` in the result.
+  `flow_definition` and `infrastructure` exit `2`; the stderr envelope
+  carries the class when a step failed.
 - stdout carries exactly **one JSON document** per invocation (one line since
-  the agent profile release; it was pretty-printed before);
-  human prose and consent prompts go to stderr. Documented exceptions are
-  the short text replies of the act and wait verbs in an agent-profile
-  session (`--json` prints the JSON line; see
-  [Agent fast loop](#agent-fast-loop-waits-text-replies-the-fast-path-line-and---shot-unreleased)),
-  `mcp serve` (stdout carries MCP messages only), and the
-  opt-in streaming modes — `flow run --events`, `logs follow`,
+  0.37.0; it was pretty-printed before); human prose and consent prompts go
+  to stderr. Documented exceptions are the short text replies of the act and
+  wait verbs in an agent-profile session (`--json` prints the JSON line; see
+  [Agent fast loop](#agent-fast-loop-waits-text-replies-the-fast-path-line-and---shot-0390)),
+  `mcp serve` (stdout carries MCP messages only), and the opt-in streaming
+  modes — `flow run --events`, `logs follow`,
   `network requests follow`, `journal --follow` — which emit NDJSON (one JSON
   object per line, ending with a `{"kind": "eof"}` line) and are never used by
   the repository's own gates — and `tour --human`, which prints the Markdown
@@ -1038,16 +1074,3 @@ Behaviour changes:
   the macOS-only tests run in the local gate (`scripts/run_checks.sh`) on a
   Mac. Raising it is a breaking change recorded here and in `CHANGELOG.md`. An older interpreter gets a
   `tool_missing` envelope (exit 2), never a traceback.
-
-## Forward commitments
-
-- The Flow DSL will add a `failure_class` field
-  (`test_failure` | `flow_definition` | `infrastructure`) to flow-verb
-  results and error envelopes, plus exit code `1` for *test* failures of
-  `flow run` (following the `doctor --strict` precedent). Both changes are
-  **additive** — existing envelope keys, codes, and exit semantics are
-  unchanged.
-
-### Compact Android software-encoder preview
-
-Without an explicit `--max-size`, software H.264 encoders now use 1280 px on the longer side instead of 2048. Hardware encoders still use native resolution; an unreadable encoder list still falls back to 1280. Software encoders now default to a 30 fps cap; hardware or unknown encoders retain 60 fps. Explicit `--fps` overrides either default. Bitrate, background profile, device display size and capture resolution are unchanged. `--max-size 2048` or `--max-size 0` remains available for larger previews. This reduces encoded pixels by about 61% at the same aspect ratio; it is not a measured CPU improvement. The earlier benchmark table above is historical.

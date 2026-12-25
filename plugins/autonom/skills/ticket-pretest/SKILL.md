@@ -537,5 +537,7 @@ that the pre-test was damaged and what you did about it.
 - `autonom` — the map; `project-router` — routing.
 - `mobile-session`, `mobile-screen`, `mobile-network`, `mobile-flow`,
   `mobile-memory` — the verbs a check is made of.
-- `docs/USAGE.md` (Pre-test a ticket) and `docs/CAPABILITIES.md` (Ticket
-  pre-test) in the Autonom repository.
+- [USAGE.md](https://github.com/aiatsuk/autonom/blob/main/docs/USAGE.md) (Pre-test a
+  ticket) and
+  [CAPABILITIES.md](https://github.com/aiatsuk/autonom/blob/main/docs/CAPABILITIES.md)
+  (Ticket pre-test).

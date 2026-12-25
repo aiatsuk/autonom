@@ -38,7 +38,6 @@ export const DEVICE_MESSAGE_TYPE = Object.freeze({
 export const KEY_ACTION = Object.freeze({ DOWN: 0, UP: 1 });
 export const MOTION_ACTION = Object.freeze({ DOWN: 0, UP: 1, MOVE: 2, CANCEL: 3 });
 export const MOTION_BUTTON_PRIMARY = 1;
-export const POINTER_ID = Object.freeze({ MOUSE: -1, GENERIC_FINGER: -2 });
 export const COPY_KEY = Object.freeze({ NONE: 0, COPY: 1, CUT: 2 });
 
 const CONTROL_MESSAGE_MAX_SIZE = 1 << 18;

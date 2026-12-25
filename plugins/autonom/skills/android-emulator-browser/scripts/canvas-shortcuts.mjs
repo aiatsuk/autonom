@@ -1,7 +1,7 @@
 /**
- * Simulator.app-style keyboard shortcuts of the Canvas device page (QW-01..QW-03): a pure chord
- * map shared by the page script (inlined with Function.prototype.toString, so the functions use
- * no imports and no names but their parameters and SHORTCUTS) and by the server-rendered list.
+ * Simulator.app-style keyboard shortcuts of the Canvas device page: a pure chord map shared by
+ * the page script (inlined with Function.prototype.toString, so the functions use no imports
+ * and no names but their parameters and SHORTCUTS) and by the server-rendered list.
  *
  * The primary modifier is Cmd on macOS and Ctrl elsewhere; the other one, Alt (the AltGr layer
  * and the workspace's Ctrl+Alt hotkeys) and AltGraph never match. Keys are matched by

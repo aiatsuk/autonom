@@ -29,8 +29,8 @@ from . import errors
 DEVICES_DIR_ENV = "AUTONOM_CORESIMULATOR_DEVICES"
 GLOBAL_DOMAIN = ".GlobalPreferences"
 
-# A pin replaces values a human may have set on purpose — the first real
-# device this ran on carried `AppleLocale = en_US@rg=gbzzzz`, a region
+# A pin replaces values a human may have set on purpose — a
+# device can carry `AppleLocale = en_US@rg=gbzzzz`, a region
 # override the pin flattened to `en_US`. So `pin` records what it replaced
 # and `reset` puts it back, instead of deleting keys and hoping the default
 # was what the device had before.

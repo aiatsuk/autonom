@@ -19,7 +19,7 @@ emulator:
 ```bash
 # 1. Boot a dedicated, rootable AVD ROUTED through a chosen port (here 18091).
 #    `-http-proxy` cannot be injected into an already-running emulator.
-python3 <autonom-root>/scripts/autonom.py devices boot --avd Autonom_Mitm_API37 --http-proxy 127.0.0.1:18091
+python3 <autonom-root>/scripts/autonom.py devices boot --avd <avd-name> --http-proxy 127.0.0.1:18091
 # -> note the serial it reports (e.g. emulator-5554); use it as <serial> below
 
 # 2. Own a session on that emulator

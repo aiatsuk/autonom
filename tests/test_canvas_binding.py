@@ -1,6 +1,6 @@
 """Canvas children bound to an explicit session and admitted on the control
-lease (contract section 4): the bridge (`autonom_canvas_bridge.py`) and the
-tools process (`autonom_canvas_tools.py`).
+lease: the bridge (`autonom_canvas_bridge.py`) and the tools process
+(`autonom_canvas_tools.py`).
 
 Fakes only: `fake_adb.py` stands in for adb, the Android targets are made-up
 emulator serials, and `AUTONOM_HOME` (sessions, lease files, mocks) and the

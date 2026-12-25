@@ -1,4 +1,4 @@
-"""Stable machine-readable failures for the Autonom CLI (CAP-PLAT-005).
+"""Stable machine-readable failures for the Autonom CLI.
 
 Every expected failure travels as ``AutonomError`` and is rendered as one JSON
 object on stderr with exit code 2:
@@ -83,12 +83,12 @@ BODY_FILE_NOT_FOUND = "body_file_not_found"
 BODIES_NOT_CAPTURED = "bodies_not_captured"
 UNSAFE_ARTIFACTS_PERMISSIONS = "unsafe_artifacts_permissions"
 
-# --- Consent (C-05) ----------------------------------------------------------
+# --- Consent -----------------------------------------------------------------
 CONSENT_REQUIRED = "consent_required"
 CONSENT_DECLINED = "consent_declined"
 PHYSICAL_DEVICE_ATTACH_UNSUPPORTED = "physical_device_attach_unsupported"
 
-# --- Live observation & metrics (Phase 4) ------------------------------------
+# --- Live observation & metrics ----------------------------------------------
 STREAM_NOT_FOUND = "stream_not_found"
 PATH_FORBIDDEN = "path_forbidden"
 APP_NOT_RUNNING = "app_not_running"
@@ -128,7 +128,7 @@ RUN_NOT_FOUND = "run_not_found"  # no recorded flow run with that id
 STEP_NOT_FOUND = "step_not_found"  # no step with that id in the run
 COMMENTS_WOULD_BE_LOST = "comments_would_be_lost"  # a rewrite would drop YAML comments
 
-# --- Blueprint contracts ----------------------------------------------------
+# --- Report, teach, replay and CI contracts ---------------------------------
 UNSUPPORTED_CAPABILITY = "unsupported_capability"
 REPORT_MODEL_INVALID = "report_model_invalid"
 REPORT_BUNDLE_FINALIZED = "report_bundle_finalized"
@@ -141,7 +141,7 @@ APP_SKILL_INVALID = "app_skill_invalid"
 REPLAY_MANIFEST_INVALID = "replay_manifest_invalid"
 CI_DESTINATION_FAILED = "ci_destination_failed"
 
-# --- Found by the 2026-09-02 device sweep -----------------------------------
+# --- Usage, selectors and Flow input ----------------------------------------
 USAGE_ERROR = "usage_error"                  # argparse rejected the argv
 SELECTOR_REQUIRED = "selector_required"      # ui tap with neither selector nor x/y
 APP_NOT_DEBUGGABLE = "app_not_debuggable"    # run-as refused the package
@@ -226,13 +226,13 @@ PRETEST_DAMAGED = "pretest_damaged"  # the active pre-test state file is unreada
 RACE_NEEDS_COUNT = "race_needs_count"  # a race edge case needs --observed-count N
 CHECK_NOT_ENDED = "check_not_ended"  # a change to a check that has not been ended yet
 GIT_MISSING = "git_missing"  # git is not on PATH
-# --- Control lease (P2) -------------------------------------------------------
+# --- Control lease ------------------------------------------------------------
 CONTROL_HELD = "control_held"                          # another live holder controls the target
 CONTROL_GENERATION_STALE = "control_generation_stale"  # the claim's generation is not the lease's
 CONTROL_LEASE_EXPIRED = "control_lease_expired"        # the claimed lease expired; acquire again
 CONTROL_NOT_HELD = "control_not_held"                  # a claim, release or renew without that lease
 
-# --- iOS device daemon (speed plan 2b) -------------------------------------------
+# --- iOS device daemon -----------------------------------------------------------
 # An input sent once that the app did not confirm, and the cause when one is
 # known, are warnings on an `ok: true` reply; the other three are failures (or,
 # for the daemon, the reason a call went to the idb process instead). An input
@@ -250,7 +250,7 @@ DAEMON_UNREACHABLE = "daemon_unreachable"  # the device daemon did not answer be
 # interrupt after the input was sent is the same word.
 INTERRUPTED = "interrupted"
 
-# --- Host identity (P3) -------------------------------------------------------
+# --- Host identity ------------------------------------------------------------
 HOST_IDENTITY_INVALID = "host_identity_invalid"  # <state base>/host.json is not a valid identity; left unchanged
 
 

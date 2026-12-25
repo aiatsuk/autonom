@@ -21,7 +21,8 @@ The language refuses what it cannot execute exactly: unknown commands,
 fuzzy-by-default matching, YAML cleverness (anchors, block scalars, tabs), and
 implicit retries of mutating actions, because a silent best guess lets a flow
 pass for the wrong reason. Every rejection carries `file:line:column` and a stable
-`error_code`. Full reference: `docs/FLOW.md`.
+`error_code`. Full reference:
+<https://github.com/aiatsuk/autonom/blob/main/docs/FLOW.md>.
 
 ## CLI
 
@@ -154,7 +155,7 @@ you.
 ### Interrupted runs
 
 `status: "interrupted"` (exit `1`, never a pass) means someone else took the
-device: a person's first input in the Canvas, a Take over, or another holder
+device: a person's first input in the Canvas, a takeover, or another holder
 of the device's control lease. A flow must not fight a person or another
 agent for the screen, so the lease is checked immediately before every device
 action of every mutating step (also inside polling, retries and
@@ -169,7 +170,7 @@ later step runs.
 - `onFlowComplete` is skipped (it would change the device); the manifest
   reads `execution_status: "broken"` and `proof` answers `inconclusive`.
 - A `retry:` block never retries it. Re-run the flow yourself once
-  `autonom control status` shows the device `free`; Hand back in the Canvas
+  `autonom control status` shows the device `free`; a release in the Canvas
   does not restart it.
 
 A flow run under a claimed lease (`--control-holder` /
@@ -218,4 +219,5 @@ the exit code.
 - `mobile-session` — owning the device session a flow runs in.
 - `mobile-screen` — exploring the UI to find stable selectors first.
 - `mobile-memory` — prose runbooks; convert a stable runbook into a flow.
-- `docs/FLOW.md` — the machine-checked language reference.
+- [FLOW.md](https://github.com/aiatsuk/autonom/blob/main/docs/FLOW.md) — the
+  machine-checked language reference.

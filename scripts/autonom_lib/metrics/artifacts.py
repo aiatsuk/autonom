@@ -1,4 +1,4 @@
-"""One owner for metrics artifact conventions (§4.2).
+"""One owner for metrics artifact conventions.
 
 Every metrics writer shares the same compact UTC stamp, the same
 ``{stamp}-{label}-…`` naming order, the same 0600 mode, and the same

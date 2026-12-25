@@ -224,8 +224,8 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 ${FAKE_WM}
-// Like the real bridge (contract 4.3): the control-* ops keep this target's lease file in
-// the test's AUTONOM_HOME, written atomically, and answer grants and refusals alike.
+// Like the real bridge: the control-* ops keep this target's lease file in the test's
+// AUTONOM_HOME, written atomically, and answer grants and refusals alike.
 const LEASE_ARGS = process.argv.slice(2);
 const leaseArg = (name) => LEASE_ARGS[LEASE_ARGS.indexOf(name) + 1];
 const LEASE_PLATFORM = leaseArg("--platform");
@@ -1241,7 +1241,7 @@ async function stallDuring(flooding, stop, go) {
   await flooding;
 }
 
-// The record kinds of the approved bridge contract; it refuses any other kind.
+// The record kinds the bridge accepts; it refuses any other kind.
 const RECORD_KINDS = ["gesture", "scroll", "key", "text", "paste", "system", "control", "display"];
 
 /** Journal records (of one kind); each stands for exactly one action, so none carries a count. */
@@ -2042,7 +2042,7 @@ test("fanout: one device server feeds every client, late joiners start at a key 
   assert.deepEqual(firstVideo[0], { kind: "session", width: 570, height: 1280 });
   assert.deepEqual(firstVideo[1].kind, "config");
   assert.ok(firstVideo[1].data.equals(CONFIG));
-  // CANVAS-001: payload bytes reach the browser unchanged.
+  // Payload bytes reach the browser unchanged.
   a.packets().forEach((packet, index) => assert.ok(packet.data.equals(sent[index]), `packet ${index}`));
   assert.equal(a.packets()[0].keyFrame, true);
 
@@ -3539,7 +3539,7 @@ function shortcutPage(platform, { navigator = MAC, embed = false } = {}) {
 test("shortcuts: every Android chord with Cmd on macOS runs its button's action, never reaches the device as a key and stops the browser's default", () => {
   const page = shortcutPage("android");
   const cmd = { metaKey: true };
-  // QW-01-S01: Home is one system message and no META key event.
+  // Home is one system message and no META key event.
   assert.deepEqual(page.press("KeyH", "h", { ...cmd, shiftKey: true }), { sent: [{ t: "system", op: "home" }], prevented: true });
   for (const [code, key, op] of [["KeyL", "l", "power"], ["ArrowUp", "ArrowUp", "volume-up"], ["ArrowDown", "ArrowDown", "volume-down"],
     ["Backspace", "Backspace", "back"], ["KeyO", "o", "app-switch"], ["ArrowLeft", "ArrowLeft", "rotate"], ["ArrowRight", "ArrowRight", "rotate"]]) {
@@ -3549,7 +3549,7 @@ test("shortcuts: every Android chord with Cmd on macOS runs its button's action,
   // Rotate takes the button's path: busy until the device answers, so a second press waits.
   assert.equal(page.run("view.rotateBusy"), true);
   assert.deepEqual(page.press("ArrowLeft", "ArrowLeft", cmd), { sent: [], prevented: true });
-  // QW-01-S02: Cmd+S and Cmd+R go to the Actions drawer as the Capture and Record buttons do.
+  // Cmd+S and Cmd+R go to the Actions drawer as the Capture and Record buttons do.
   assert.deepEqual(page.press("KeyS", "s", cmd), { sent: [], prevented: true });
   assert.deepEqual(page.press("KeyR", "r", cmd), { sent: [], prevented: true });
   assert.deepEqual(page.press("KeyR", "r", cmd), { sent: [], prevented: true });
@@ -3563,10 +3563,10 @@ test("shortcuts: every Android chord with Cmd on macOS runs its button's action,
   assert.deepEqual(page.press("KeyH", "h", { ...cmd, shiftKey: true }), { sent: [], prevented: true });
 });
 
-test("shortcuts: chords outside the map keep today's handling on Android (QW-02)", () => {
+test("shortcuts: chords outside the map keep today's handling on Android", () => {
   const page = shortcutPage("android");
   const metaOn = 0x10000 | 0x20000;
-  // QW-02-S01: Cmd+A goes to the device with the A keycode and META, as before.
+  // Cmd+A goes to the device with the A keycode and META, as before.
   assert.deepEqual(page.press("KeyA", "a", { metaKey: true }).sent,
     [{ t: "key", a: "down", code: 29, meta: metaOn, repeat: 0 }, { t: "key", a: "up", code: 29, meta: metaOn, repeat: 0 }]);
   // Ctrl is not the shortcut modifier on macOS: Ctrl+S is still a device key; Cmd+Shift+S and Cmd+H are not chords.
@@ -3607,10 +3607,10 @@ function typeKeys(page, steps) {
   return { sent, prevented };
 }
 
-test("shortcuts: the modifier's own key never reaches an Android device as part of a shortcut (QW-01-S01, INV-1)", () => {
+test("shortcuts: the modifier's own key never reaches an Android device as part of a shortcut", () => {
   const page = shortcutPage("android");
   const META = 196608, SHIFT = 65;
-  // QW-01-S01 as a keyboard sends it: Cmd, Shift, H, then the releases. Only Home is sent.
+  // As a keyboard sends it: Cmd, Shift, H, then the releases. Only Home is sent.
   assert.deepEqual(typeKeys(page, ["+MetaLeft", "+ShiftLeft", "+KeyH", "-KeyH", "-ShiftLeft", "-MetaLeft"]),
     { sent: ["system home"], prevented: true });
   // Every chord without Shift, released in either order: no META key event, no lone META tap.
@@ -3623,7 +3623,7 @@ test("shortcuts: the modifier's own key never reaches an Android device as part 
   }
   assert.deepEqual(typeKeys(page, ["+MetaLeft", "+KeyS", "-KeyS", "+KeyR", "-KeyR", "-MetaLeft"]), { sent: [], prevented: true });
   assert.deepEqual(page.captures, ["screenshot", "record"]);
-  // QW-02-S01 as a keyboard sends it: Cmd+A reaches the device exactly as before this change.
+  // As a keyboard sends it: Cmd+A reaches the device exactly as before this change.
   assert.deepEqual(typeKeys(page, ["+MetaLeft", "+KeyA", "-KeyA", "-MetaLeft"]).sent,
     [`down 117 ${META}`, `down 29 ${META}`, `up 29 ${META}`, "up 117 0"]);
   assert.deepEqual(typeKeys(page, ["+MetaLeft", "+ShiftLeft", "+KeyS", "-KeyS", "-ShiftLeft", "-MetaLeft"]).sent,
@@ -3670,7 +3670,7 @@ test("shortcuts: off macOS Ctrl is the modifier, and Cmd chords go to the device
   assert.deepEqual(page.captures, ["screenshot"]);
 });
 
-test("shortcuts: with focus elsewhere in the page they act, never while typing in a field (QW-01-S03)", () => {
+test("shortcuts: with focus elsewhere in the page they act, never while typing in a field", () => {
   const page = shortcutPage("android");
   const { document, sent } = page;
   const byLabel = (label) => document.elements.find((element) => element.getAttribute("aria-label") === label);
@@ -3700,7 +3700,7 @@ test("shortcuts: with focus elsewhere in the page they act, never while typing i
   assert.deepEqual(sent, []);
 });
 
-test("shortcuts: the iOS page maps six chords, says rotate is not available and keeps Cmd chords off the Simulator (QW-01-S04)", () => {
+test("shortcuts: the iOS page maps six chords, says rotate is not available and keeps Cmd chords off the Simulator", () => {
   const page = shortcutPage("ios");
   const cmd = { metaKey: true };
   assert.deepEqual(page.press("KeyH", "h", { ...cmd, shiftKey: true }).sent, [{ t: "system", op: "home" }]);
@@ -3752,7 +3752,7 @@ test("shortcuts: workspace hotkeys keep working from inside a tile", () => {
   assert.deepEqual(page.sent, [{ t: "system", op: "rotate" }]);
 });
 
-test("shortcuts: tooltips name the chord and Device settings lists 10 Android and 6 iOS shortcuts (QW-03-S01)", () => {
+test("shortcuts: tooltips name the chord and Device settings lists 10 Android and 6 iOS shortcuts", () => {
   const listed = (html) => [...html.match(/<ul class="shortcut-list"[^>]*>([\s\S]*?)<\/ul>/)[1].matchAll(/<li><span>([^<]+)<\/span><kbd data-shortcut="\d+">([^<]+)<\/kbd><\/li>/g)]
     .map(([, label, chord]) => `${label} ${chord}`);
   const android = shortcutPage("android");
@@ -3897,7 +3897,7 @@ const IOS_TILE_STATUS = {
   input_paused: false, frames_sent: 0, stream_clients: 0,
 };
 
-test("watch (CU-02, CU-03): an iOS page says what it shows over the video socket: on opening, on a hidden page, on leaving the view, on a settled resize, only when that changed", async () => {
+test("watch: an iOS page says what it shows over the video socket: on opening, on a hidden page, on leaving the view, on a settled resize, only when that changed", async () => {
   const tile = await runIosTile({ statuses: [IOS_TILE_STATUS], observers: true });
   const video = tile.socket("/ws/video");
   const shown = { t: "watch", visible: true, width: 300, height: 652, dpr: 2 };
@@ -3942,7 +3942,7 @@ test("watch (CU-02, CU-03): an iOS page says what it shows over the video socket
   assert.deepEqual(next.sent.at(-1), { ...shown, width: 160, height: 348, dpr: 3 });
 });
 
-test("watch (INV-4): an Android page sends no watch report and observes nothing", async () => {
+test("watch: an Android page sends no watch report and observes nothing", async () => {
   const tile = await runIosTile({ statuses: [{ ...IOS_TILE_STATUS, platform: "android", transport: "scrcpy" }], platform: "android", observers: true });
   const video = tile.socket("/ws/video");
   video.open();
@@ -3962,7 +3962,7 @@ test("watch: a browser without ResizeObserver or IntersectionObserver still repo
   assert.equal(video.sent.at(-1).visible, false);
 });
 
-test("key frame on a still screen (INV-2): a shown iOS tile that waits for a key frame keeps asking; one that decodes, or is hidden, does not", async () => {
+test("key frame on a still screen: a shown iOS tile that waits for a key frame keeps asking; one that decodes, or is hidden, does not", async () => {
   const tile = await runIosTile({ statuses: [IOS_TILE_STATUS] });
   const control = tile.socket("/ws/control");
   control.open();
@@ -3982,7 +3982,7 @@ test("key frame on a still screen (INV-2): a shown iOS tile that waits for a key
   assert.equal(control.sent.length, 1, "a hidden tile asks for nothing");
 });
 
-test("shutdown (CU-04-S02): a state that says the Simulator is down shows on the page and goes to the shell; booted again clears it", async () => {
+test("shutdown: a state that says the Simulator is down shows on the page and goes to the shell; booted again clears it", async () => {
   const tile = await runIosTile({ statuses: [IOS_TILE_STATUS] });
   const state = (booted) => `applyState({t:"state",owner:"shared",paused:false,session:"restarting",clients:{video:1,control:1},transport:"idb",booted:${booted}})`;
   tile.run(state(false));
@@ -5026,7 +5026,7 @@ test("fanout: restart backoff doubles from 1 s to 10 s and resets after 30 s of 
   assert.deepEqual(restartDelay(10_000, HEALTHY_STREAM_MS), { delay: 1000, next: 2000 });
 });
 
-// --- Display presets (DISPLAY-001..008) ----------------------------------------------
+// --- Display presets -----------------------------------------------------------------
 // Against the fake adb's display (physical 1080x2400 @ 420, see FAKE_WM); no device.
 
 const PRESETS = [
@@ -5047,7 +5047,7 @@ async function wmNow(world) {
   return { size: size || null, density: density ? Number(density) : null };
 }
 
-/** `wm` calls as "size", "density 320", ...; every one names the Canvas serial (I-1). */
+/** `wm` calls as "size", "density 320", ...; every one names the Canvas serial. */
 function wmCallsIn(calls) {
   const wm = calls.filter((args) => args.includes("wm"));
   for (const args of wm) assert.deepEqual(args.slice(0, 4), ["-s", SERIAL, "shell", "wm"], JSON.stringify(args));
@@ -6658,7 +6658,7 @@ server.on("stream", (stream, headers) => {
           quality: request.compressionQuality, avgBitrate: request.avgBitrate, scale: request.scaleFactor });
         if (request.type === "start") {
           running = true;
-          // A still screen on change (CU-01): the key frame of the Start and no more.
+          // A still screen on change: the key frame of the Start and no more.
           if (request.fps === 0 && control("still")) {
             setTimeout(() => { if (running) stream.write(grpcFrame(encodeVideoStreamResponse({ data: frame(true) }))); }, 20);
             continue;
@@ -6996,7 +6996,7 @@ waitingTest("ios: SIGTERM stops the stream with Stop and ends the companion; the
   assert.ok(alive(pid));
   tab.close();
   await tab.closed;
-  // Nobody watches: the video goes within 2 s (CU-03), the companion stays for the next tab.
+  // Nobody watches: the video goes within 2 s, the companion stays for the next tab.
   await waitFor(() => idbEventsNow(world).filter((event) => event.type === "stop").length === 1, 2000, "the video to stop");
   await sleep(11_000);
   assert.ok(alive(pid), "the companion stopped before 15 s without clients");
@@ -7369,7 +7369,7 @@ test("ios: rotation is reported in state messages and /status, and touches map t
   await stopCanvas(canvas);
 });
 
-waitingTest("ios: no simctl process on a timer (CU-04-S01): a Canvas that streams for longer than the old 2 s poll runs none", async (t) => {
+waitingTest("ios: no simctl process on a timer: a Canvas that streams for longer than the old 2 s poll runs none", async (t) => {
   const { world, canvas, auth } = await iosCanvas(t);
   const tab = await pageSocket(canvas, auth, "/ws/video");
   await waitFor(() => tab.packets().length >= 5, 10_000, "packets");
@@ -7379,7 +7379,7 @@ waitingTest("ios: no simctl process on a timer (CU-04-S01): a Canvas that stream
   await stopCanvas(canvas);
 });
 
-test("ios: a still screen on change (CU-01): one key frame, /status says on change, and a second tab sees a picture within 1 s without a new Start", async (t) => {
+test("ios: a still screen on change: one key frame, /status says on change, and a second tab sees a picture within 1 s without a new Start", async (t) => {
   const { world, canvas, auth } = await iosCanvas(t);
   idbControl(world, "still", "1");
   const tab = await pageSocket(canvas, auth, "/ws/video");
@@ -7400,7 +7400,7 @@ test("ios: a still screen on change (CU-01): one key frame, /status says on chan
   await stopCanvas(canvas);
 });
 
-test("ios: a tab whose cached picture is gone (CU-01-S02) gets a forced key frame at once on a still screen", async (t) => {
+test("ios: a tab whose cached picture is gone gets a forced key frame at once on a still screen", async (t) => {
   const { world, canvas, auth, control } = await iosControl(t);
   idbControl(world, "still", "1");
   const tab = await pageSocket(canvas, auth, "/ws/video");
@@ -7443,7 +7443,7 @@ waitingTest("ios: a viewer that fell behind gets a key frame when its backlog dr
   await stopCanvas(canvas);
 });
 
-waitingTest("ios: a shutdown learned while the session is already restarting still reaches the page (CU-04-S02)", async (t) => {
+waitingTest("ios: a shutdown learned while the session is already restarting still reaches the page", async (t) => {
   const { world, canvas, auth } = await iosCanvas(t);
   const tab = await pageSocket(canvas, auth, "/ws/video");
   await waitFor(() => tab.packets().length >= 5, 10_000, "packets");
@@ -7459,14 +7459,14 @@ waitingTest("ios: a shutdown learned while the session is already restarting sti
   await stopCanvas(canvas);
 });
 
-test("ios: watch messages (CU-02, CU-03): the tile size sets the stream scale in /status, a hidden page stops the video, showing it restarts it with a key frame, input goes on", async (t) => {
+test("ios: watch messages: the tile size sets the stream scale in /status, a hidden page stops the video, showing it restarts it with a key frame, input goes on", async (t) => {
   const { world, canvas, auth, control } = await iosControl(t);
   const typed = (type) => idbEventsNow(world).filter((event) => event.type === type);
   const tab = await pageSocket(canvas, auth, "/ws/video");
   await waitFor(() => tab.packets().length >= 5, 10_000, "packets");
   const scaleBefore = (await status(canvas)).stream_settings.scale_factor;
   assert.equal(scaleBefore, 1);
-  // CU-02-S01: 300 CSS px on a 2x screen of a 1206 px wide picture.
+  // 300 CSS px on a 2x screen of a 1206 px wide picture.
   tab.send(JSON.stringify({ t: "watch", visible: true, width: 300, height: 652, dpr: 2 }));
   await waitFor(() => typed("start").at(-1)?.scale === 0.5, 2000, "half scale");
   assert.equal(typed("spawn").length, 1, "the same companion streams on");
@@ -7475,7 +7475,7 @@ test("ios: watch messages (CU-02, CU-03): the tile size sets the stream scale in
   tab.send("not json");
   tab.send(JSON.stringify({ t: "watch", visible: true, width: -1, height: 1, dpr: 1 }));
   tab.send(JSON.stringify({ t: "other" }));
-  // CU-03-S01: hidden.
+  // Hidden.
   const stopsBefore = typed("stop").length;
   tab.send(JSON.stringify({ t: "watch", visible: false, width: 300, height: 652, dpr: 2 }));
   await waitFor(() => typed("stop").length === stopsBefore + 1, 2000, "the Stop");
@@ -8604,8 +8604,8 @@ test("video: keyframe recovery waits for streaming after a tab resumes", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Display menu (QW-04, QW-05): {t:"stream"} on the control socket changes this device's
-// stream; the page side is in tests/canvas-display-menu.test.mjs.
+// Display menu: {t:"stream"} on the control socket changes this device's stream; the page
+// side is in tests/canvas-display-menu.test.mjs.
 // ---------------------------------------------------------------------------
 
 /** The scrcpy-server starts so far, each as its list of options. */
@@ -8613,12 +8613,12 @@ async function serverStarts(world) {
   return (await adbCalls(world)).filter(isServerStart).map((args) => args[3].split(" "));
 }
 
-test("display: Size Half on Android restarts scrcpy once with half the max size; quick changes share one later restart; refused values change nothing (QW-04-S02, S03)", async (t) => {
+test("display: Size Half on Android restarts scrcpy once with half the max size; quick changes share one later restart; refused values change nothing", async (t) => {
   const { world, canvas, control, device } = await connectedControl(t, { args: ["--max-size", "1280"] });
-  // INV-3: without a choice the stream runs on the CLI settings.
+  // Without a choice the stream runs on the CLI settings.
   assert.deepEqual((await status(canvas)).stream_settings, { choice: null, fps: 60, max_size: 1280, scale_factor: null });
   assert.equal((await serverStarts(world)).length, 1);
-  // QW-04-S03: values outside the menu are refused with the allowed ones named, fps 0 too.
+  // Values outside the menu are refused with the allowed ones named, fps 0 too.
   control.send({ t: "stream", fps: 45, size: "full" });
   const refused = await control.next((message) => message.json?.t === "error" && message.json.for === "stream");
   assert.match(refused.json.message, /^fps must be one of: 60, 30, 15 /);
@@ -8631,7 +8631,7 @@ test("display: Size Half on Android restarts scrcpy once with half the max size;
   await sleep(300);
   assert.equal((await serverStarts(world)).length, 1, "a refused value restarted scrcpy");
   assert.equal((await status(canvas)).stream_settings.choice, null);
-  // QW-04-S02: Half restarts scrcpy once, with max size 640, and frames return.
+  // Half restarts scrcpy once, with max size 640, and frames return.
   control.send({ t: "stream", fps: 60, size: "half" });
   const answer = await control.next((message) => message.json?.t === "stream");
   assert.deepEqual(answer.json, { t: "stream", ok: true, choice: { fps: 60, size: "half" },
@@ -8679,7 +8679,7 @@ test("display: a Size picked alone (fps null) keeps --fps, also one outside the 
   await stopCanvas(canvas);
 });
 
-test("display: Frame rate 15 on iOS changes the companion stream in place, one Stop and one Start with fps 15; On change and Half follow (QW-04-S01)", async (t) => {
+test("display: Frame rate 15 on iOS changes the companion stream in place, one Stop and one Start with fps 15; On change and Half follow", async (t) => {
   const { world, canvas, auth, control } = await iosControl(t);
   const tab = await pageSocket(canvas, auth, "/ws/video");
   await waitFor(() => tab.packets().length >= 5, 10_000, "packets");

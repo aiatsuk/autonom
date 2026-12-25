@@ -1,6 +1,5 @@
-"""Canvas Actions ops of the tools process (contract section 5.1-5.3, md-009, md-011):
-captures store, screenshot, recording, install roots, launch, open URL, app
-language, tool health and the journal.
+"""Canvas Actions ops of the tools process: captures store, screenshot, recording,
+install roots, launch, open URL, app language, tool health and the journal.
 
 Fakes only: `fake_adb.py` / `fake_simctl.py`, plus small wrappers written per
 test that keep a fake recorder running until it is signalled. `AUTONOM_HOME`
@@ -1110,7 +1109,7 @@ class ToolHealthTests(ActionsCase):
         self.assertEqual(set(tool_health.GROUPS), set(tool_health.TOOL_NAMES))
 
     def test_missing_scrcpy_server_carries_its_install_command(self) -> None:
-        """QW-06-S01: a scrcpy-server path that does not exist is Missing with a fix."""
+        """A scrcpy-server path that does not exist is Missing with a fix."""
         self.set_env(AUTONOM_SCRCPY_SERVER=str(self.tmp / "absent" / "scrcpy-server-v4.1"),
                      SCRCPY_SERVER_PATH=None)
         for macos, command in ((True, "brew install scrcpy"), (False, "sudo apt-get install scrcpy")):
@@ -1121,8 +1120,8 @@ class ToolHealthTests(ActionsCase):
                 self.assertEqual(entry["fix"], doctor.fix_command("scrcpy_server", macos=macos))
 
     def test_each_fix_is_doctors_command_and_never_runs(self) -> None:
-        """RISK-006: every fix string is pinned to doctor's (or this module's own
-        install text for the tools doctor does not check); building an entry runs nothing."""
+        """Every fix string is pinned to doctor's (or this module's own install text for the
+        tools doctor does not check); building an entry runs nothing."""
         for macos in (True, False):
             with mock.patch.object(tool_health, "_macos", return_value=macos), \
                     mock.patch.object(subprocess, "run", side_effect=AssertionError("ran")), \

@@ -1,4 +1,4 @@
-"""Warm-up (tp-024, DEC-008): bring a new app to a known state before checks.
+"""Warm-up: bring a new app to a known state before checks.
 
 ``run`` does, in order:
 

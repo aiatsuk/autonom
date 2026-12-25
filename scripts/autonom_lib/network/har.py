@@ -1,4 +1,4 @@
-"""HAR 1.2 export (CAP-NET-006).
+"""HAR 1.2 export.
 
 The export is honest about its own fidelity: when the session ran without
 `--capture-bodies`, `response.content.text` holds a truncated preview while
@@ -55,9 +55,9 @@ def entry_for(flow: dict[str, Any]) -> dict[str, Any]:
     response_headers = flow.get("response_headers_preview") or {}
     sizes = flow.get("sizes") or {}
     duration = flow.get("duration_ms") or 0
-    # A request that never got a response (A.3) is stored with `completed:
-    # false` and `status: None`; HAR 1.2 wants an integer, and 0 is the
-    # usual "no response" value. The record keeps why it ended in `_autonom`.
+    # A request that never got a response is stored with `completed: false`
+    # and `status: None`; HAR 1.2 wants an integer, and 0 is the usual "no
+    # response" value. The record keeps why it ended in `_autonom`.
     incomplete = flow.get("completed") is False
 
     entry: dict[str, Any] = {

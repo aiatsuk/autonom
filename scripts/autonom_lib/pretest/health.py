@@ -1,4 +1,4 @@
-"""Device health since the baseline, and automatic findings (tp-010).
+"""Device health since the baseline, and automatic findings.
 
 ``compute`` compares the device with ``baseline.json`` and returns
 ``autonom.pretest-health/v1``::

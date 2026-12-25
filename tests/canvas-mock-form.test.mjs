@@ -1,4 +1,4 @@
-// Unit tests of the Canvas Mocks form module (MR-14): the pure fill / payload / summary
+// Unit tests of the Canvas Mocks form module: the pure fill / payload / summary
 // functions, the markup and the inlined script as text, and a round trip of rules through the
 // real tools process (scripts/autonom_canvas_tools.py) in a temporary AUTONOM_HOME: mocks ops
 // never reach a device, so no device, Canvas or network is involved.
@@ -176,7 +176,7 @@ describe("payload for mocks.add", () => {
       { payload: { url_glob: "*/items*", status: 418, ignore_query: false, headers: { "Content-Type": "text/plain" }, body: "mocked" }, errors: [] });
   });
 
-  test("MR-14-S01: Edit real response with one JSON set sends mode rewrite and that edit", () => {
+  test("Edit real response with one JSON set sends mode rewrite and that edit", () => {
     const result = core.payload(form({ mode: "rewrite", status: "", url_glob: "*/profile", body_mode: "edit", rows: { json_set: [{ a: "user.plan", b: '"pro"' }] } }), null);
     assert.deepEqual(result, { payload: { url_glob: "*/profile", mode: "rewrite", ignore_query: false, headers: {}, json_set: [{ path: "user.plan", value: "pro" }] }, errors: [] });
   });
@@ -233,7 +233,7 @@ describe("payload for mocks.add", () => {
 
 // --- validation ----------------------------------------------------------------------------------
 
-describe("validation before sending (MR-05, MR-11)", () => {
+describe("validation before sending", () => {
   const cases = [
     ["no URL glob", { url_glob: "  " }, [["url_glob", null, null]], /Enter a URL glob/],
     ["status 700", { url_glob: "*", status: "700" }, [["status", null, null]], /from 100 to 599/],
@@ -295,7 +295,7 @@ describe("validation before sending (MR-05, MR-11)", () => {
 // --- payload: updating --------------------------------------------------------------------------
 
 describe("payload for mocks.update", () => {
-  test("MR-14-S02: saving a filled rule without changes sends only the base fields", () => {
+  test("saving a filled rule without changes sends only the base fields", () => {
     const values = core.fill(LISTED_REWRITE);
     assert.deepEqual(core.payload(values, values), { payload: {
       id: "m_3", url_glob: "*/profile*", status: 503, ignore_query: false, method: "GET", host: "api.example.com", note: "edit the profile", delay_s: 1.5,
@@ -457,7 +457,7 @@ const FIXTURES = {
   "an old-style rule with nothing new": { url_glob: "https://api.test/items", ignore_query: true, status: 500, headers: { "Content-Type": "text/plain" }, body: "x" },
 };
 
-describe("round trip through the real tools process (MR-14-S02, RISK-005)", () => {
+describe("round trip through the real tools process", () => {
   test("Edit then Save without changes stores the same rule, secrets kept", async (t) => {
     const tools = await toolsProcess(t);
     for (const [name, fixture] of Object.entries(FIXTURES)) {

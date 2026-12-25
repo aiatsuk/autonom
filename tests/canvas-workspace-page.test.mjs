@@ -1,7 +1,7 @@
-// Unit tests of the Canvas workspace page module (contract section 4 of run canvas-multi-device):
-// the pure functions, the markup roles and labels, and the page script run in node:vm against a
-// small fake DOM built from the real markup and a fake server that implements the /api contract
-// of section 3.6. No browser, Canvas, device or network is involved, and nothing is written to disk.
+// Unit tests of the Canvas workspace page module: the pure functions, the markup roles and
+// labels, and the page script run in node:vm against a small fake DOM built from the real markup
+// and a fake server that implements the /api routes. No browser, Canvas, device or network is
+// involved, and nothing is written to disk.
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import { Script, createContext } from "node:vm";
@@ -259,7 +259,7 @@ function fakeTimers() {
   };
 }
 
-// --- a fake Canvas server implementing the /api contract (section 3.6) ------------------------
+// --- a fake Canvas server implementing the /api routes ----------------------------------------
 
 const ANDROID = "android~emulator-5580";
 const IOS = "ios~CCCCCCCC-1111-2222-3333-DDDDDDDDDDDD";
@@ -390,7 +390,7 @@ class FakeCanvas {
       this.devices.set(id, device);
       return { status: 201, body: { ok: true, device, attached: true } };
     }
-    // Contract 3.6: move, detach and reconnect live under /api/devices/<id>/; only control is a device route.
+    // Move, detach and reconnect live under /api/devices/<id>/; only control is a device route.
     if ((match = /^\/api\/devices\/([^/]+)\/(move|detach|reconnect)$/.exec(path) || /^\/d\/([^/]+)\/(control)$/.exec(path)) && method === "POST") {
       const id = decodeURIComponent(match[1]);
       const device = this.devices.get(id);
@@ -1044,7 +1044,7 @@ describe("tiles", () => {
     assert.equal(page.tile(0).querySelector(".picker-title").textContent, "Add a device", "the slot is empty after detach");
   });
 
-  test("autonom:state saying the Simulator is shut down shows on the tile until it boots (CU-04-S02)", async () => {
+  test("autonom:state saying the Simulator is shut down shows on the tile until it boots", async () => {
     const page = await started({ server: twoTabServer() });
     const [, second] = page.iframes();
     const alertOf = () => page.tile(1).querySelector(".tile-alert");
@@ -1394,7 +1394,7 @@ test("Workspace settings and Inspector stay synchronized with embedded panel clo
   assert.equal(settings.getAttribute("aria-pressed"),"false");
 });
 
-// --- Setup link on the empty workspace (QW-08) -------------------------------------------------
+// --- Setup link on the empty workspace ---------------------------------------------------------
 
 const ADB_MISSING = { name: "adb", found: false, path: null, version: null, ok: false, group: "android", needed_for: "every Android device action",
   error: "adb not found on PATH", hint: "Install Android platform-tools, or pass --adb /path/to/adb. Run 'autonom doctor'.",
@@ -1426,7 +1426,7 @@ describe("Set up on the empty workspace", () => {
     assert.match(workspaceStyles(), /\.setup-command\{/);
   });
 
-  test("no device and adb missing: Set up is visible and opens the checklist (QW-08-S01)", async () => {
+  test("no device and adb missing: Set up is visible and opens the checklist", async () => {
     const page = await started({ server: healthServer([ADB_MISSING, SIMCTL_OFF, FFMPEG_MISSING]) });
     assert.equal(page.$("ws-empty").hidden, false);
     assert.equal(page.$("ws-setup-prompt").hidden, false);

@@ -70,7 +70,7 @@ class NamingTests(unittest.TestCase):
             self.assertEqual(shot.next_index(directory), 8)
 
     def test_jpeg_shots_count_in_the_sequence(self) -> None:
-        """An agent JPEG and a PNG never get the same number (AS-03)."""
+        """An agent JPEG and a PNG never get the same number."""
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             (directory / "0001_101010_first.png").write_bytes(b"")
@@ -109,7 +109,7 @@ class PngSizeTests(unittest.TestCase):
 
 
 class JpegSizeTests(unittest.TestCase):
-    """RISK-013: an agent JPEG's size comes from its start-of-frame segment."""
+    """An agent JPEG's size comes from its start-of-frame segment."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

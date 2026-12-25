@@ -71,7 +71,7 @@ class CopyBodyTests(unittest.TestCase):
 
 
 class AddonBoundaryTests(unittest.TestCase):
-    """CAP-NET-002 / RISK-007 — the addon runs in mitmproxy's own interpreter."""
+    """The addon runs in mitmproxy's own interpreter."""
 
     def test_addon_imports_nothing_from_the_repository(self) -> None:
         tree = ast.parse((ROOT / "scripts/autonom_lib/network/mitm_addon.py").read_text("utf-8"))
@@ -104,7 +104,7 @@ class AddonBoundaryTests(unittest.TestCase):
 
 
 class RedactionTests(unittest.TestCase):
-    """CAP-NET-004 / INV-03 — credentials never reach disk."""
+    """Credentials never reach disk."""
 
     def test_sensitive_headers_are_masked_but_named(self) -> None:
         headers = redact.redact_headers({"Authorization": "Bearer x", "Content-Type": "json"})
@@ -131,7 +131,7 @@ class RedactionTests(unittest.TestCase):
 
 
 class ProxyBindTests(unittest.TestCase):
-    """CAP-NET-001-S02 / INV-05 / RISK-008 — loopback only, no way to widen it."""
+    """Loopback only, no way to widen it."""
 
     def test_argv_always_binds_loopback(self) -> None:
         argv = proxy.build_argv("mitmdump", port=8080, directory=Path("/tmp/n"),
@@ -140,7 +140,7 @@ class ProxyBindTests(unittest.TestCase):
         self.assertEqual(argv[argv.index("--listen-host") + 1], "127.0.0.1")
 
     def test_argv_connects_upstream_lazily(self) -> None:
-        """A.1 — the proxy, not a hand-written config.yaml, sets the strategy."""
+        """The proxy, not a hand-written config.yaml, sets the strategy."""
         argv = proxy.build_argv("mitmdump", port=8080, directory=Path("/tmp/n"),
                                 confdir=Path("/tmp/n/ca"), capture_bodies=False)
         index = argv.index("connection_strategy=lazy")
@@ -154,7 +154,7 @@ class ProxyBindTests(unittest.TestCase):
                 self.assertNotIn("0.0.0.0", path.read_text("utf-8"))
 
     def test_host_network_tools_are_never_invoked(self) -> None:
-        """N-13 — changing macOS network services is out of bounds."""
+        """Changing macOS network services is out of bounds."""
         for path in ROOT.rglob("scripts/**/*.py"):
             text = path.read_text("utf-8")
             for forbidden in ("networksetup", "scutil"):
@@ -175,16 +175,14 @@ class ProxyBindTests(unittest.TestCase):
 
 
 class CaContainmentTests(unittest.TestCase):
-    """CAP-ATTACH-003 / TEST-508 — the CA private key must never enter artifacts.
+    """The CA private key must never enter artifacts.
 
-    This test was planned but not written in the first pass, and the violation it
-    would have caught shipped: mitmproxy's confdir was placed inside
-    `<artifacts_dir>`, so `mitmproxy-ca.pem` — which carries the private key —
-    landed in the session directory.
+    mitmproxy's confdir holds `mitmproxy-ca.pem`, which carries the private key,
+    so the confdir must stay outside `<artifacts_dir>`.
 
     Every test here redirects `AUTONOM_HOME` at setUp. Without that isolation the
     fixtures below would write fake PEM material into the operator's real CA store
-    and break the next real proxy start — which is exactly what happened once.
+    and break the next real proxy start.
     """
 
     KEY_MARKERS = (b"PRIVATE KEY", b"BEGIN RSA", b"BEGIN EC PARAMETERS")
@@ -281,7 +279,7 @@ class _FakeTty(io.StringIO):
 
 
 class ConsentTests(EnvSandboxMixin, unittest.TestCase):
-    """CAP-ATTACH-001 / INV-04 — no bypass, no caching, refusal before any action."""
+    """No bypass, no caching, refusal before any action."""
 
     OPERATION = consent.Operation("device_proxy", "android:emulator-5554", "change the proxy",
                                   ("--i-understand-mitm",))
@@ -341,7 +339,7 @@ class ConsentTests(EnvSandboxMixin, unittest.TestCase):
 
 
 class AndroidAttachTests(EnvSandboxMixin, unittest.TestCase):
-    """CAP-ATTACH-002 / INV-07 — restore the prior value, never a hard-coded one."""
+    """Restore the prior value, never a hard-coded one."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -389,7 +387,7 @@ class AndroidAttachTests(EnvSandboxMixin, unittest.TestCase):
 
 
 class MockRuleTests(unittest.TestCase):
-    """CAP-MOCK-001..006 — the persistent registry and its CRUD."""
+    """The persistent registry and its CRUD."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -511,7 +509,7 @@ class MockRuleTests(unittest.TestCase):
 
 
 class BodyFileContentTypeTests(unittest.TestCase):
-    """A.5 — `--body-file` without a Content-Type header: type from the extension."""
+    """`--body-file` without a Content-Type header: type from the extension."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -970,7 +968,7 @@ class MockLoudnessTests(unittest.TestCase):
 
 
 class MatchingTests(unittest.TestCase):
-    """CAP-MOCK-003 — first enabled rule wins; narrowing actually narrows."""
+    """First enabled rule wins; narrowing actually narrows."""
 
     RULES = [
         {"id": "m_1", "enabled": False,
@@ -1002,7 +1000,7 @@ class MatchingTests(unittest.TestCase):
 
 
 class StoreTests(unittest.TestCase):
-    """CAP-NET-003 / CAP-NET-005 — filtering, caps, and honest truncation."""
+    """Filtering, caps, and honest truncation."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -1051,7 +1049,7 @@ class StoreTests(unittest.TestCase):
                 handle.write(line + "\n")
 
     def test_lines_that_are_not_objects_are_skipped_and_counted(self) -> None:
-        """B.7 — `[]`, `"x"`, `3`, `null` are JSON but not flow records."""
+        """`[]`, `"x"`, `3`, `null` are JSON but not flow records."""
         before, _ = store.read_all(self.record)
         self._append_lines("[]", '"text"', "3", "null", "true", '[{"id": "f_8888"}]',
                            '{"id": "f_9000", "method": "GET", "path": "/ok"}')
@@ -1184,8 +1182,8 @@ class StoreTests(unittest.TestCase):
 
 
 class RequestsFollowHostileLinesTests(unittest.TestCase):
-    """B.7: ``network requests follow`` skips lines that are not flow records
-    (and lines the scrubber refuses), counts them on the eof line, and never
+    """``network requests follow`` skips lines that are not flow records (and
+    lines the scrubber refuses), counts them on the eof line, and never
     prints a traceback."""
 
     def setUp(self) -> None:
@@ -1287,7 +1285,7 @@ class RequestsFollowHostileLinesTests(unittest.TestCase):
 
 
 class HarTests(unittest.TestCase):
-    """CAP-NET-006 — a HAR a standard viewer opens, honest about its fidelity."""
+    """A HAR a standard viewer opens, honest about its fidelity."""
 
     def setUp(self) -> None:
         self.flows = [json.loads(line) for line in FLOWS.read_text("utf-8").splitlines() if line]

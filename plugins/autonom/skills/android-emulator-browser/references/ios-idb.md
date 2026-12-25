@@ -46,9 +46,11 @@ rate of both. A tab that joins later starts at the cached last key frame.
   after 0.5 s doubling to 5 s. The same holds for a forced Stop and Start whose
   Stop cannot be written or is not answered within 2 s: no Start goes to that
   companion, so two encoders never run.
-- The stream stops 15 s after the last page leaves, and stopping the Canvas
-  ends the companion. A Canvas killed with SIGKILL cannot end it:
-  `pgrep -fl "idb_companion --udid"` shows one left behind, to be ended by
+- The stream stops 15 s after the last page leaves. Stopping the Canvas
+  detaches from the iOS device daemon, which ends its companion after 5 idle
+  minutes. A companion of the Canvas's own (`/status` `idb.companion_source`
+  `private`) is ended with the Canvas; after a SIGKILL
+  `pgrep -fl "idb_companion --udid"` may show one left behind, to be ended by
   hand.
 
 ## Restart and rotation come from events

@@ -1,5 +1,5 @@
 """iOS backend hardening: HID failures, the AXe route, the remote companion,
-the single-fire retry, and the bounded log stream (IOS-002..IOS-005, IOS-007).
+the single-fire retry, and the bounded log stream.
 
 Everything runs against the fakes in ``tests/fakes``. The CLI subprocesses
 get a PATH that holds only a ``python3`` link, the fakes this test chose, and
@@ -196,7 +196,7 @@ def ios_idb_verb(argv: list[str]) -> list[str]:
 
 
 class HidFrameworkMissingTests(IosBackendBase):
-    """IOS-002 — the Xcode 27 SimulatorKit failure has its own code."""
+    """The Xcode 27 SimulatorKit failure has its own code."""
 
     def test_tap_surfaces_ios_hid_framework_missing(self) -> None:
         self.set_state(idb_fail={"ui tap": [1, SIMULATORKIT_STDERR]})
@@ -224,7 +224,7 @@ class HidFrameworkMissingTests(IosBackendBase):
 
 
 class AxeBackendTests(IosBackendBase):
-    """IOS-003 — HID through AXe; the tree stays on idb."""
+    """HID through AXe; the tree stays on idb."""
 
     def test_auto_routes_a_broken_idb_tap_through_axe(self) -> None:
         self.put_axe_on_path()
@@ -351,7 +351,7 @@ class AxeLibraryTests(EnvSandboxMixin, unittest.TestCase):
 
 
 class RemoteCompanionTests(IosBackendBase):
-    """IOS-004 — a configured companion reaches every idb invocation."""
+    """A configured companion reaches every idb invocation."""
 
     def test_env_endpoint_is_passed_to_every_idb_call(self) -> None:
         self.set_state()
@@ -387,7 +387,7 @@ class RemoteCompanionTests(IosBackendBase):
 
 
 class SingleFireRetryTests(IosBackendBase):
-    """IOS-005 — the stale-companion retry never repeats an action."""
+    """The stale-companion retry never repeats an action."""
 
     RESET = "Failed to connect to companion: Connection reset by peer"
     REFUSED = ("Failed to connect to companion at address DomainSocketAddress(...): "
@@ -410,8 +410,8 @@ class SingleFireRetryTests(IosBackendBase):
         self.assertNotIn(["list-targets"], [verb[:1] for verb in self.idb_verbs()])
 
     def test_refused_with_nothing_to_prune_is_still_retried_once(self) -> None:
-        # AL-04: a refused connection reached nothing, so the single retry
-        # happens whether or not the prune dropped an entry (it used to need one).
+        # a refused connection reached nothing, so the single retry happens
+        # whether or not the prune dropped an entry (it used to need one).
         self.state_file([{"udid": UDID, "pid": os.getpid(), "is_local": True}])
         self.set_state(idb_fail={"ui text": [1, self.REFUSED]})
         code, payload = self.ios("ui", "type", "hello")
@@ -484,7 +484,7 @@ class CompanionOutputTests(unittest.TestCase):
 
 
 class BoundedLogStreamTests(EnvSandboxMixin, unittest.TestCase):
-    """IOS-007 — the iOS log stream is filtered and capped on disk."""
+    """The iOS log stream is filtered and capped on disk."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -597,7 +597,7 @@ class BoundedLogStreamTests(EnvSandboxMixin, unittest.TestCase):
 
 
 class UninstallResultTests(unittest.TestCase):
-    """CLI-003 support — a failed uninstall is reported, not swallowed."""
+    """A failed uninstall is reported, not swallowed."""
 
     def failing_xcrun(self) -> str:
         tmp = tempfile.TemporaryDirectory()

@@ -1,9 +1,9 @@
-"""Accessibility rule: nodes that look interactive count as controls (fu-010).
+"""Accessibility rule: nodes that look interactive count as controls.
 
 A node is a control when it is clickable, long-clickable or checkable, or when
 its class or role is a button, link, switch, checkbox, radio, slider or text
 field (Android class names, iOS ``XCUIElementType…`` and ``AX…`` names), or it
-has an action trait. Also the ticket-pretest skill notes of this run: the iOS
+has an action trait. Also the notes of the ticket-pretest skill: the iOS
 log stream, the app language by launch arguments, the Android clipboard recipe
 and the race count. Pure functions and file reads only; no device.
 """

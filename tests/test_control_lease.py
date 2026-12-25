@@ -1,4 +1,4 @@
-"""The host-wide control lease store (contract section 2).
+"""The host-wide control lease store.
 
 Every case of `tests/fixtures/control_cases.json` (shared with the Node
 Canvas suite) runs through `control.admission` and `control.lease_path`; the
@@ -615,8 +615,8 @@ class InvocationTests(_Home):
 
 
 class HardeningTests(_Home):
-    """Review round 1: identifier anchoring, fail-closed reads, platform
-    aliasing and oversized generations."""
+    """Identifier anchoring, fail-closed reads, platform aliasing and
+    oversized generations."""
 
     def test_ids_with_a_trailing_newline_are_refused(self) -> None:
         for holder in ("agent:x\n", "agent:x\r\n", "\nagent:x"):
@@ -744,8 +744,8 @@ class HardeningTests(_Home):
 
 
 class ReviewRoundTwoTests(_Home):
-    """Review round 2: deeply nested damaged content, a damaged file naming
-    MAX_GENERATION, and release/renew with an unsearchable control directory."""
+    """Deeply nested damaged content, a damaged file naming MAX_GENERATION, and
+    release/renew with an unsearchable control directory."""
 
     def test_deeply_nested_damaged_file_is_no_lease(self) -> None:
         control.control_dir()

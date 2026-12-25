@@ -1,4 +1,4 @@
-"""Checks (tp-007): what the pre-test verifies, one at a time.
+"""Checks: what the pre-test verifies, one at a time.
 
 ``checks.ndjson`` is append-only, written under the pre-test lock::
 
@@ -14,14 +14,14 @@ Every line also carries ``ts`` (ISO UTC, milliseconds) and ``journal_seq``
 matched against the journal, logs and captured traffic later. ``fold``
 turns the events into one state per check, in add order.
 
-``amend`` (A.9) corrects the verdict of an ended check of the active
-pre-test: it appends an ``amended`` event and the folded state carries the
-latest verdict, its note and the list of ``amendments``, so the summary and
-the pack use the latest verdict. A check of a race kit case
-(``RACE_CASES``: the double tap) passes only with an observed request count
-(``observed_count``, A.12 / RISK-038), when the caller asks for that rule
-(``pretest check end`` and ``check amend`` do). The count is stored on the
-check and, so the summary shows it, leads the folded ``note``.
+``amend`` corrects the verdict of an ended check of the active pre-test: it
+appends an ``amended`` event and the folded state carries the latest
+verdict, its note and the list of ``amendments``, so the summary and the
+pack use the latest verdict. A check of a race kit case (``RACE_CASES``:
+the double tap) passes only with an observed request count
+(``observed_count``), when the caller asks for that rule (``pretest check
+end`` and ``check amend`` do). The count is stored on the check and, so
+the summary shows it, leads the folded ``note``.
 """
 from __future__ import annotations
 
@@ -237,10 +237,9 @@ def _find(states: list[dict[str, Any]], check_id: str) -> dict[str, Any]:
 # events (``store.attribution``), and the next ``begin``/``end`` puts the
 # pointer right before deciding anything. Retrying an interrupted ``begin`` is
 # idempotent: ``begin`` of the check that is already open returns its state
-# instead of refusing (contract 8.2). ``end`` is not: ``end`` of a check that
-# is not open (already ended, or never begun) always refuses with
-# ``no_open_check``, whatever the verdict, so a retried ``end`` never silently
-# drops its note (fix round 3, item 12).
+# instead of refusing. ``end`` is not: ``end`` of a check that is not open
+# (already ended, or never begun) always refuses with ``no_open_check``,
+# whatever the verdict, so a retried ``end`` never silently drops its note.
 
 
 def _repair_pointer(session: dict[str, Any], record: dict[str, Any],
@@ -258,7 +257,7 @@ def _repair_pointer(session: dict[str, Any], record: dict[str, Any],
 def _text(value: str | None, limit: int) -> str | None:
     if value is None:
         return None
-    # Mask first, then cut (contract 8.2): a cut never splits the marker.
+    # Mask first, then cut: a cut never splits the marker.
     return store.clip(value, limit) or None
 
 
@@ -349,7 +348,7 @@ def _check_count(observed_count: Any) -> None:
 
 
 def _race_rule(state: dict[str, Any], verdict: str, observed_count: int | None) -> None:
-    """A pass of a race kit case needs the observed request count (A.12)."""
+    """A pass of a race kit case needs the observed request count."""
     if verdict != "pass" or state.get("case") not in RACE_CASES or observed_count is not None:
         return
     raise errors.AutonomError(
@@ -376,7 +375,7 @@ def end(session: dict[str, Any], record: dict[str, Any], check_id: str, *,
         _repair_pointer(session, current, states)
         if state["state"] != "open":
             # An ended check is never ended again, whatever the verdict: a
-            # silent ok would drop the new note (fix round 3, item 12).
+            # silent ok would drop the new note.
             opened = next((item["check_id"] for item in states if item["state"] == "open"),
                           None)
             if state["state"] == "ended":
@@ -406,7 +405,7 @@ def end(session: dict[str, Any], record: dict[str, Any], check_id: str, *,
 
 def amend(session: dict[str, Any], record: dict[str, Any], check_id: str, *,
           verdict: str, note: str, observed_count: int | None = None) -> dict[str, Any]:
-    """Correct the verdict of an ended check of the active pre-test (A.9).
+    """Correct the verdict of an ended check of the active pre-test.
 
     Appends ``{"event": "amended", "old_verdict", "new_verdict", "note",
     "at"}`` (and ``observed_count`` when given); the fold then carries the new

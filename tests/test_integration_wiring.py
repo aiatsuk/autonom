@@ -1,15 +1,15 @@
-"""Cross-module wiring found in the hardening reviews, proven against fakes.
+"""Cross-module wiring, proven against fakes.
 
-- SEC-005: a run manifest names the bytes it executed (``flow_sha256`` and
-  every runFlow child's ``subflow_sha256``), and Teach approval counts by
-  them — an mtime-preserving edit no longer passes as a replay;
-- TOUR-003 / IOS-003: the tour's iOS preflight counts AXe as HID-ready and
+- a run manifest names the bytes it executed (``flow_sha256`` and every runFlow
+  child's ``subflow_sha256``), and Teach approval counts by them — an
+  mtime-preserving edit no longer passes as a replay;
+- the tour's iOS preflight counts AXe as HID-ready and
   refuses only when nothing can tap; its repair brief sees the real timeline;
-- IOS-003: long press and double tap go through the HID backend selection,
+- long press and double tap go through the HID backend selection,
   and every actuation verb names the backend it used;
-- IOS-007: the session log stream is bounded, and a generic bundle-id leaf
+- the session log stream is bounded, and a generic bundle-id leaf
   (``com.example.app``) no longer matches every process;
-- FLOW-006: directory discovery reports the yaml files it skipped;
+- directory discovery reports the yaml files it skipped;
 - doctor tests: nothing on the host's PATH or in its environment answers.
 
 Nothing here reaches a real adb, simctl, idb, idb_companion or AXe.
@@ -93,7 +93,7 @@ class _Sandbox(EnvSandboxMixin, unittest.TestCase):
         return [entry["argv"] for entry in entries if entry.get("tool") == tool]
 
 
-# --- SEC-005 -------------------------------------------------------------------
+# --- the run manifest names the bytes it ran -----------------------------------
 
 
 class ManifestHashBindingTests(_Sandbox):
@@ -214,7 +214,7 @@ class LoaderHashTests(unittest.TestCase):
             self.assertEqual([step.command for step in flow.steps], ["back"])
 
 
-# --- TOUR-003 / IOS-003 ----------------------------------------------------------
+# --- the tour preflight and the HID backend --------------------------------------
 
 
 READY_IDB = {"state": "ready", "version": "1.1.7", "hid": {"ready": True}}
@@ -303,7 +303,7 @@ class TourRepairTimelineTests(_Sandbox):
         self.assertNotIn("--until-step 2", commands)
 
 
-# --- IOS-003: actuation through the HID selection ------------------------------------
+# --- actuation through the HID selection ---------------------------------------------
 
 
 class ActuationBackendTests(_Sandbox):
@@ -336,7 +336,7 @@ class ActuationBackendTests(_Sandbox):
         self.assertEqual(ui.tap(android, 1, 2, screen=(1080, 1920)), "adb")
 
 
-# --- IOS-007 -----------------------------------------------------------------------------
+# --- the session log stream --------------------------------------------------------------
 
 
 class LogStreamTests(_Sandbox):
@@ -385,7 +385,7 @@ class LogStreamTests(_Sandbox):
         self.assertIn("mine", entries[0]["line"])
 
 
-# --- FLOW-006 --------------------------------------------------------------------------
+# --- flow discovery --------------------------------------------------------------------
 
 
 class DiscoverySkippedTests(unittest.TestCase):

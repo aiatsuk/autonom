@@ -20,8 +20,7 @@ Between processes (CLI agents, flows, other Canvases) each device has one
 before. The lease exists so a person's touches and an agent's commands do not
 fight over the same screen.
 
-- **Shared** (nobody holds the lease): the page reads "Shared" and input is
-  on. A person's **first input takes control by itself**, with no click: a
+- **Shared** (nobody holds the lease): input is on. A person's **first input takes control by itself**, with no click: a
   touch, gesture, key, scroll, text, paste, system button, display change,
   HTTP `/tap`, `/swipe`, `/key`, `/text`, `/display`, or a Tools/Actions
   device op (permissions, location, simulate, network attach/detach/stop, app
@@ -32,15 +31,15 @@ fight over the same screen.
     running flow ends `interrupted`).
   - Input that arrives while the grant is pending waits for it in order (at
     most 2 s, then it is refused `control_not_held`).
-- **You have control**: the button reads **Release**, or **Hand back** after a
-  Take over. The Canvas renews the lease (30 s lifetime) while a person's page
-  is connected or sent input in the last 30 s.
-- **Someone else has control** (an agent or another Canvas): "Agent '<label>'
-  has control"; input is off and a click shows "Take over to use the screen".
-  An input does not take a live lease from someone; **Take over**
-  (`{"mode":"takeover"}` from a person) does, and the page names who was
-  replaced.
-- **Hand back** (`{"mode":"release"}` from a person while holding) frees the
+- **A person holds it**: the Canvas renews the lease (30 s lifetime) while a
+  person's page is connected or sent input in the last 30 s.
+- **Someone else has control** (an agent or another Canvas): input is off and a
+  click says that another client has control. An input does not take a live
+  lease from someone. The page has no control buttons; to take the device a
+  person runs `autonom control acquire --holder human:me --kind human --takeover`,
+  then `autonom control release --holder human:me` for that target, and touches the
+  Canvas. A client of the Canvas can send `{"mode":"takeover"}` instead.
+- **Release** (`{"mode":"release"}` from a person while holding) frees the
   device. It does not restart an interrupted agent run; the agent re-runs or
   continues once `control status` shows the device free.
 - **Idle release**: after `--control-idle SECONDS` without human input
@@ -59,7 +58,7 @@ input stamped before a lease change is dropped with
 `idle_s`) and `session_stopped`. HTTP input answers keep their body. Inside
 one Canvas the lease is shared by all its origins: an automatic grant does not
 change the local owner, so an agent client of the same Canvas keeps working
-until a person presses Take over.
+until a person sends `takeover`.
 
 In a workspace Canvas every device passes the id of the session it started or
 reused to its action bridge, tools process and log feed. When that session is
@@ -89,7 +88,7 @@ idb).
 | text | text entry | `text_len`, and `text` unless `sensitive` |
 | paste | paste | `text_len` only |
 | system | button | `op` |
-| control | a `control` message on `/ws/control` (pause, resume, Take over, Hand back), a lost lease, an idle release (not the automatic grant) | `mode` (`pause`, `resume`, `takeover`, `release`, `lost`, `idle`), `owner` |
+| control | a `control` message on `/ws/control` (pause, resume, takeover, release), a lost lease, an idle release (not the automatic grant) | `mode` (`pause`, `resume`, `takeover`, `release`, `lost`, `idle`), `owner` |
 
 - The HTTP route `POST /control` (and `/d/<id>/control`) changes control the
   same way but journals nothing: its record is the Canvas command log and the

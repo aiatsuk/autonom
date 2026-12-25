@@ -1,4 +1,4 @@
-"""Flow v1 steps given inline instead of in a file: `autonom ui do` (AL-12).
+"""Flow v1 steps given inline instead of in a file: `autonom ui do`.
 
 An agent that knows the next steps sends them in one call instead of one CLI
 call per tap. The steps come on stdin in one of two forms:
@@ -15,7 +15,7 @@ so the commands, their arguments, exact selectors, polling assertions and
 single-fire mutations are those of `flow run`. One short form is added in
 both syntaxes: the selector fields of a command that takes a ``selector``
 may be written directly under the command (``{"tapOn": {"visibleText":
-"General"}}``, the form of the AL-12 example and of Maestro); they are moved
+"General"}}``, as in Maestro); they are moved
 under ``selector:`` before the step is built, so they mean exactly what
 they mean there (``match: exact`` unless the step says otherwise). JSON
 values keep their JSON type: a string is a quoted scalar (``"true"`` is

@@ -8,7 +8,7 @@ Layering:
     canonical.py  shorthand expansion + deterministic emitter (flow fmt)
 
 The parser/schema/validator/canonical layers never import device backends;
-the executor (a later slice) consumes the typed model and never parses text.
+the executor consumes the typed model and never parses text.
 """
 from __future__ import annotations
 

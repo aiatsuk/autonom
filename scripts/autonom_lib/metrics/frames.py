@@ -1,4 +1,4 @@
-"""Frame statistics: Android gfxinfo and Flutter timing files (§2.5).
+"""Frame statistics: Android gfxinfo and Flutter timing files.
 
 Android parsing is best-effort by design — gfxinfo's shape varies by API
 level, so the raw text is always the artifact and the summary only claims

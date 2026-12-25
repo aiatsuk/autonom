@@ -1,4 +1,4 @@
-"""Persistent mock registry + CRUD (CAP-MOCK-001..006).
+"""Persistent mock registry + CRUD.
 
 Rules live in a **machine-level registry**, not inside a session:
 
@@ -455,7 +455,7 @@ def url_to_match(url: str) -> dict[str, Any]:
     return {"url_glob": base, "method": None, "host": host, "ignore_query": True}
 
 
-# --- request conditions and rewrite edits (MR-01..MR-11) ----------------------
+# --- request conditions and rewrite edits -------------------------------------
 
 MODES = ("respond", "rewrite")
 # Per kind: at most this many conditions (or edits), each value at most this long.
@@ -514,7 +514,7 @@ def _check_header_name(name: Any, flag: str) -> str:
 
 
 def validate_json_path(path: Any, flag: str) -> str:
-    """A dotted path such as `user.id` or `items.0.id` (DEC-004)."""
+    """A dotted path such as `user.id` or `items.0.id`."""
     if not isinstance(path, str) or not path:
         raise _invalid(f"{flag} has an empty JSON path",
                        f"Pass {flag} with a dotted path such as user.id or items.0.id.")
@@ -640,7 +640,7 @@ def _text_list(items: Any, flag: str, *, what: str) -> list[str]:
 
 def validate_conditions(*, query: Any = None, request_headers: Any = None,
                         body_contains: Any = None, body_json: Any = None) -> dict[str, Any]:
-    """Checked request conditions (MR-05); a None entry means "not given".
+    """Checked request conditions; a None entry means "not given".
 
     Entries may be structured (`{"name", "value"}`, `{"path", "value"}`) or
     the flag text (`page=2`, `X-Client: ios*`, `user.role=admin`).
@@ -691,7 +691,7 @@ def validate_rewrite(*, remove_headers: Any = None, json_set: Any = None,
 
 def _check_rule_shape(mode: str, edits: dict[str, list[Any]], *, whole_body: bool,
                       hang: bool, edits_given: bool) -> None:
-    """The combinations a rule may not have (MR-07, MR-09, MR-11)."""
+    """The combinations a rule may not have."""
     named = [_EDIT_FLAGS[key] for key in EDIT_KEYS if edits.get(key)]
     body_named = [_EDIT_FLAGS[key] for key in BODY_EDIT_KEYS if edits.get(key)]
     if mode == "respond" and named:
@@ -787,7 +787,7 @@ def _sensitive_path(path: Any) -> bool:
 
 
 def mask_rule(rule: dict[str, Any]) -> dict[str, Any]:
-    """A copy safe to print: secret condition, header and JSON-set values masked (MR-12).
+    """A copy safe to print: secret condition, header and JSON-set values masked.
 
     Masked: request-header conditions on sensitive headers (Authorization,
     Cookie, API keys), response headers with those names (a rewrite rule's

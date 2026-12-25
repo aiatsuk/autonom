@@ -1,4 +1,4 @@
-"""Regression drafts, reproducibility and reruns (tp-020..tp-022).
+"""Regression drafts, reproducibility and reruns.
 
 ``flow_draft(session, record_or_pack, finding_id, out=None)`` compiles the
 journal range of the finding's check (``seq_from``..``seq_to``) with the
@@ -57,12 +57,12 @@ check and shows ``before``/``after``), begun and ended with the run's verdict
 (passed→pass, failed→fail, broken→blocked, all skipped→inconclusive). A replay
 that passes a race kit case (``checks.RACE_CASES``: the double tap) ends
 ``inconclusive`` instead, with a note naming ``--observed-count``: a replay
-does not count the requests, and a race case passes only with a count
-(DEC-004 / RISK-038); amend the check with the count to make it a pass. Without
-``--check`` every parent check with a flow is chosen. A chosen check without
-a flow, or a pack with no runnable check, is ``draft_unavailable`` and
-nothing is created. The child stays active so findings can be added; pack it
-with ``autonom pretest pack``. The parent pack is only read, never written.
+does not count the requests, and a race case passes only with a count; amend
+the check with the count to make it a pass. Without ``--check`` every parent
+check with a flow is chosen. A chosen check without a flow, or a pack with no
+runnable check, is ``draft_unavailable`` and nothing is created. The child
+stays active so findings can be added; pack it with ``autonom pretest pack``.
+The parent pack is only read, never written.
 
 Flow steps run by ``repro`` and ``rerun`` count against the pre-test budget
 like any flow step; the verbs themselves do not.
@@ -97,7 +97,7 @@ DRAFT_TAG = "draft"
 MIN_TIMES = 1
 MAX_TIMES = 10
 SLUG_LIMIT = 48
-# flow run status -> check verdict (tp-008, the same mapping `pretest flows` uses)
+# flow run status -> check verdict (the same mapping `pretest flows` uses)
 VERDICTS = {"passed": "pass", "failed": "fail", "broken": "blocked",
             "skipped": "inconclusive"}
 # Steps the compiler emits that act on the device or the app. A draft holding
@@ -543,7 +543,7 @@ def check_times(times: Any) -> int:
 
 
 def stability(reproduced: int, times: int) -> str:
-    """tp-021 over the N runs asked for: stable k=N, intermittent 0<k<N,
+    """The verdict over the N runs asked for: stable k=N, intermittent 0<k<N,
     not_reproduced k=0."""
     if reproduced == 0:
         return "not_reproduced"
@@ -587,8 +587,8 @@ def repro(session: dict[str, Any] | None, finding_id: str, *, times: int, target
         run = _run_once(target, session, config, Path(draft))
         runs.append(run)
         if not _conclusive(run):
-            # k/N needs a verdict from every one of the N runs (tp-021); a spent
-            # budget, a dead backend or a broken draft cannot give one
+            # k/N needs a verdict from every one of the N runs; a spent budget,
+            # a dead backend or a broken draft cannot give one
             break
     shown = [{key: run[key] for key in ("run_id", "status", "failure")} for run in runs]
     if len(runs) < times or not all(_conclusive(run) for run in runs):
@@ -681,7 +681,7 @@ def plan_rerun(pack: str | Path, check_ids: Iterable[str] = ()) -> dict[str, Any
 
 
 def race_note(check_id: str, case: str) -> str:
-    """Why a replayed race case is not a pass (DEC-004 / RISK-038)."""
+    """Why a replayed race case is not a pass."""
     return (f"the replay passed, but the {case} case passes only with an observed request "
             "count: count the requests ('autonom network requests') and run 'autonom "
             f"pretest check amend {check_id} --verdict pass --observed-count N --note ...'")

@@ -1,11 +1,11 @@
-"""Pre-test summaries (tp-014): ``summary.json`` and the paste-ready ``summary.md``.
+"""Pre-test summaries: ``summary.json`` and the paste-ready ``summary.md``.
 
-``build_summary`` assembles ``autonom.pretest-summary/v1`` (contract section 3)
-from the folded checks and findings, the health report, the kit coverage, the
-ticket verdict, the timing and the pack ``layout`` (which evidence ended up
-where in the pack). It writes nothing and reads no file; ``pack.build`` calls
-it and writes the result. ``validate_summary`` is the hand-written validator
-for ``schemas/pretest-summary-v1.schema.json``.
+``build_summary`` assembles ``autonom.pretest-summary/v1`` from the folded
+checks and findings, the health report, the kit coverage, the ticket verdict,
+the timing and the pack ``layout`` (which evidence ended up where in the pack).
+It writes nothing and reads no file; ``pack.build`` calls it and writes the
+result. ``validate_summary`` is the hand-written validator for
+``schemas/pretest-summary-v1.schema.json``.
 
 ``layout`` keys, all optional:
 
@@ -25,18 +25,17 @@ for ``schemas/pretest-summary-v1.schema.json``.
 - ``parent_checks``     — the parent pack's checks (a more-checks or rerun child);
 - ``actions``           — device actions counted against the budget.
 
-``render_markdown`` turns a summary into Markdown with the same facts. It
-names evidence by pack-relative path only, marks mocked screenshots
-" (mocked data)", lists each check's captured requests compactly (at most
-``MD_REQUESTS`` per check) and gives every not covered, blocked or open
-check with its note (or why it has none). In free text (a note, a repro step
-argument, a mock rule) every occurrence of a known machine root becomes
-``<host-path>`` (``strip_host_paths``, contract section 13.1: ``$HOME``, the
-temporary directory, ``AUTONOM_HOME``, the session, the pack, the record's
-repository and flows directory, the current user's home); nothing else is
-rewritten, so app routes such as ``/home`` or ``/media/42`` stay. Host-path
-fields of the record (parent pack, draft flow) are shown by their last name
-only.
+``render_markdown`` turns a summary into Markdown with the same facts. It names
+evidence by pack-relative path only, marks mocked screenshots " (mocked data)",
+lists each check's captured requests compactly (at most ``MD_REQUESTS`` per
+check) and gives every not covered, blocked or open check with its note (or why
+it has none). In free text (a note, a repro step argument, a mock rule) every
+occurrence of a known machine root becomes ``<host-path>``
+(``strip_host_paths``: ``$HOME``, the temporary directory, ``AUTONOM_HOME``,
+the session, the pack, the record's repository and flows directory, the current
+user's home); nothing else is rewritten, so app routes such as ``/home`` or
+``/media/42`` stay. Host-path fields of the record (parent pack, draft flow)
+are shown by their last name only.
 """
 from __future__ import annotations
 
@@ -517,12 +516,12 @@ def _forms(value: Any) -> list[str]:
 
 
 def host_roots(extra: Any = ()) -> list[str]:
-    """The known machine roots whose paths never go into ``summary.md``
-    (contract section 13.1): ``$HOME``, ``tempfile.gettempdir()``,
-    ``AUTONOM_HOME``, the current user's home under ``/Users/<user>`` and
-    ``/home/<user>``, and ``extra`` (the session artifacts directory, the
-    pack, the record's ``repo`` and ``flows_dir``), each as written and
-    resolved (``os.path.realpath``), longest first."""
+    """The known machine roots whose paths never go into ``summary.md``:
+    ``$HOME``, ``tempfile.gettempdir()``, ``AUTONOM_HOME``, the current
+    user's home under ``/Users/<user>`` and ``/home/<user>``, and
+    ``extra`` (the session artifacts directory, the pack, the record's
+    ``repo`` and ``flows_dir``), each as written and resolved
+    (``os.path.realpath``), longest first."""
     user = _user()
     candidates: list[Any] = [os.environ.get("HOME"), _home(), tempfile.gettempdir(),
                              os.environ.get("AUTONOM_HOME")]
@@ -541,20 +540,20 @@ def strip_host_paths(text: str, roots: Any = ()) -> str:
     """Replace every occurrence of a known machine root (``host_roots``) in
     ``text``, with the rest of its path token, by ``<host-path>``.
 
-    This is substring replacement (contract sections 13.1 and 14.1): a root
-    counts wherever it occurs in a line, also glued to a flag
-    (``-L/Users/me/lib``) or inside a ``file://`` URL. Only a following
-    path-name character (a letter, digit, ``_`` or ``-``) continues the name,
-    so ``/Users/me`` does not match ``/Users/meg`` or ``/Users/me-old``; any
-    other character after the root (``.``, ``:``, ``!``, ``?``, ``=``, ``#``,
-    a quote, a bracket, a space) or the end of the text ends it and the root
-    is replaced. A ``/`` after the root continues the path, and the rest of
-    that path token is replaced with it. Nothing else is rewritten: app routes
-    (``/home``, ``/media/42``), API paths, other absolute paths and ``~``
-    paths stay as written. Sentence punctuation after a replaced path is kept,
-    and so is whatever follows a bare root (``<root>:/bin`` keeps ``:/bin``).
-    Each root is one literal followed by one possessive character class or a
-    one-character lookahead, so the work is linear in the text length."""
+    This is substring replacement: a root counts wherever it occurs in a line,
+    also glued to a flag (``-L/Users/me/lib``) or inside a ``file://`` URL.
+    Only a following path-name character (a letter, digit, ``_`` or ``-``)
+    continues the name, so ``/Users/me`` does not match ``/Users/meg`` or
+    ``/Users/me-old``; any other character after the root (``.``, ``:``,
+    ``!``, ``?``, ``=``, ``#``, a quote, a bracket, a space) or the end of the
+    text ends it and the root is replaced. A ``/`` after the root continues
+    the path, and the rest of that path token is replaced with it. Nothing
+    else is rewritten: app routes (``/home``, ``/media/42``), API paths, other
+    absolute paths and ``~`` paths stay as written. Sentence punctuation after
+    a replaced path is kept, and so is whatever follows a bare root
+    (``<root>:/bin`` keeps ``:/bin``). Each root is one literal followed by
+    one possessive character class or a one-character lookahead, so the work
+    is linear in the text length."""
 
     def keep_tail(match: re.Match[str]) -> str:
         whole = match.group(0)

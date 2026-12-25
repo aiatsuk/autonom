@@ -80,7 +80,7 @@ summary lists every run under `runs`; a single-file run carries the same
 
 A run's `status` is `passed`, `failed`, `replayed` (prefix replay, below) or
 `interrupted`. **`interrupted`** means the device's control lease refused a
-mutation: a person's first input in the Mobile Canvas, a Take over, another
+mutation: a person's first input in the Mobile Canvas, a takeover, another
 holder, or the run's own claimed lease expired (`docs/ARCHITECTURE.md`,
 Control lease). The lease is checked at the start of every mutating step and
 again immediately before every device action the executor takes (inside
@@ -163,13 +163,14 @@ refuse at pre-flight. Definitions inside `repeat` or a `when:`-guarded
 `runFlow` are not guaranteed to run and do not count outside them; cleanup
 hooks see only what `onFlowStart` defined.
 
-`requires.capabilities` is a frozen list (`ui.accessibility`, `screenshots`,
-`logs`, `network.capture`). Unknown names are a header error. The runner
-checks the resolved session before the first mutation and exits 2 with
-`flow_requirements_unmet` when a declared facility is absent — for example
-`network.capture` without an attached proxy, or `ui.accessibility` on iOS
-without idb. `flow check` still validates names only; it does not probe
-the host.
+`requires.capabilities` takes names from a frozen list (for example
+`ui.accessibility`, `screenshots`, `logs`, `network.capture`; the full list is
+under [Language surface](#language-surface)). Unknown names are a header
+error. The runner checks the resolved session before the first mutation and
+exits 2 with `flow_requirements_unmet` when a declared facility is absent —
+for example `network.capture` without an attached proxy, or
+`ui.accessibility` on iOS without idb. `flow check` still validates names
+only; it does not probe the host.
 
 ## Selectors
 
@@ -306,7 +307,7 @@ App Skill/fixture selections remain visible as external instead of being
 reported as successfully applied. The run manifest records available, selected,
 applied, verified, and used setup entries separately.
 
-## Semantics fixed by the language (run slice)
+## Semantics fixed by the language
 
 - Assertions **poll** — no hidden sleeps; the timeout is a *test failure*
   (exit 1, `failure_class: test_failure`), a dead backend is an
@@ -319,8 +320,9 @@ applied, verified, and used setup entries separately.
   failure) when none appears: on real devices a `tapOn` that opens the
   field's activity followed by an immediate `inputText` typed into nothing
   and passed. An incomplete dump while the field's screen is still coming
-  up is polled again, not an abort. iOS accessibility dumps carry no focus attribute (verified on
-  a Simulator), so there the bar is "a text field is on screen".
+  up is polled again, not an abort. iOS accessibility dumps carry no focus
+  attribute (verified on a Simulator), so there the bar is "a text field is
+  on screen".
   `requireFocus: false` opts out for a UI whose field never reports focus.
 - `launchApp` starts the app **fresh**: the launcher activity on a cleared
   task on Android (`am start -W -f 0x10008000`, i.e. `NEW_TASK |
@@ -408,7 +410,7 @@ the shape CI dashboards expect. It exits 1 when any flow failed. `--last N`
 narrows it to the latest run of each of the N flows that ran most recently
 (a flow is its header `id`, else its file): re-running one flow replaces that
 flow's earlier run instead of pushing another flow out of the window, so
-`--last 46` after a 46-flow suite plus one re-run still reports 46 flows. A run that
+`--last 10` after a 10-flow suite plus one re-run still reports 10 flows. A run that
 aborted on a definition or infrastructure error (exit 2 — an unreachable
 `--until-step`, a dead backend) is a JUnit **error**, never a green suite: its
 `<testsuite>` carries `errors="1"` and an `<error>` case built from the

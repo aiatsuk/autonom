@@ -13,7 +13,7 @@ CLI = ROOT / "scripts/autonom.py"
 FAKE_SIMCTL = ROOT / "tests/fakes/fake_simctl.py"
 FAKE_IDB = ROOT / "tests/fakes/fake_idb.py"
 # Captured from a real run: idb 1.1.7 / idb-companion 1.1.8 / Xcode 26.1.1 /
-# iOS 26.0 on iPhone 17 Pro, Settings app (TASK-2.0.1, VER-003).
+# iOS 26.0 on iPhone 17 Pro, Settings app.
 FLAT = ROOT / "tests/fixtures/idb_describe_all_sample.json"
 NESTED = ROOT / "tests/fixtures/idb_describe_all_nested.json"
 ANDROID_DUMP = ROOT / "tests/fixtures/ui_dump.xml"
@@ -25,7 +25,7 @@ UDID = "AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB"
 
 
 class CompactSchemaTests(unittest.TestCase):
-    """CAP-IOSUI-001 — iOS must fill the *same* compact node schema as Android."""
+    """iOS must fill the *same* compact node schema as Android."""
 
     def setUp(self) -> None:
         self.nested = ui_ios.parse_all(NESTED.read_text(encoding="utf-8"))
@@ -38,7 +38,7 @@ class CompactSchemaTests(unittest.TestCase):
 
     def test_both_tree_shapes_produce_the_same_nodes(self) -> None:
         # Depth differs by construction between a nested and a flattened dump;
-        # every other field must agree, which is what U-001 tolerance means.
+        # every other field must agree.
         strip = lambda nodes: [  # noqa: E731
             {key: value for key, value in node.items() if key != "depth"} for node in nodes
         ]
@@ -48,8 +48,8 @@ class CompactSchemaTests(unittest.TestCase):
         button = next(node for node in self.flat if node["desc"] == "General")
         self.assertEqual(button["role"], "button")
         self.assertTrue(button["clickable"])
-        # Plan section 2.4 assumed resource_id is always null on iOS. Real output
-        # shows AXUniqueId populated, which is what makes stable selectors work.
+        # Real output shows AXUniqueId populated, which is what makes stable
+        # selectors work.
         self.assertEqual(button["resource_id"], "com.apple.settings.general")
         self.assertEqual(button["bounds"], [16, 380, 386, 432])
 
@@ -92,7 +92,7 @@ class CompactSchemaTests(unittest.TestCase):
 
 
 class SelectorParityTests(unittest.TestCase):
-    """CAP-PLAT-004 — the same duplicate rule on both platforms."""
+    """The same duplicate rule on both platforms."""
 
     def test_duplicate_labels_require_an_index_on_ios(self) -> None:
         nodes = ui_ios.parse_all(FLAT.read_text(encoding="utf-8"))
@@ -116,7 +116,7 @@ class SelectorParityTests(unittest.TestCase):
 
 
 class CoordinateGuardTests(unittest.TestCase):
-    """VER-004 / INV-06 — no scaling, and impossible taps are refused."""
+    """No scaling, and impossible taps are refused."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -200,7 +200,7 @@ class CoordinateGuardTests(unittest.TestCase):
 
 
 class KeyAndGestureTests(unittest.TestCase):
-    """CAP-IOSUI-004 / CAP-IOSUI-005 — refuse rather than silently do nothing."""
+    """Refuse rather than silently do nothing."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

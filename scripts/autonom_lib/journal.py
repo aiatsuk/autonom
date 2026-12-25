@@ -894,7 +894,7 @@ def last_seq(session: dict[str, Any] | None) -> int:
 
 def _pretest_attribution(session: dict[str, Any]) -> dict[str, str]:
     """``pretest_id`` and the open ``check_id`` while a pre-test is active;
-    nothing otherwise, so entries stay shaped exactly as before (tp-004)."""
+    nothing otherwise, so entries stay shaped exactly as before."""
     try:
         from .pretest import store as pretest_store
 

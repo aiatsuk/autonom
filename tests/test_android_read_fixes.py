@@ -1,21 +1,21 @@
 """Android reads: never-idle screens, cut-off dumps, state in the outline.
 
-AL-05 — `uiautomator dump` prints "ERROR: could not get idle state." (exit 0,
-no XML) on a screen that keeps changing. A tree read keeps the retry it
-always had for any read without `</hierarchy>` (read, 0.5 s, read again; the
-second read always happens, however slow the reads are) and gets at most one
-more read, only when that read can start within 2 s of the end of the first
-bad read. When the last read still says "could not get idle state" it fails
-with `ui_not_idle` (a hint that names `autonom screenshot`) instead of
-`backend_failed` "mid-transition"; a last read that is cut off fails as
-`backend_failed`, as before. Flow handles `ui_not_idle` exactly where it
-handled `backend_failed` (the `inputText` focus poll) and nowhere else, so
-flows behave as before (DEC-007, INV-4): with one idle-state dump, each
-command below makes as many dumps as at the base commit.
+`uiautomator dump` prints "ERROR: could not get idle state." (exit 0, no XML)
+on a screen that keeps changing. A tree read keeps the retry it always had for
+any read without `</hierarchy>` (read, 0.5 s, read again; the second read
+always happens, however slow the reads are) and gets at most one more read,
+only when that read can start within 2 s of the end of the first bad read. When
+the last read still says "could not get idle state" it fails with `ui_not_idle`
+(a hint that names `autonom screenshot`) instead of `backend_failed`
+"mid-transition"; a last read that is cut off fails as `backend_failed`, as
+before. Flow handles `ui_not_idle` exactly where it handled `backend_failed`
+(the `inputText` focus poll) and nowhere else, so flows behave as before: with
+one idle-state dump, each command below makes as many dumps as it did before
+`ui_not_idle` existed.
 
-AL-06 — outline lines say `checked`/`unchecked` for every checkable node
-(an off switch used to print nothing), and `editable`/`password` for text
-fields; compact nodes carry `editable` and `password` on both platforms.
+Outline lines say `checked`/`unchecked` for every checkable node (an off switch
+used to print nothing), and `editable`/`password` for text fields; compact
+nodes carry `editable` and `password` on both platforms.
 
 Hermetic: the CLI runs against `tests/fakes/fake_adb.py`, the dump and the
 executor run in-process with injected clocks. No device is contacted.
@@ -102,12 +102,12 @@ def _unreleased_changelog() -> str:
     return sections.get("Unreleased", "") + sections.get("0.37.0", "")
 
 
-# --- AL-05: never-idle screens ------------------------------------------------
+# --- never-idle screens -------------------------------------------------------
 
 
 class NotIdleCliTests(_Cli):
     def test_idle_state_error_is_ui_not_idle(self) -> None:
-        """AL-05-S01: exit 2, `ui_not_idle`, the hint names `autonom screenshot`."""
+        """Exit 2, `ui_not_idle`, the hint names `autonom screenshot`."""
         self.set_state(ui_dump=str(UI_FIXTURE), ui_dump_not_idle=5)
         code, payload = self.android("ui", "tree")
         self.assertEqual(code, 2, payload)
@@ -141,7 +141,7 @@ class NotIdleCliTests(_Cli):
         self.assertEqual(payload["error_code"], errors.UI_NOT_IDLE)
 
     def test_compatibility_lists_ui_not_idle(self) -> None:
-        """AL-05-S01: docs/COMPATIBILITY.md lists the code with what emits it."""
+        """docs/COMPATIBILITY.md lists the code with what emits it."""
         text = (ROOT / "docs/COMPATIBILITY.md").read_text(encoding="utf-8")
         rows = [line for line in text.splitlines() if line.startswith("| `ui_not_idle` |")]
         self.assertEqual(len(rows), 1, "one row names ui_not_idle")
@@ -155,7 +155,7 @@ class NotIdleCliTests(_Cli):
         handles both codes alike — no claim from an earlier design."""
         compatibility = (ROOT / "docs/COMPATIBILITY.md").read_text(encoding="utf-8")
         section = compatibility.split(
-            "### Android reads: never-idle screens and element state (Unreleased)", 1)[1]
+            "### Android reads: never-idle screens and element state (0.37.0)", 1)[1]
         section = section.split("\n### ", 1)[0]
         changelog = _unreleased_changelog()
         for name, text in (("COMPATIBILITY.md", section), ("CHANGELOG.md", changelog)):
@@ -172,7 +172,6 @@ class NotIdleCliTests(_Cli):
 
 class TruncatedDumpCliTests(_Cli):
     def test_truncated_twice_then_complete_succeeds_after_three_dumps(self) -> None:
-        """AL-05-S02."""
         self.set_state(ui_dump=str(UI_FIXTURE), ui_dump_incomplete=2)
         code, payload = self.android("ui", "tree")
         self.assertEqual(code, 0, payload)
@@ -258,7 +257,7 @@ class DumpHierarchyTests(unittest.TestCase):
         self.assertEqual(self.slept, [0.5])
 
     def test_slow_reads_cut_then_complete_succeed_after_two_reads(self) -> None:
-        """2.3 s per dump (the bench emulator): the second read happens
+        """2.3 s per dump (a slow emulator): the second read happens
         whatever the time, as it always did."""
         self.assertEqual(self._dump([CUT, COMPLETE], read_s=2.3), COMPLETE)
         self.assertEqual(len(self.calls), 2)
@@ -282,7 +281,6 @@ class DumpHierarchyTests(unittest.TestCase):
         self.assertEqual(self.slept, [0.5])
 
     def test_fast_reads_cut_cut_complete_succeed_after_three_reads(self) -> None:
-        """AL-05-S02 in-process."""
         self.assertEqual(self._dump([CUT, CUT, COMPLETE]), COMPLETE)
         self.assertEqual(len(self.calls), 3)
         self.assertEqual(self.slept, [0.5, 0.5])
@@ -389,7 +387,7 @@ class DumpHierarchyTests(unittest.TestCase):
         self.assertEqual(errors.UI_NOT_IDLE, "ui_not_idle")
 
 
-# --- AL-05: Flow treats ui_not_idle exactly like backend_failed -----------------
+# --- Flow treats ui_not_idle exactly like backend_failed ------------------------
 
 _HEAD = "schema: autonom.dev/flow/v1\nappId: com.example.app\nname: t\n---\n"
 _FOCUSED = {"ref": "n1", "role": "textfield", "text": "", "resource_id": "field",
@@ -473,7 +471,7 @@ _READING_STEPS = {
 
 
 class FlowCodeParityTests(_InProcess):
-    """DEC-007: Flow handles `ui_not_idle` exactly where it handled
+    """Flow handles `ui_not_idle` exactly where it handled
     `backend_failed`. A tree read that fails with either code gives every
     command the same outcome: the same reads, the same result, the same
     failure class."""
@@ -572,14 +570,11 @@ class FlowCodeParityTests(_InProcess):
 
 
 # Dumps each command makes when the fake adb prints the idle-state error once
-# and then the tree, measured at the base commit 051c3d9: FlowDumpCountTests
-# below was run, unchanged, in a copy of this tree whose `scripts/` and
-# `plugins/` came from `git archive 051c3d9` (this tree's tests, fake adb and
-# fixture; the same RunConfig, injected executor clock and patches), and
-# passed with these numbers. There the idle-state text was a cut document that
-# the dump read again after 0.5 s; here it is a bad read that gets the same
-# second read. (waitForSettled: the first snapshot takes the two dumps, then
-# three more reads of the same tree fill its quiet window.)
+# and then the tree, measured with FlowDumpCountTests below on the code from
+# before `ui_not_idle` existed. There the idle-state text was a cut document
+# that the dump read again after 0.5 s; here it is a bad read that gets the
+# same second read. (waitForSettled: the first snapshot takes the two dumps,
+# then three more reads of the same tree fill its quiet window.)
 BASE_DUMPS = {"waitForSettled": 5, "scrollUntilVisible": 2, "assertVisible": 2,
               "inputText": 2, "runFlow when": 2}
 
@@ -587,7 +582,7 @@ BASE_DUMPS = {"waitForSettled": 5, "scrollUntilVisible": 2, "assertVisible": 2,
 class FlowDumpCountTests(_InProcess):
     """The real Android read path under each command: one never-idle dump,
     then the tree (a spinner that outlasts one uiautomator idle wait, then
-    stops). The flow passes with as many dumps as at the base commit."""
+    stops). The flow passes with as many dumps as before `ui_not_idle`."""
 
     def fake_adb(self, dump: Path = UI_FIXTURE) -> Path:
         state = self.root / "state.json"
@@ -657,7 +652,7 @@ class FlowDumpCountTests(_InProcess):
         pressed.assert_called_once()
 
 
-# --- AL-06: state in compact nodes and the outline ------------------------------
+# --- state in compact nodes and the outline -------------------------------------
 
 
 def _android_nodes() -> list[dict]:
@@ -730,7 +725,7 @@ class AndroidCompactStateTests(unittest.TestCase):
 
 class OutlineStateTests(unittest.TestCase):
     def test_unchecked_switch(self) -> None:
-        """AL-06-S01: the off switch's line says `unchecked`."""
+        """The off switch's line says `unchecked`."""
         line = _line(_android_nodes(), resource_id="android:id/switch_widget")
         self.assertIn("unchecked", _flags(line))
         self.assertNotIn("checked", _flags(line))
@@ -776,7 +771,7 @@ class OutlineStateTests(unittest.TestCase):
                           "editable", "password", "disabled", "offscreen"])
 
     def test_cli_dump_outline(self) -> None:
-        """AL-06-S01 through the CLI: `ui tree --dump <file> --format outline`."""
+        """`ui tree --dump <file> --format outline`."""
         with tempfile.TemporaryDirectory() as scratch:
             completed = subprocess.run(
                 [sys.executable, str(CLI), "ui", "tree", "--dump", str(CHECKABLE),

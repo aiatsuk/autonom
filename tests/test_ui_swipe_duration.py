@@ -1,4 +1,4 @@
-"""`ui swipe --duration` (B.2): finite seconds in (0, 60], else `invalid_value`.
+"""`ui swipe --duration`: finite seconds in (0, 60], else `invalid_value`.
 
 `--duration=-inf` used to end in a raw OverflowError and a negative or zero
 duration reached the device. The check runs before the target is resolved,

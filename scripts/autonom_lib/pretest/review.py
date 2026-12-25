@@ -1,4 +1,4 @@
-"""QA review of a pre-test pack (tp-018).
+"""QA review of a pre-test pack.
 
 ``write(pack, decision, ...)`` records one decision as
 ``<pack>/annotations/review-<n>.json`` (schema ``autonom.pretest-review/v1``).
@@ -69,7 +69,7 @@ def _ids(values: Iterable[Any] | None, what: str) -> list[str]:
 
 def _load(path: Path) -> Any:
     """JSON of ``path``, read only when ``lstat`` shows a regular file (a
-    FIFO, device or symlink is an OSError and never opened, contract 14.3)."""
+    FIFO, device or symlink is an OSError and never opened)."""
     return json.loads(pack_mod.read_regular_bytes(path).decode("utf-8"))
 
 

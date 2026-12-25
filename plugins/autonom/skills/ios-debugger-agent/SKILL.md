@@ -193,7 +193,8 @@ hold the details:
   (`session_stopped`, `session_target_mismatch`) and `session launch --activity`.
 - `mobile-screen` — `--ui-backend auto|xcuitest|idb`, `capabilities --probe`,
   `stale_ui_element`, `ui_action_uncertain`, `display_geometry_unavailable` and
-  duplicate labels; also `docs/IOS_UI_RECOVERY.md` in the Autonom repository for implementation details.
+  duplicate labels. Implementation details:
+  <https://github.com/aiatsuk/autonom/blob/main/docs/IOS_UI_RECOVERY.md>.
 
 Check the actual result with before/after trees or screenshots, and use
 `autonom screenshot` even when the tree is empty.

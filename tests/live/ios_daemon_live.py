@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live check of the iOS device daemon on a Simulator of its own (CASE-003, CASE-004).
+"""Live check of the iOS device daemon on a Simulator of its own.
 
 Not part of the unit suite. Each run creates, boots, uses and deletes its own
 Simulator, so it never touches a device another session uses:
@@ -31,7 +31,7 @@ idb process (AUTONOM_IOS_DAEMON=off), later through the daemon. Each wait
 (seconds, reads, failed reads) is in `settings_waits` and in the check's
 `settings_wait`; a timeout fails that check.
 
---part cli (CASE-003, VER-003):
+--part cli:
 
 - tree_off / tree_on: one warm-up, then --runs (20) `ui tree` with
   AUTONOM_IOS_DAEMON=off (transport subprocess, transport_reason
@@ -53,7 +53,7 @@ idb process (AUTONOM_IOS_DAEMON=off), later through the daemon. Each wait
   still lists an offscreen row ("Screen Time") that it drops about 2 s later,
   so a read taken the moment the main screen shows is not the screen the tap
   leaves alone.
-- empty_tap: whether an observed tap on empty space was confirmed (U-003):
+- empty_tap: whether an observed tap on empty space was confirmed:
   the heading's row, 6 points from the right edge of the screen width `ui
   tree` reports ([width, height]); the point must be outside the heading and
   every control, else the check fails without tapping.
@@ -76,10 +76,8 @@ Speed targets (medians of the wall time of each CLI call): tree on 0.28 s,
 non-animating tap 0.65 s, push 1.3 s, Back 0.75 s. The non-animating 0.65 s is
 the measured 0.56-0.64 s plus a small margin, and Back 0.75 s is the measured
 0.70-0.73 s plus a small margin (Back's floor is the 300 ms grace plus CLI
-start); the owner approved both on 2026-10-25. Push 1.3 s and tree 0.28 s are
-unchanged. A timing check records
-`load` and `load_high` (above --max-load, default 60); a miss under high
-load may be rerun once after the load drops.
+start). A timing check records `load` and `load_high` (above --max-load,
+default 60); a miss under high load may be rerun once after the load drops.
 
 Settle wait: booting a fresh Simulator alone drives the host 1-minute load
 far above --max-load for minutes, so after `session start` (and before
@@ -91,19 +89,18 @@ and the 5-minute load below --max-load, for at most --settle-timeout seconds
 The default is per part: 900 s for --part cli and 1100 s for --part canvas.
 The budget math: each part's steps get its --time-limit less the 180 s
 cleanup reserve, 1920 s for cli (2100 - 180) and 1520 s for canvas
-(1700 - 180); in r523 everything but the settle wait took 245 s (cli) and
-177 s (canvas), so 900 + 245 = 1145 s and 1100 + 177 = 1277 s both fit (243 s
-of headroom for canvas; the plan's live-canvas gate times out at 1800 s, cli's
-at 2400 s). The Canvas part's settle likely needs about 900-940 s after an r523-like boot
-(with the Canvas streaming), hence its longer default. The 1-minute load
-alone is not enough: in the r523 runs it dipped below 60 while the 5-minute
-load was still 155-165 (the boot's tail), and the timed checks right after it
-missed their targets by far. It is recorded in
-`settle` (waited_s, load_at_start, load_at_end, load5_at_start, load5_at_end,
-samples, timed_out). A timeout does not fail the run: the run goes on and the
-timing checks keep their own load and load_high.
+(1700 - 180). Everything but the settle wait was measured at 245 s (cli) and
+177 s (canvas), so 900 + 245 = 1145 s and 1100 + 177 = 1277 s both fit. With
+the Canvas streaming, the load can take 900-940 s after a boot to settle,
+hence the longer default there. The 1-minute load alone is not enough: it was
+seen to dip below 60 while the 5-minute load was still 155-165 (the boot's
+tail), and the timed checks right after it missed their targets by far. The
+wait is recorded in `settle` (waited_s, load_at_start, load_at_end,
+load5_at_start, load5_at_end, samples, timed_out). A timeout does not fail
+the run: the run goes on and the timing checks keep their own load and
+load_high.
 
---part canvas (CASE-004, VER-004):
+--part canvas:
 
 - canvas: `autonom canvas serve --single --transport idb` on a free local
   port in the temporary home, no browser: the script holds one /ws/video
@@ -126,8 +123,8 @@ timing checks keep their own load and load_high.
 Writes <evidence-dir>/ios-daemon-cli.json or ios-daemon-canvas.json with
 every check (`ok` and what decided it), every CLI call (argv, exit code,
 seconds, the idb calls it made), the host load and the daemon log's lifecycle
-and timing events (`daemon_log`), and prints one JSON line
-naming it. Exit 0 when every check passed, 1 otherwise, 2 for a usage error.
+and timing events (`daemon_log`), and prints one JSON line naming it. Exit 0
+when every check passed, 1 otherwise, 2 for a usage error.
 `--help` and usage errors touch no device. The whole run, cleanup included,
 ends within --time-limit (default 2100 s for cli, 1700 s for canvas); SIGTERM
 or SIGHUP stops the steps and still runs the cleanup, then exits 128 + the
@@ -269,7 +266,7 @@ def settle(report: dict[str, Any], max_load: float, timeout_s: float, purpose: s
     """Wait until the host's 1-minute and 5-minute loads (`host_loads`) have
     both been below ``max_load`` for SETTLE_STABLE_SAMPLES readings in a row,
     SETTLE_POLL_S apart, for at most ``timeout_s`` (and never past the steps'
-    time budget). A dip of the 1-minute load alone is not a settled host (r523:
+    time budget). A dip of the 1-minute load alone is not a settled host (seen:
     1-minute 47-54 with the 5-minute still 155-165). A timeout does not fail
     the run: the timing checks keep their own load/load_high and the wait is
     recorded in report["settle"]."""
@@ -501,7 +498,7 @@ class IdbLog:
 
 # --- the daemon's HID writes ---------------------------------------------------------
 #
-# VER-003 counts the HID events the daemon sends per tap. The daemon is
+# no_double_send counts the HID events the daemon sends per tap. The daemon is
 # started by the CLI with AUTONOM_NODE, which the run points at a wrapper:
 # for ios-device-daemon.mjs only, it adds `--import <hook>` and execs the
 # real node (same pid, same command line apart from the flag). The hook wraps
@@ -1134,7 +1131,7 @@ def open_settings(args: argparse.Namespace, state: State, report: dict[str, Any]
     return entry
 
 
-# --- part cli (CASE-003)-------------------------------------------------------------
+# --- part cli ----------------------------------------------------------------------
 
 
 def part_cli(args: argparse.Namespace, state: State, report: dict[str, Any]) -> None:
@@ -1231,8 +1228,8 @@ def part_cli(args: argparse.Namespace, state: State, report: dict[str, Any]) -> 
         after = input_requests(home, udid)
         idb_taps = sum(1 for argv in reply.idb_calls if idb_verb(argv) == "ui tap")
         daemon_inputs = after - before if before is not None and after is not None else None
-        # VER-003's oracle: the HID events the daemon wrote for this tap, as
-        # logged by the hook in the daemon's own process (one down/up pair).
+        # What decides no_double_send: the HID events the daemon wrote for this
+        # tap, as logged by the hook in the daemon's own process (one down/up pair).
         events = hid_log.since(hid_mark)
         downs = sum(1 for event in events if event.get("kind") == "touch"
                     and event.get("direction") == "down")
@@ -1321,7 +1318,7 @@ def part_cli(args: argparse.Namespace, state: State, report: dict[str, Any]) -> 
                       "input_confirmed": confirmed})
         still["ok"] = not bad and still["median_ok"]
         still["settings_wait"] = wait
-        # U-003: an observed tap on empty space: the heading's row, 6 points
+        # An observed tap on empty space: the heading's row, 6 points
         # from the screen's right edge. The point must lie outside the heading
         # and outside every control, or the check fails without tapping.
         empty: dict[str, Any] = {"screen_width": width, "heading_bounds": bounds,
@@ -1417,7 +1414,7 @@ def part_cli(args: argparse.Namespace, state: State, report: dict[str, Any]) -> 
                                  "idb_calls": len(state.cli.log.entries())}
 
 
-# --- part canvas (CASE-004) ----------------------------------------------------------
+# --- part canvas ---------------------------------------------------------------------
 
 
 class VideoClient(threading.Thread):
@@ -1755,7 +1752,7 @@ def part_canvas(args: argparse.Namespace, state: State, report: dict[str, Any]) 
 # removed at cleanup. quiet_probe (the silent probes before a replacement, with
 # silent_run), quiet_suspect (host_load / deadline / too_soon skips) and
 # quiet_backoff_reset carry only timings, signal names and counts, which the
-# CASE-004 checks read.
+# --part canvas checks read.
 DAEMON_LOG_EVENTS = ("warm", "quiet_first_event", "quiet_arm_wait", "quiet_reopened",
                      "quiet_reopen_failed", "quiet_stream_error", "quiet_target",
                      "quiet_target_first_event", "quiet_probe", "quiet_suspect",
@@ -1856,12 +1853,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ios_daemon_live.py",
         description="Live check of the iOS device daemon on a Simulator the run creates and "
-                    "deletes (CASE-003 --part cli, CASE-004 --part canvas). --help touches no device.",
+                    "deletes. --help touches no device.",
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--part", choices=("cli", "canvas"), required=True,
-                        help="cli: CASE-003 (one daemon, ax/axbridge reads, confirmed taps, speed, "
-                             "idle stop); canvas: CASE-004 (one companion with the Canvas, ui type "
-                             "reuse, video after a companion kill)")
+                        help="cli: one daemon, ax/axbridge reads, confirmed taps, speed, idle "
+                             "stop; canvas: one companion with the Canvas, ui type reuse, video "
+                             "after a companion kill")
     parser.add_argument("--create-simulator", action="store_true",
                         help="create, boot, use and delete a Simulator of the run's own (required: "
                              "the run never uses an existing Simulator)")
@@ -1880,10 +1877,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="host load above which a timing result is marked load_high (default 60)")
     parser.add_argument("--settle-timeout", type=float, default=None,
                         help="seconds to wait, after the boot, for the host 1-minute and 5-minute "
-                             "loads to stay below --max-load for 3 readings 5 s apart before the timed checks "
-                             "(default 900 for --part cli, 1100 for --part canvas: with the 180 s cleanup "
-                             "reserve the steps get 1920 s and 1520 s, and the rest of an r523-like run "
-                             "took 245 s and 177 s; a timeout is recorded in settle, not a failure)")
+                             "loads to stay below --max-load for 3 readings 5 s apart before the timed "
+                             "checks (default 900 for --part cli, 1100 for --part canvas; a timeout is "
+                             "recorded in settle, not a failure)")
     parser.add_argument("--time-limit", type=float, default=None,
                         help="seconds for the whole run, cleanup included (default 2100 for cli, "
                              "1700 for canvas)")
@@ -1914,7 +1910,7 @@ def main(argv: list[str] | None = None) -> int:
     limit = args.time_limit or TIME_LIMITS[args.part]
 
     report: dict[str, Any] = {
-        "schema": "autonom-ios-daemon-live/v1", "case": "CASE-003" if args.part == "cli" else "CASE-004",
+        "schema": "autonom-ios-daemon-live/v1",
         "part": args.part, "started_at": now(), "load_start": host_load(),
         "max_load": args.max_load, "settle_timeout_s": args.settle_timeout, "runs": args.runs,
         "idle_ms": args.idle_ms,

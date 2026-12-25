@@ -1,4 +1,4 @@
-"""What heavier profilers this host can actually run (§2.7).
+"""What heavier profilers this host can actually run.
 
 `available` is a host-tool answer, not a promise: device-side checks (is
 simpleperf on this image?) happen at trace time with their own error codes.

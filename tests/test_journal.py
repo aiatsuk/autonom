@@ -95,7 +95,7 @@ class SecretRedactionTests(JournalBase):
         self.assertIn("<16 chars>", blob)
 
     def test_mock_headers_keep_content_type_and_mask_credentials(self) -> None:
-        """A.5 — only secret-looking header names lose their value."""
+        """Only secret-looking header names lose their value."""
         self.start()
         self.run_cli("network", "mock", "add", "--match", "*/login",
                      "--header", "Content-Type: text/plain",
@@ -158,7 +158,7 @@ class ScrubUnitTests(unittest.TestCase):
 
 
 class HeaderMaskingTests(unittest.TestCase):
-    """A.5 — `--header` values are masked by header name, not wholesale."""
+    """`--header` values are masked by header name, not wholesale."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -284,9 +284,9 @@ class HeaderMaskingTests(unittest.TestCase):
 
 
 class FillTextRedactionTests(unittest.TestCase):
-    """`ui fill TEXT` is masked like `ui type TEXT` (AT-02): only the length
-    of the entered text survives, in every scrub mode and wherever it sits;
-    a selector value names the field and stays."""
+    """`ui fill TEXT` is masked like `ui type TEXT`: only the length of the
+    entered text survives, in every scrub mode and wherever it sits; a
+    selector value names the field and stays."""
 
     @classmethod
     def setUpClass(cls) -> None:

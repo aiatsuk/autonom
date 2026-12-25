@@ -1,4 +1,4 @@
-"""Pre-test findings: evidence refs (fu-015, strict ``shot:<n>``).
+"""Pre-test findings: evidence refs (strict ``shot:<n>``).
 
 A temporary AUTONOM_HOME and a session on a fake Android target; device
 reads are patched, the screenshot index is a real file.
@@ -78,7 +78,7 @@ class ShotRefTests(unittest.TestCase):
                                 actual="Shows 30", evidence=[ref])
 
     def test_non_ascii_digits_and_suffixes_are_unknown(self) -> None:
-        """fu-015-S01: shot:² and shot:1x (and other Unicode digits) give
+        """shot:² and shot:1x (and other Unicode digits) give
         evidence_ref_unknown and the findings are unchanged."""
         before = (store.pretest_dir(self.session, self.record["pretest_id"])
                   / store.FINDINGS_FILE)

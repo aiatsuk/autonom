@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Layout check of a pre-test pack's offline view (requirement tp-019, scenario tp-019-S02).
+ * Layout check of a pre-test pack's offline view.
  *
  * Not part of `node --test tests/*.test.mjs`: it opens <pack>/index.html from disk in headless
- * Chromium through Playwright (from PLAYWRIGHT_ROOT, default /path/to/playwright,
- * found the same way as canvas_tools_live.mjs) and touches no device:
+ * Chromium through Playwright (from node_modules under PLAYWRIGHT_ROOT, default the repository
+ * root, as in canvas_tools_live.mjs) and touches no device:
  *
  *   node tests/live/pretest_view_check.mjs <pack> --out DIR
  *   node tests/live/pretest_view_check.mjs --self-test   (the pure helpers only; no browser)
@@ -33,7 +33,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 const PACK_KIND = "autonom.pretest-pack/v1";
-const DEFAULT_PLAYWRIGHT_ROOT = "/path/to/playwright";
+const ROOT = resolve(import.meta.dirname, "../..");
 const VIEWPORTS = [{ width: 1440, height: 900 }, { width: 390, height: 844 }];
 const SCHEMES = ["light", "dark"];
 const SECTIONS = ["findings", "checks", "health", "review", "coverage", "files", "timing"];
@@ -200,7 +200,7 @@ if (outStat && !outStat.isDirectory()) refuse("output_not_writable", "--out is n
 
 // --- the browser run ------------------------------------------------------------------------
 
-const playwrightRoot = process.env.PLAYWRIGHT_ROOT || DEFAULT_PLAYWRIGHT_ROOT;
+const playwrightRoot = process.env.PLAYWRIGHT_ROOT || ROOT;
 
 async function loadPlaywright() {
   const entry = join(playwrightRoot, "node_modules/playwright/index.mjs");

@@ -625,8 +625,8 @@ class LogTests(HealthBase):
         self.assertNotIn("OtherBank", json.dumps(block))
 
     def test_app_error_records_and_flutter_markers_are_error_groups(self) -> None:
-        """Fix round 3, item 4: a Flutter app logs at priority I; its error
-        records and FlutterError markers still count."""
+        """A Flutter app logs at priority I; its error records and
+        FlutterError markers still count."""
         self.check("Remove item", begin=10, end=20)
         self.log_lines = [
             logcat(self.at(11), "I", "flutter",
@@ -1089,7 +1089,7 @@ class ReproTests(HealthBase):
         self.assertEqual(len(steps[4]["mocks_active"]), 2)  # unknown which rule m_2 was
         self.assertEqual(steps[5]["mocks_active"], [])
 
-    # --- fix round 3, item 1: the mocks active at each step ------------------------
+    # --- the mocks active at each step ---------------------------------------------
 
     def registry(self, *rules: dict) -> None:
         """A ``mock_state`` entry as the CLI journals it after a mock change."""
@@ -1185,7 +1185,7 @@ class ReproTests(HealthBase):
         self.assertEqual(repro_mod.mock_state_entry("not a list"),
                          {"kind": "mock_state", "mocks": []})
 
-    # --- fix round 3, item 16: a finding's steps end at its latest evidence ---------
+    # --- a finding's steps end at its latest evidence -------------------------------
 
     def test_finding_steps_end_at_the_latest_evidence(self) -> None:
         check_id = self.check("Cut", begin=1)

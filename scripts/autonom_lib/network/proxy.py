@@ -1,4 +1,4 @@
-"""mitmdump process control (CAP-NET-001, INV-05).
+"""mitmdump process control.
 
 The proxy is an external process, not a library: the local mitmproxy is usually a
 self-contained binary bundle with its own interpreter, so it cannot be imported.
@@ -42,7 +42,7 @@ def ca_store() -> Path:
 
     1. mitmproxy writes its CA **private key** into its confdir. A confdir inside
        `<artifacts_dir>` therefore put the key in an artifact directory a user may
-       archive or attach to a bug report (CAP-ATTACH-003).
+       archive or attach to a bug report.
     2. A per-session confdir meant a **new CA per session**, so a certificate
        installed on a device with `--install-ca` was worthless the next time — the
        device would be trusting a CA that no longer signs anything.

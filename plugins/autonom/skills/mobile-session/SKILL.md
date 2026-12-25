@@ -234,9 +234,9 @@ screenshots. Fallback choices and flow steps stay in the session journal.
 The iOS UI backends (`--ui-backend auto|xcuitest|idb`, the XCUITest runner,
 `capabilities --probe`) and the recovery refusals (`stale_ui_element`,
 `ui_action_uncertain`, `display_geometry_unavailable`, duplicate labels) live in
-`mobile-screen`, "iOS UI recovery (shared block)"; see also
-`docs/IOS_UI_RECOVERY.md` in the Autonom repository. Screenshots remain
-`autonom screenshot` even when the tree is empty.
+`mobile-screen`, "iOS UI recovery (shared block)"; implementation details:
+<https://github.com/aiatsuk/autonom/blob/main/docs/IOS_UI_RECOVERY.md>.
+Screenshots remain `autonom screenshot` even when the tree is empty.
 
 ## Several sessions and shared control
 
@@ -279,15 +279,15 @@ python3 <autonom-root>/scripts/autonom.py control release --serial emulator-5584
   long work (a renew without `--ttl` keeps the lease's own TTL), or the next
   action fails `control_lease_expired`. A live holder is not taken over:
   `--takeover` is refused for an agent holder (`takeover_requires: "human"`) and
-  `--kind human` is for people only. The Canvas's Take over replaces an agent at
+  `--kind human` is for people only. A person's takeover replaces an agent at
   once, and the agent's next action fails `control_generation_stale`. The lease
   coordinates cooperating processes of one user and is not a security boundary,
   so do not reuse a holder id or generation you read from a refusal: that would
   act as someone else.
 - **A person in the Canvas takes control by their first input** on a device
   nobody holds. From then on unclaimed agent actions on that device are
-  refused `control_held` until the person presses Hand back, the Canvas's
-  idle timeout releases it (120 s by default) or the page is closed (the
+  refused `control_held` until the Canvas's idle timeout releases the lease
+  (120 s by default) or the page is closed (the
   lease expires within 30 s). Retrying in a loop fights the person for the
   device: poll `control status` and continue once it reads `free`.
 

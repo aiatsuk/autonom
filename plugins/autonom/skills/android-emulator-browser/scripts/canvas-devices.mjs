@@ -18,14 +18,14 @@ const RESTART_INPUT_POLL_MS = 100;
 export const ATTACH_CONCURRENCY = 2;
 export const DEVICE_STATES = Object.freeze(["attaching", "live", "offline", "failed", "detaching"]);
 const FOCUSED_FPS = 60;
-// An iOS stream without a choice sends frames on change only (idb variable frame rate, CU-01).
+// An iOS stream without a choice sends frames on change only (idb variable frame rate).
 export const IOS_ON_CHANGE_FPS = 0;
-// The steps of an iOS stream's scale, so that a small resize restarts nothing (CU-02).
+// The steps of an iOS stream's scale, so that a small resize restarts nothing.
 export const IOS_SCALE_STEP = 0.25;
 // The largest values a page's watch report may name; anything else is no report.
 const MAX_WATCH_SIDE = 100_000;
 const MAX_WATCH_DPR = 16;
-// Display menu "Half" (QW-04): iOS streams at half scale; Android at half the long side the
+// Display menu "Half": iOS streams at half scale; Android at half the long side the
 // stream would use at full size, or of HALF_SIZE_FALLBACK_BASE when that is not known yet.
 export const HALF_IOS_SCALE = 0.5;
 const HALF_SIZE_FALLBACK_BASE = 1280;
@@ -140,7 +140,7 @@ export function ownFps(platform, options = {}) {
  * smaller; 0 = native counts as unbounded). The size of an iOS stream follows its tiles
  * instead (watchScale), in the background too; scaleFactor here is what that may not pass.
  *
- * A Display menu `choice` ({fps, size}, QW-05) replaces the configured frame rate (fps null
+ * A Display menu `choice` ({fps, size}) replaces the configured frame rate (fps null
  * keeps it) and, with
  * size "half", halves the picture: Android to halfMaxSize(`baseMaxSize`), the long side the
  * stream uses at full size, iOS to HALF_IOS_SCALE. In the background the lower of the
@@ -189,9 +189,9 @@ export function parseWatch(text) {
 }
 
 /**
- * What the video clients of a device show (CU-02, CU-03): one entry per visible tile, its
- * {width, height, dpr} or null for a client that sent no report (its size is not known, so
- * it counts as visible at full size). A tile with no area shows nothing.
+ * What the video clients of a device show: one entry per visible tile, its {width, height,
+ * dpr} or null for a client that sent no report (its size is not known, so it counts as
+ * visible at full size). A tile with no area shows nothing.
  */
 export function visibleTiles(clients) {
   const tiles = [];
@@ -445,7 +445,7 @@ export class FocusController {
 
   /**
    * Restart a device with the profile it wants once more, because what that profile means
-   * changed (a Display menu choice, QW-04): planned like a profile change, so at most one
+   * changed (a Display menu choice): planned like a profile change, so at most one
    * restart per RESTART_MIN_INTERVAL_MS (changes meanwhile share the next one, and `apply`
    * reads the newest choice), after a pointer or key is up. False for an unknown device.
    */

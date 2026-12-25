@@ -1,4 +1,4 @@
-"""Android memory evidence pack: the capture/analyze pair (§2.4).
+"""Android memory evidence pack: the capture/analyze pair.
 
 The Python twin of the android-memory-leaks skill's
 `capture_android_memory.sh` — same artifacts (metadata, meminfo, proc

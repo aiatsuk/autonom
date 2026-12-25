@@ -1,7 +1,7 @@
 import { themeStyles } from "../plugins/autonom/skills/android-emulator-browser/scripts/canvas-theme-page.mjs";
-// Unit tests of the Canvas Tools drawer page module (contract section 3): markup, styles and
-// the script run in node:vm against a small fake DOM built from the real markup, with stubs
-// for the page globals and a fake fetch. No browser, Canvas, device or network is involved.
+// Unit tests of the Canvas Tools drawer page module: markup, styles and the script run in
+// node:vm against a small fake DOM built from the real markup, with stubs for the page
+// globals and a fake fetch. No browser, Canvas, device or network is involved.
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import { Script, createContext } from "node:vm";
@@ -427,7 +427,7 @@ describe("toolsButton and toolsMarkup", () => {
 
   test("the mocks note and the network confirmation name their effect", () => {
     const document = parseMarkup(toolsMarkup({ platform: "android" }));
-    assert.equal(document.getElementById("tools-mocks-note").textContent, "Mocks apply to every Autonom session on this Mac.");
+    assert.equal(document.getElementById("tools-mocks-note").textContent, "Mocks apply to every Autonom session on this computer.");
     assert.match(document.getElementById("tools-net-confirm-text").textContent, /decrypts and records the device's HTTP\(S\) traffic/);
     assert.ok(document.getElementById("tools-net-confirm").hidden);
     assert.ok(document.getElementById("tools-mock-confirm").hidden);
@@ -965,7 +965,7 @@ describe("toolsScript in the page context", () => {
     await flush();
     click($("tools-tab-mocks"));
     await flush();
-    assert.equal($("tools-mocks-note").textContent, "Mocks apply to every Autonom session on this Mac.");
+    assert.equal($("tools-mocks-note").textContent, "Mocks apply to every Autonom session on this computer.");
     assert.match($("tools-mocks").textContent, /GET \*\/a\*/);
     assert.match($("tools-mocks").textContent, /3 hits/);
 
@@ -1034,7 +1034,7 @@ describe("toolsScript in the page context", () => {
     assert.match($("tools-msg-mocks").textContent, /Removed 2 mocks/);
   });
 
-  // --- the Mocks form (MR-14): modes, rows, inline validation, round trip, list summary --------
+  // --- the Mocks form: modes, rows, inline validation, round trip, list summary ----------------
 
   const openMocks = async (page) => {
     click(page.$("tools-toggle"));
@@ -1128,7 +1128,7 @@ describe("toolsScript in the page context", () => {
     assert.equal($("tools-mock-timing-hang").hidden, false);
   });
 
-  test("Mocks form (MR-14-S01): an edit of the real response is added and listed with the Edit badge", async () => {
+  test("Mocks form: an edit of the real response is added and listed with the Edit badge", async () => {
     let mocks = [];
     const page = boot({
       platform: "android",
@@ -1224,7 +1224,7 @@ describe("toolsScript in the page context", () => {
     assert.equal(document.querySelectorAll("[aria-invalid]").length, 0);
   });
 
-  test("Mocks form (MR-14-S02): Edit fills every field and row; Save without changes sends only the base fields", async () => {
+  test("Mocks form: Edit fills every field and row; Save without changes sends only the base fields", async () => {
     const rule = {
       id: "m_3", enabled: true, mode: "rewrite", note: "edit the profile", hits: 2, delay_s: 1.5,
       match: { url_glob: "*/profile*", method: "GET", host: "api.example.com", ignore_query: false,

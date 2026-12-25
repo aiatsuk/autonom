@@ -1,7 +1,7 @@
-"""Quiet-based settle on iOS (AL-08): `ui wait --settled` on the idb route asks
-`idb ui quiet` first and then reads the tree exactly once; when idb has no
-such command or the call fails, it polls as before within what is left of
-the budget. XCUITest, Android and callers with their own reader keep polling.
+"""Quiet-based settle on iOS: `ui wait --settled` on the idb route asks `idb ui
+quiet` first and then reads the tree exactly once; when idb has no such command
+or the call fails, it polls as before within what is left of the budget.
+XCUITest, Android and callers with their own reader keep polling.
 
 The oracle is what was dispatched: the fake idb logs every argv, so each CLI
 case counts `ui quiet` and `ui describe-all` calls and checks the reply's
@@ -102,11 +102,11 @@ class CliBase(EnvSandboxMixin, unittest.TestCase):
         return [argv for argv in self.calls() if argv[:2] == ["ui", "quiet"]]
 
 
-# --- AL-08 through the CLI -----------------------------------------------------------------------
+# --- through the CLI -----------------------------------------------------------------------------
 
 
 class QuietSettleCliTests(CliBase):
-    def test_quiet_supported_reads_once(self) -> None:  # AL-08-S01
+    def test_quiet_supported_reads_once(self) -> None:
         self.set_state(idb_quiet="quiet")
         code, payload = self.ios("ui", "wait", "--settled")
         self.assertEqual(code, 0, payload)
@@ -158,7 +158,7 @@ class QuietSettleCliTests(CliBase):
         self.assertTrue(warning["error"].startswith("idb reported the app settling"), warning)
         self.assertIn("600 ms quiet window", warning["error"])
 
-    def test_quiet_unsupported_polls_as_before(self) -> None:  # AL-08-S02
+    def test_quiet_unsupported_polls_as_before(self) -> None:
         # the fake's default: `ui quiet` is an unknown choice, as on fb-idb 1.1.7
         code, payload = self.ios("ui", "wait", "--settled", "--quiet-ms", "0")
         self.assertEqual(code, 0, payload)
@@ -181,7 +181,7 @@ class QuietSettleCliTests(CliBase):
                          {"code": errors.BACKEND_FAILED, "error": EXITED})
         self.assertEqual(self.count("ui", "describe-all"), payload["snapshots"])
 
-    def test_a_dead_companion_is_pruned_and_quiet_asked_again(self) -> None:  # AL-04 x AL-08
+    def test_a_dead_companion_is_pruned_and_quiet_asked_again(self) -> None:
         self.set_state(idb_quiet="quiet", idb_fail_once={"ui quiet": [1, ENOENT]})
         code, payload = self.ios("ui", "wait", "--settled")
         self.assertEqual(code, 0, payload)
@@ -190,7 +190,7 @@ class QuietSettleCliTests(CliBase):
         self.assertEqual(self.count("list-targets"), 1)
         self.assertEqual(self.count("ui", "describe-all"), 1)
         # the retry carries only what the failed call and the prune left of
-        # the 5 s budget, never the whole budget again (RISK-012)
+        # the 5 s budget, never the whole budget again
         first, again = self.quiet_calls()
         self.assertEqual(first[2], "5")
         self.assertLess(float(again[2]), 5.0, again)
@@ -232,7 +232,7 @@ class InProcessBase(EnvSandboxMixin, unittest.TestCase):
         self.state = self.root / "state.json"
         self.log = self.root / "log.jsonl"
         self.registry = self.root / "idb-state.json"
-        # our own live pid as the companion: the call tracks nothing (AL-02)
+        # our own live pid as the companion: the call tracks nothing
         self.registry.write_text(json.dumps([{"udid": UDID, "is_local": True,
                                               "pid": os.getpid()}]), encoding="utf-8")
         self.set_env(AUTONOM_HOME=str(self.root / "home"), AUTONOM_UI_BACKEND=None,
@@ -265,7 +265,7 @@ class InProcessBase(EnvSandboxMixin, unittest.TestCase):
 
 class QuietRouteTests(InProcessBase):
     def test_the_read_after_quiet_is_the_last_snapshot(self) -> None:
-        """Observe (AL-11) reuses the settle read instead of reading again."""
+        """Observe reuses the settle read instead of reading again."""
         self.write_state(idb_quiet="quiet")
         result = ui.settle(self.TARGET, timeout_ms=3000, quiet_ms=200)
         self.assertEqual((result["method"], result["snapshots"]), ("idb-quiet", 1))
@@ -308,7 +308,7 @@ class QuietRouteTests(InProcessBase):
         self.assertEqual(result["method"], "poll")
 
     def test_a_caller_with_its_own_reader_keeps_polling(self) -> None:
-        """The Flow engine reads through `snapshot_fn` (INV-4: flows as before)."""
+        """The Flow engine reads through `snapshot_fn` (flows as before)."""
         reads = []
 
         def take() -> list[dict[str, Any]]:
@@ -462,9 +462,9 @@ QUIET_LINE = '{"event": "state", "pid": 4242, "state": "quiet"}\n'
 
 
 class QuietRetryBudgetTests(InProcessBase):
-    """The AL-04 retry of `ui quiet` after a broken connection carries only
+    """The retry of `ui quiet` after a broken connection carries only
     what is left before the settle deadline, and is not sent when nothing is
-    left (RISK-012: "timeout = remaining budget")."""
+    left ("timeout = remaining budget")."""
 
     NODES = [{"ref": "n0", "role": "text", "text": "x"}]
 

@@ -1,4 +1,4 @@
-"""Every CLI verb has exactly one control class (contract 5.3).
+"""Every CLI verb has exactly one control class.
 
 The parser is walked the way `docs/CAPABILITIES.md` is checked against it:
 every leaf verb path (aliases such as `runtime-map` included) and every bare

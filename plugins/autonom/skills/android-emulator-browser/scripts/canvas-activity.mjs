@@ -1,5 +1,5 @@
 /**
- * The Canvas activity log and tool health (contract section 5.4).
+ * The Canvas activity log and tool health.
  *
  * `createCommandLog()` keeps the last COMMAND_LOG_MAX commands of a Canvas in memory: every
  * tools op and device command, with its duration, result and error. Nothing is written to

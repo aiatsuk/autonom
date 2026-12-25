@@ -20,8 +20,8 @@ place only once it is complete, so a half-written file never shows under a
 capture name; `sweep` removes partial files a stopped process left behind.
 
 `file_in_session` files a committed screenshot a second time as session
-evidence (tp-017): when a session is live on the Canvas device, a copy goes to
-the session's `shots/` with the provenance `autonom screenshot` records
+evidence: when a session is live on the Canvas device, a copy goes to the
+session's `shots/` with the provenance `autonom screenshot` records
 (`mocks_active`, the open pre-test check as `task`, `pretest_id`, `check_id`)
 plus the request's `origin`. The Downloads copy and its index are not touched.
 """
@@ -425,7 +425,7 @@ def sweep(directory: Path, older_than_s: float = 60) -> int:
     return removed
 
 
-# --- session evidence (tp-017) ------------------------------------------------------
+# --- session evidence ---------------------------------------------------------------
 
 SESSION_LABEL = "canvas"
 SESSION_NAME_TRIES = 50

@@ -1,4 +1,4 @@
-"""Accessibility checks on the current UI tree (tp-025).
+"""Accessibility checks on the current UI tree.
 
 ``run`` reads the device's whole tree once (``ui.snapshot``), saves it under
 the session's ``trees/`` like ``autonom ui tree`` does (the pre-test and the

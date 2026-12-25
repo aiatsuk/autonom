@@ -1,6 +1,6 @@
 """Mobile Canvas tools process (`scripts/autonom_canvas_tools.py`): the NDJSON
 protocol, every op's success and refusal paths, the simulate allowlist, the
-session scope and the journal (wc-001..wc-005, wc-007).
+session scope and the journal.
 
 Fakes only: `fake_adb.py` and `fake_simctl.py` stand in for the device tools,
 the Android target is a made-up emulator serial, and `AUTONOM_HOME` is a
@@ -409,7 +409,7 @@ class IosContextTests(ToolsCase):
         self.assertEqual(result["app_id"], APP)
 
 
-# --- permissions (wc-001) -------------------------------------------------------------
+# --- permissions ----------------------------------------------------------------------
 
 
 class AndroidPermissionTests(ToolsCase):
@@ -557,7 +557,7 @@ class IosPermissionTests(ToolsCase):
         self.assertIn("photos", response["supported_services"])
 
 
-# --- location (wc-002) ---------------------------------------------------------------
+# --- location ------------------------------------------------------------------------
 
 
 class AndroidLocationTests(ToolsCase):
@@ -627,7 +627,7 @@ class IosLocationTests(ToolsCase):
         self.refused("location.get", {}, errors.UNSUPPORTED_ON_PLATFORM)
 
 
-# --- simulate (wc-003) ---------------------------------------------------------------
+# --- simulate ------------------------------------------------------------------------
 
 
 class AndroidSimulateTests(ToolsCase):
@@ -932,7 +932,7 @@ class IosSimulateTests(ToolsCase):
                                               "action": "dark"})["observed"], "dark")
 
 
-# --- network (wc-004) ----------------------------------------------------------------
+# --- network -------------------------------------------------------------------------
 
 
 FLOWS = [
@@ -952,7 +952,7 @@ RUNNING = {"running": True, "pid": 4242, "port": 8899, "proxy_host": "127.0.0.1"
 
 
 class NetworkScopeTests(ToolsCase):
-    """wc-004-S01: no session on this target, no network op."""
+    """No session on this target, no network op."""
 
     OPS = ("network.status", "network.requests", "network.request", "network.start", "network.capture",
            "network.attach", "network.detach", "network.stop")
@@ -1110,7 +1110,7 @@ class NetworkTests(ToolsCase):
                           "canvas network.stop"])
 
 
-# --- mocks (wc-005) ------------------------------------------------------------------
+# --- mocks ---------------------------------------------------------------------------
 
 
     def test_capture_starts_and_attaches_once_and_reuses_verified_attachment(self) -> None:
@@ -1184,7 +1184,7 @@ class MockTests(ToolsCase):
     def test_a_json_body_gets_a_json_content_type(self) -> None:
         rule = self.add(body='{"a": 1}')
         self.assertEqual(rule["response"]["headers"], {"Content-Type": "application/json"})
-        # Other headers do not stop the JSON type (A.5)...
+        # Other headers do not stop the JSON type...
         rule = self.add(body='{"a": 1}', headers={"X-Test": "1"})
         self.assertEqual(rule["response"]["headers"],
                          {"X-Test": "1", "Content-Type": "application/json"})
@@ -1308,7 +1308,7 @@ class MockTests(ToolsCase):
         self.assertEqual(self.journal(other), [])
 
 
-# --- mock conditions, rewrite edits and timing (MR-12, MR-13) ------------------------
+# --- mock conditions, rewrite edits and timing ---------------------------------------
 
 REWRITE_RULE = {
     "url_glob": "*/profile*", "mode": "rewrite", "method": "get", "host": "api.example.com",
@@ -1438,7 +1438,6 @@ class MockRuleFieldTests(ToolsCase):
     # --- update: the absent-key rule -------------------------------------------
 
     def test_update_keeps_conditions_when_only_the_status_is_sent(self) -> None:
-        """MR-13-S01."""
         rule = self.add(query=[{"name": "a", "value": "1"}, {"name": "b", "value": "2"}],
                         body_json=[{"path": "user.id", "value": 7}])
         before = self.stored(rule["id"])
@@ -1511,7 +1510,6 @@ class MockRuleFieldTests(ToolsCase):
         self.assertEqual(stored["rewrite"]["remove_headers"], ["ETag"])
 
     def test_update_can_narrow_a_rule_with_a_condition_later(self) -> None:
-        """MR-11-S01 through Canvas."""
         rule = self.add(url_glob="*/items*", query=[{"name": "page", "value": "2"}], status=500)
         self.ok("mocks.update", {"id": rule["id"],
                                  "request_headers": [{"name": "X-Client", "value": "ios*"}]})
@@ -1811,7 +1809,7 @@ class MockRuleFieldTests(ToolsCase):
         self.assertIn(SECRET, self.registry_text())  # the proxy still gets the real value
 
     def test_a_list_saved_back_unchanged_stores_the_same_rule(self) -> None:
-        """MR-14-S02 at the bridge: what the form was shown, sent back, changes nothing."""
+        """What the form was shown, sent back, changes nothing."""
         rule = self.secret_rule()
         self.ok("mocks.update", {"id": rule["id"], "json_remove": ["user.t"],
                                  "replace": [{"find": "Free", "with": "Pro"}],
@@ -1894,7 +1892,7 @@ class MockRuleFieldTests(ToolsCase):
         self.assertEqual([entry["origin"] for entry in self.journal(record)], ["human", "agent"])
 
 
-# --- journal (wc-007) ----------------------------------------------------------------
+# --- journal -------------------------------------------------------------------------
 
 
 class JournalTests(ToolsCase):

@@ -58,8 +58,8 @@ const FAKE_BRIDGE = String.raw`
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-// Like the real bridge (contract 4.3): the control-* ops keep this target's lease file in
-// the test's AUTONOM_HOME, written atomically, and answer grants and refusals alike.
+// Like the real bridge: the control-* ops keep this target's lease file in the test's
+// AUTONOM_HOME, written atomically, and answer grants and refusals alike.
 const LEASE_ARGS = process.argv.slice(2);
 const leaseArg = (name) => LEASE_ARGS[LEASE_ARGS.indexOf(name) + 1];
 const LEASE_PLATFORM = leaseArg("--platform");
@@ -124,8 +124,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 });
 `;
 
-// The tools process of the contract. payload.fake picks a behaviour: hang, die, error,
-// late (answered after payload.ms) or noise (a non-protocol line first).
+// The tools process. payload.fake picks a behaviour: hang, die, error, late (answered
+// after payload.ms) or noise (a non-protocol line first).
 const FAKE_TOOLS = String.raw`
 import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
@@ -361,9 +361,9 @@ async function canvasWorld(t, { env = {}, platform = "android" } = {}) {
   return { world, canvas, auth };
 }
 
-// --- The contract tables --------------------------------------------------------------
+// --- The op and status tables ---------------------------------------------------------
 
-test("ops: the allowlist is the read and mutating ops of the contract, with no overlap", () => {
+test("ops: the allowlist is the read and mutating ops, with no overlap", () => {
   assert.deepEqual(TOOLS_READ_OPS, ["context", "permissions.list", "location.get", "biometric.status", "network.status",
     "network.requests", "network.request", "mocks.list", "push.compose"]);
   assert.deepEqual(TOOLS_MUTATING_OPS, ["permissions.set", "location.set", "location.clear", "simulate",
@@ -441,7 +441,7 @@ test("call: a known op reaches the tools process with its payload and origin; un
   assert.equal(answer.status, 200);
   assert.deepEqual(answer.body, { ok: true, result: { op: "mocks.list", payload: { a: 1 }, origin: "agent" } });
   // A missing payload is an empty one; an unknown origin header is an agent, as for input
-  // (RISK-018: human only when named exactly).
+  // (human only when named exactly).
   const plain = await api(canvas, auth, "POST", "/tools/call", { op: "network.status" }, { origin: "nobody" });
   assert.deepEqual(plain.body.result, { op: "network.status", payload: {}, origin: "agent" });
   // A non-protocol line on the tools stdout is skipped.

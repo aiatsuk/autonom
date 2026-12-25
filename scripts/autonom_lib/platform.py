@@ -1,4 +1,4 @@
-"""Platform-neutral target identity and resolution (CAP-PLAT-001, CAP-PLAT-002).
+"""Platform-neutral target identity and resolution.
 
 One precedence order serves both platforms, so `autonom ui tap --text Continue`
 means the same thing whether the target is an Android emulator or an iOS
@@ -11,7 +11,7 @@ simulator:
 5. the sole ready target across both platforms
 6. otherwise an error that lists the candidates
 
-``--serial`` is a permanent Android alias (DEC-004): responses keep emitting
+``--serial`` is a permanent Android alias: responses keep emitting
 ``serial`` alongside ``target_id`` so every 0.4.0 caller keeps working.
 """
 from __future__ import annotations
@@ -138,12 +138,12 @@ def list_all(
     *,
     only: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Unified device inventory (CAP-PLAT-002).
+    """Unified device inventory.
 
     Returns ``(devices, warnings)``. A platform whose toolchain is missing
-    contributes a warning rather than failing the whole listing (DEC-011) —
-    on a Mac with Xcode and no Android SDK the old behavior made `devices`
-    useless. Requesting that platform explicitly still raises.
+    contributes a warning rather than failing the whole listing — on a Mac
+    with Xcode and no Android SDK the old behavior made `devices` useless.
+    Requesting that platform explicitly still raises.
     """
     args = args or argparse.Namespace()
     devices: list[dict[str, Any]] = []

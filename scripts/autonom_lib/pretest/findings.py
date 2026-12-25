@@ -1,4 +1,4 @@
-"""Findings (tp-009): what went wrong, with evidence that exists.
+"""Findings: what went wrong, with evidence that exists.
 
 ``findings.ndjson`` is append-only, written under the pre-test lock::
 
@@ -334,7 +334,7 @@ def fold(session: dict[str, Any], record: dict[str, Any]) -> list[dict[str, Any]
 def _text(value: Any, limit: int) -> str | None:
     if value is None:
         return None
-    # Mask first, then cut (contract 8.2): a cut never splits the marker.
+    # Mask first, then cut: a cut never splits the marker.
     return store.clip(value, limit) or None
 
 

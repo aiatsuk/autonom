@@ -6,6 +6,16 @@ directories.
 
 ## One-command install
 
+Get a copy first: clone the repository, or download `autonom-<version>.tgz`
+from the [releases page](https://github.com/aiatsuk/autonom/releases) and
+unpack it.
+
+```bash
+git clone https://github.com/aiatsuk/autonom.git && cd autonom
+```
+
+Then, in that folder:
+
 ```bash
 ./install.sh          # interactive checkboxes: device tools, Claude, Codex, Grok
 ./install.sh --all    # headless: everything
@@ -25,8 +35,9 @@ folder can be deleted. The sections below run the same layers one at a time.
 
 ## Prerequisites
 
-- `git`, `python3` ≥ 3.11 (CI tests 3.11 on pull requests and 3.14 on `main`), `node` ≥ 20.11 (the
-  browser bridge tests use `import.meta.dirname`)
+- `git`, `python3` ≥ 3.11 (CI tests 3.11 on pull requests and `main`, and 3.14
+  on release tags), `node` ≥ 22 (Mobile Canvas, `ui pinch`, the iOS
+  device daemon and the test suite need it)
 - for the test suite: `openssl` on `PATH`; `shellcheck` recommended
   (mandatory in CI)
 - Android SDK / Flutter only when you run those domain skills against a target
@@ -146,26 +157,31 @@ brew tap facebook/fb
 brew trust --formula facebook/fb/idb-companion   # Homebrew refuses untrusted taps
 brew install idb-companion
 
-pipx install fb-idb
+brew install python@3.12 pipx
+pipx install --python "$(brew --prefix python@3.12)/bin/python3.12" fb-idb
 idb list-targets
 ```
 
+`./install.sh --tools` runs the same steps when `idb` is missing, except that
+it does not install `pipx` itself.
+
 **Two traps worth knowing, because neither error message explains itself:**
 
-1. `fb-idb` calls `asyncio.get_event_loop()`, which became a hard error in Python
-   3.14. If `pipx` picked 3.14, every `idb` invocation dies with
-   `RuntimeError: There is no current event loop`. Pin an older interpreter:
+1. `fb-idb` does not work on Python 3.14 or newer: it calls
+   `asyncio.get_event_loop()`, which became a hard error there. That is why the
+   command above pins Python 3.12. If you installed `fb-idb` without the pin and
+   every `idb` call dies with `RuntimeError: There is no current event loop`,
+   reinstall it:
 
    ```bash
-   pipx reinstall fb-idb --python /opt/homebrew/opt/python@3.12/bin/python3.12
+   brew install python@3.12
+   pipx reinstall fb-idb --python "$(brew --prefix python@3.12)/bin/python3.12"
    ```
 
 2. `brew install idb-companion` fails with *"Refusing to load formula from
    untrusted tap"* until the `brew trust` line above is run, and the error names
    neither the tap nor the fix. Prefer the `--formula` form so the grant covers
-   one formula rather than the whole tap. `./install.sh --tools` runs the same
-   three commands in that order — asking for idb and then stopping at the trust
-   prompt would only leave a tapped-but-broken install behind.
+   one formula rather than the whole tap.
 
 `idb_companion` prints an objc class-collision warning on stderr (it loads Apple
 private frameworks). It is cosmetic.
@@ -215,7 +231,8 @@ python3 scripts/autonom.py doctor
 
 ## Where Autonom writes
 
-Nothing lands in the project directory.
+Nothing lands in the project directory unless you ask for a file there (for
+example, `pretest flow-draft` writes `.autonom/flows/drafts/`).
 
 | Path | Holds |
 | --- | --- |
@@ -223,10 +240,14 @@ Nothing lands in the project directory.
 | `~/.autonom/apps/<package>/` | per-app knowledge and flow runbooks (`mobile-memory`) |
 | `~/.local/state/autonom/` | mock registry, process registry, the mitmproxy CA (mode `0700`), and the snapshots `simulator … pin` takes so `clear`/`reset` can restore the device (`simulator-state/`, `simulator-prefs/`), and what `simulator slim restore` puts back (`simulator-slim/`; without it a slimmed simulator stays slim until `restore --value all=true`) — `$XDG_STATE_HOME/autonom` when that is set |
 | `~/.local/state/autonom/android-helper/` | the Android helper's build cache (`builds/<id>/classes.dex`, a `builds/<id>.failed` note for a build that failed, `build.lock`, `tool-versions.json`) and one record per device (`devices/<serial>.json` and its locks, mode `0700`). Deleting it costs one rebuild |
+| `~/Downloads/Autonom/<device>/` | Mobile Canvas screenshots and recordings, at most 200 files or 2 GB per device (the oldest are deleted). `--captures-dir` or `AUTONOM_CAPTURES_DIR` moves it |
+| `~/.cache/autonom/` | caches of device frames, device languages and the macOS host video helper; safe to delete |
 
-Set `AUTONOM_HOME` to move all of it under one root. Session artifacts can hold
-screenshots, logs, and captured traffic: treat the directory as sensitive and
-delete it when an investigation ends.
+`AUTONOM_HOME` moves the `~/.autonom` and `~/.local/state/autonom` paths under
+one root, not the captures or the caches. Session artifacts can hold
+screenshots, logs, and captured traffic, and the captures folder can hold
+screenshots and recordings: treat both as sensitive and delete them when an
+investigation ends.
 
 Binary paths can be pinned without flags: `AUTONOM_ADB`, `AUTONOM_SIMCTL`,
 `AUTONOM_IDB`, `AUTONOM_AXE`, `AUTONOM_EMULATOR`, `AUTONOM_MITMDUMP`; the
@@ -293,14 +314,16 @@ The setup skill downloads the matching GitHub Release, checks its SHA-256,
 and installs the CLI without cloning the repository. Python 3.11+ is required.
 It returns an absolute executable path for Desktop environments where
 `~/.local/bin` is not on PATH. Device SDKs remain a separate setup step.
-The plugin contains skills only; no MCP server is required.
+The plugin contains the skills and declares one optional MCP server
+(`autonom mcp serve`, started by the host when `autonom` is on its PATH); the
+skills work without it.
 
 For updates, refresh the marketplace and reinstall the plugin, then run setup
 in a new session. The default source follows the repository's default branch.
 Its matching release may not yet exist, in which case setup reports that and
 leaves the CLI intact until publication.
 
-For a reproducible **fresh** install, add `--ref v0.37.0` to the marketplace
+For a reproducible **fresh** install, add `--ref v0.40.2` to the marketplace
 registration command. A pinned tag stays pinned on upgrade. Changing an
 existing ref requires replacing the marketplace registration; adding the same
 marketplace with another ref is refused. Preserve installed options and scope
@@ -320,8 +343,8 @@ codex plugin add autonom@autonom
 
 Start a new Codex thread after install so the skill index reloads.
 
-The plugin also declares the MCP server `autonom mcp serve` (see
-[Claude Code](#claude-code) below for what it is and what it needs).
+See [Claude Code](#claude-code) below for what the MCP server is and what it
+needs.
 
 ## Claude Code
 
@@ -393,6 +416,8 @@ Optional prefix (default `autonom-`):
 ```
 
 ## Verify
+
+From a git checkout (the release bundle does not carry the tests):
 
 ```bash
 ./scripts/run_checks.sh

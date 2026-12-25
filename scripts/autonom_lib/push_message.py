@@ -55,7 +55,6 @@ RESERVED_DATA_PREFIXES = ("google.", "gcm.")
 ACTION_KEYS = ("app_id", "payload", "file", "delivery", "receiver", "action",
                "include_stopped", "write", "overwrite", "platform")
 COMPOSE_KEYS = ("file", "write", "overwrite", "platform")
-SEND_KEYS = ("app_id", "payload", "file", "delivery", "receiver", "action", "include_stopped")
 PLATFORMS = ("ios", "android")
 DELIVERIES = ("app", "shade")
 IOS_PAYLOAD_LIMIT = 4096  # bytes; APNs refuses a larger payload

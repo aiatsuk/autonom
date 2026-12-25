@@ -1,4 +1,4 @@
-"""`pretest check amend` (A.9) and the race count (A.12 / RISK-038).
+"""`pretest check amend` and the race count.
 
 The fold and validator are tested on hand-made events; the verbs run through
 the real CLI on the fake adb (the harness of test_pretest_cli), so every

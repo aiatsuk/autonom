@@ -28,8 +28,7 @@ still goes the way `--ios-hid auto|idb|axe` (`AUTONOM_IOS_HID`) decides: idb, or
 AXe when idb's HID cannot load SimulatorKit (Xcode 27 with an old companion),
 and input payloads say `backend: idb` or `backend: axe`. Once XCUITest serves
 the session it carries the input too (`backend: xcuitest`), and the HID route is
-not consulted. Replacing AXe with XCUITest was considered and rejected: AXe
-keeps idb's tree and needs no app session.
+not consulted.
 
 The optional runner requires full Xcode, builds on first use, and caches its build
 by source and Xcode version under `$AUTONOM_HOME/xcuitest/` (default
@@ -72,8 +71,8 @@ preserves provenance, and keeps working when idb fails.
 ```bash
 autonom session start --udid <udid> --app-id com.example.app
 autonom ui tree --session-id <id>
-autonom ui tap --session-id <id> --resource-id notebook --mode exact
-autonom screenshot --session-id <id> --label notebook
+autonom ui tap --session-id <id> --resource-id settings --mode exact
+autonom screenshot --session-id <id> --label settings
 autonom capabilities --session-id <id> --probe
 autonom journal --session-id <id>
 autonom session stop --session-id <id>
@@ -95,23 +94,24 @@ assert the resulting text or compare before/after evidence.
 session without switching the global current pointer; `current` names the current
 one. Another target's flags are refused (`session_target_mismatch`). Stopped
 sessions remain readable (`journal`, `shots`, `logs`, `report`, `session
-show|outputs`) but refuse everything else (`session_stopped`), including
-`report serve`, whose `/replay` drives the device; nothing rewrites a stopped
-session's `session.json`, and nothing is appended to their journals: a command that names one is journaled in the current
-session, if there is one, as before the flag existed. A command whose target flags
-name another device than the current session's (without `--session-id`) is still
-journaled in the current session. One session per
-machine store still holds: `session start` refuses a second live session and never
-takes `--session-id`. The new flags match only when spelled in full, so `--u` is
-still `--udid` and `--se` still `--serial`. The runner has one owner per Simulator
-and serializes requests. Its result bundles hold element labels and are not
-evidence: a new runner first deletes the ones an ended runner of that Simulator
-left, a runner that never gets ready deletes its own and the runner log, and
-`session stop`, once the runner has exited, deletes this run's bundle, any older
-ones and the runner log. A newer runner started concurrently and still alive keeps
-its own bundle and the log it writes. Concurrent journal appends allocate sequence numbers
-under a file lock. `session stop` is recorded after teardown even though the
-current pointer has been removed.
+show|outputs`) but refuse everything else (`session_stopped`), including `report
+serve`, whose `/replay` drives the device; nothing rewrites a stopped session's
+`session.json`, and nothing is appended to their journals: a command that names
+one is journaled in the current session, if there is one, as before the flag
+existed. A command whose target flags name another device than the current
+session's (without `--session-id`) is still journaled in the current session.
+`session start` refuses a second live session unless `--alongside` (one live
+session per target) and never takes `--session-id`. The `--session-id` and
+`--ui-backend` flags match only when spelled in full, so `--u` is still `--udid`
+and `--se` still `--serial`. The runner has one owner per Simulator and serializes
+requests. Its result bundles hold element labels and are not evidence: a new
+runner first deletes the ones an ended runner of that Simulator left, a runner
+that never gets ready deletes its own and the runner log, and `session stop`, once
+the runner has exited, deletes this run's bundle, any older ones and the runner
+log. A newer runner started concurrently and still alive keeps its own bundle and
+the log it writes. Concurrent journal appends allocate sequence numbers under a
+file lock. `session stop` is recorded after teardown even though the current
+pointer has been removed.
 
 Before its first teardown step, `session stop` writes the stopping mark on the
 session record: `stopping_at` (when the first active stop began) and
@@ -139,16 +139,27 @@ alone only means dispatch succeeded.
 ## Android
 
 Normal launch resolves the launcher Activity and uses `am start -W` without clearing
-the existing task (main already did this when the work was ported; its result
-reports `component`, `mode` and the `-W` `launch` report). `--fresh` retains its
-explicit clear-task behavior. When no launcher Activity can be resolved, monkey
-remains a reported fallback. An explicit component is supported:
+the existing task; its result reports `component`, `mode` and the `-W` `launch`
+report. `--fresh` retains its explicit clear-task behavior. When no launcher
+Activity can be resolved, monkey remains a reported fallback. An explicit
+component is supported:
 
 ```bash
 autonom session launch com.example.app --session-id <id> \
   --activity com.example.app.MainActivity
 ```
 
+## Regression scenarios
+
+Unit regressions (`tests/test_ui_recovery.py`) cover zero roots, valid child
+windows, partial extents, rotated PNG geometry, unknown-screen refusal, empty-tree
+fallback, uncertain single-dispatch input (also for `auto` following a persisted
+runner observation), the XCUITest and idb/AXe composition, runner stop, the
+stopping mark (a request during teardown, a stop that begins while the
+runner builds, an aborted stop, two concurrent stops of which one aborts),
+measured capabilities, session selection,
+flag abbreviations, resolved Android launch and the live script's redaction
+helpers.
 
 ## Live check
 

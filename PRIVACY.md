@@ -29,10 +29,18 @@ Session artifacts are stored on your machine, normally under
 `~/.local/state/autonom/`. Configuration and commands can select other local
 paths, including `AUTONOM_HOME`.
 
-There is no automatic expiration period for these local files: they remain
-until you delete them. Stopping a session stops its activities; it does not
-delete its evidence. Delete sensitive artifacts when the investigation ends,
-and apply your own backup and retention rules to copies and exported reports.
+Screenshots and recordings made in the Mobile Canvas are saved to
+`~/Downloads/Autonom/<device>/`; `--captures-dir` or `AUTONOM_CAPTURES_DIR`
+changes this. Autonom keeps at most 200 files or 2 GB per device there and
+deletes its oldest captures beyond that. While a session is live on the device,
+a Canvas screenshot is also copied into the session's artifacts, which this
+limit does not cover.
+
+Session artifacts and saved app knowledge have no automatic expiration period:
+they remain until you delete them. Stopping a session stops its activities; it
+does not delete its evidence. Delete sensitive artifacts when the
+investigation ends, and apply your own backup and retention rules to copies
+and exported reports.
 
 ## Network capture and protection
 

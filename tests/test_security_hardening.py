@@ -1,11 +1,11 @@
 """Security hardening regressions: device shell quoting, journal redaction,
 URL query redaction, and network mock/proxy input validation.
 
-SEC-001  typed text reaches the device shell as one literal word.
-SEC-002  the journal masks secrets wherever they sit in argv.
-SEC-003  sensitive query values never reach flows, listings or HAR.
-CLI-004  (network parts) malformed mock input is refused, a mismatched
-         `network start` warns, and the iOS attach answer is honest.
+- typed text reaches the device shell as one literal word;
+- the journal masks secrets wherever they sit in argv;
+- sensitive query values never reach flows, listings or HAR;
+- malformed mock input is refused, a mismatched `network start` warns, and
+  the iOS attach answer is honest.
 
 Everything runs against the fakes in tests/fakes; no device is contacted.
 """
@@ -110,11 +110,11 @@ class CliBase(EnvSandboxMixin, unittest.TestCase):
         return path.read_text("utf-8") if path.exists() else ""
 
 
-# --- SEC-001 ----------------------------------------------------------------
+# --- device shell quoting ---------------------------------------------------
 
 
 class AndroidKeyNameTests(CliBase):
-    """AT-03: `ui key` text never reaches the device shell unchecked."""
+    """`ui key` text never reaches the device shell unchecked."""
 
     def test_shell_text_in_a_key_is_refused_before_any_adb_call(self) -> None:
         for key in ("KEYCODE_HOME; reboot", "KEYCODE_BACK && rm -rf /sdcard",
@@ -164,7 +164,7 @@ class DeviceShellQuotingTests(CliBase):
             self.assertEqual(shlex.split(ui_android.device_shell_quote(value)), [value])
 
 
-# --- SEC-002 ----------------------------------------------------------------
+# --- journal redaction ------------------------------------------------------
 
 
 class JournalRedactionTests(CliBase):
@@ -181,8 +181,8 @@ class JournalRedactionTests(CliBase):
         self.assertIn(SERIAL, blob, "a target serial is not a secret")
 
     def test_ui_fill_text_is_masked_like_ui_type(self) -> None:
-        # AT-02: `ui fill TEXT --sensitive` (and without --sensitive) keeps
-        # only the length, whatever happens to the fill itself
+        # `ui fill TEXT --sensitive` (and without --sensitive) keeps only
+        # the length, whatever happens to the fill itself
         session_dir = self.start_session()
         self.run_cli("ui", "fill", "--serial", SERIAL, "--sensitive", "FILLPOS1",
                      "--resource-id", "com.example:id/pw")
@@ -332,32 +332,32 @@ class ParserWalkRedactionTests(unittest.TestCase):
         self.assertLessEqual(dests, set(journal_mod._SENSITIVE_DESTS))
 
 
-# Argv lists that leaked in earlier review rounds, as the reviewer ran them.
+# Argv lists that leaked before, each as it was run.
 REVIEW_REPROS = [
-    # round 1: positional-only redaction
+    # positional-only redaction
     ["ui", "type", "--serial", SERIAL, "--sensitive", "LEAK_R1A"],
     ["ui", "type", "--sensitive", "LEAK_R1B"],
     ["ui", "type", "--", "-LEAK_R1C"],
     ["canvas", "serve", "--token", "LEAK_R1D"],
     ["network", "mock", "add", "--url", "https://x/", "--header=Authorization: Bearer LEAK_R1E"],
     ["simulator", "clipboard", "set", "--value=text=LEAK_R1F"],
-    # round 2: multi-letter abbreviations
+    # multi-letter abbreviations
     ["network", "mock", "add", "--url", "https://x/", "--head", "Authorization: Bearer LEAK_R2A",
      "--json", "{}"],
     ["simulator", "clipboard", "set", "--val", "text=LEAK_R2B"],
     ["canvas", "serve", "--tok", "LEAK_R2C"],
     ["canvas", "serve", "--to=LEAK_R2D"],
-    # round 3: one-letter abbreviations
+    # one-letter abbreviations
     ["simulator", "clipboard", "set", "--v", "text=LEAK_R3A"],
     ["simulator", "clipboard", "set", "--j", '{"text":"LEAK_R3B"}'],
     ["network", "mock", "add", "--url", "https://x/", "--json", '{"msg":"LEAK_R3C"}'],
     ["network", "mock", "add", "--url", "https://x/", '--j={"msg":"LEAK_R3D"}'],
-    # round 4: abbreviated global target flags and a spoofed command path
+    # abbreviated global target flags and a spoofed command path
     ["--ser", SERIAL, "ui", "type", "LEAK_R4A"],
     ["--plat", "android", "ui", "type", "LEAK_R4B"],
     ["--ser", "proof", "network", "mock", "add", "--url", "https://x/",
      "--head", "Authorization: Bearer LEAK_R4C", "--json", "{}"],
-    # Android typing round: `ui fill TEXT` is masked like `ui type TEXT`
+    # `ui fill TEXT` is masked like `ui type TEXT`
     ["ui", "fill", "--resource-id", "email", "--sensitive", "LEAK_F1A"],
     ["ui", "fill", "LEAK_F1B", "--text", "Email"],
     ["--ser", SERIAL, "ui", "fill", "--sens", "--", "-LEAK_F1C"],
@@ -366,7 +366,7 @@ REVIEW_REPROS = [
 
 
 class CanonicalArgvTests(unittest.TestCase):
-    """DEC-010: argv resolved against the real parser, exactly as argparse does."""
+    """Argv resolved against the real parser, exactly as argparse does."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -749,8 +749,8 @@ class HeadDifferentialTests(unittest.TestCase):
     def _leaked(self, output: list[str]) -> set[str]:
         return set(self.MARKER.findall(json.dumps(output)))
 
-    # Reviewer repros (plan v2, third review): HEAD's adjacency rule on values
-    # of other commands, `--` before the verb, and dash-leading typed text.
+    # More argv lists that leaked: the old adjacency rule on values of other
+    # commands, `--` before the verb, and dash-leading typed text.
     V3_REPROS = [
         ["report", "annotate", "--author", "ui", "type", "SK901X"],
         ["app-skill", "promote", "--approval", "ui", "type", "SK902X"],
@@ -930,7 +930,7 @@ class ScrubArgvTests(unittest.TestCase):
         self.assertEqual(journal_mod.scrub_argv(argv), argv)
 
 
-# --- SEC-003 ----------------------------------------------------------------
+# --- URL query redaction ----------------------------------------------------
 
 
 SECRET_URL = "https://api.example.net/v1/items?token=secret123&page=2&API_KEY=k-999#access_token=frag777"
@@ -1075,7 +1075,7 @@ class StoreReaderTests(unittest.TestCase):
         self.assertIn("page=2", found["url"])
 
 
-# --- CLI-004 network parts ---------------------------------------------------
+# --- network parts -----------------------------------------------------------
 
 
 class MockValidationTests(EnvSandboxMixin, unittest.TestCase):

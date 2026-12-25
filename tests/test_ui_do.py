@@ -1,4 +1,4 @@
-"""`autonom ui do` (AL-12): Flow v1 steps from stdin, run in one call.
+"""`autonom ui do`: Flow v1 steps from stdin, run in one call.
 
 The oracle is what the fakes executed. The CLI runs in a subprocess against
 `fake_adb.py` (or `fake_idb.py`) behind a small wrapper that switches the
@@ -238,7 +238,7 @@ class AndroidUiDoTests(UiDoCase):
         return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
                 if line.strip()]
 
-    def test_two_json_steps_pass_and_return_the_final_screen(self) -> None:  # AL-12-S01
+    def test_two_json_steps_pass_and_return_the_final_screen(self) -> None:
         session = self.start()
         code, payload, stdout = self.do(TWO_STEPS)
         self.assertEqual(code, 0, payload)
@@ -285,7 +285,7 @@ class AndroidUiDoTests(UiDoCase):
         self.assertEqual(len(self.inputs()), 1)
         self.assertIn('"About"', payload["screen"]["outline"])
 
-    def test_it_stops_at_the_first_failing_step(self) -> None:  # AL-12-S02
+    def test_it_stops_at_the_first_failing_step(self) -> None:
         self.start()
         steps = ('[{"assertVisible":{"text":"Missing","timeoutMs":600}},'
                  '{"tapOn":{"text":"General"}}]')

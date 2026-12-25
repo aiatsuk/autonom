@@ -30,7 +30,8 @@ import {
 } from "../plugins/autonom/skills/android-emulator-browser/scripts/scrcpy-lib.mjs";
 
 // Byte vectors below are copied from scrcpy v4.1 app/tests/test_control_msg_serialize.c,
-// app/tests/test_device_msg_deserialize.c and server ControlMessageReaderTest.java.
+// app/tests/test_device_msg_deserialize.c and server ControlMessageReaderTest.java
+// (Apache License 2.0, see THIRD_PARTY_NOTICES.md), rewritten as JavaScript arrays.
 const AKEYCODE_ENTER = 66;
 const AMETA_SHIFT_ON = 0x01;
 const AMETA_SHIFT_LEFT_ON = 0x40;
@@ -483,7 +484,7 @@ test("protocol: keyboard map sends Android keycodes from keycodes.h", () => {
   for (const code of ["Numpad0", "Numpad5", "Numpad9", "NumpadDecimal", "CapsLock"]) {
     assert.equal(ANDROID_KEYCODES[code], undefined, code);
   }
-  // Every key CANVAS-007 names is mapped.
+  // Every key the Canvas forwards is mapped.
   const required = [
     ...Array.from({ length: 26 }, (_, i) => `Key${String.fromCharCode(65 + i)}`),
     ...Array.from({ length: 10 }, (_, i) => `Digit${i}`),

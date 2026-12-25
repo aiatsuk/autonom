@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from . import errors
-from .contracts import canonical_json, utc_now
+from .contracts import utc_now
 from . import report_model
 
 

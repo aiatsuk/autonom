@@ -140,11 +140,6 @@ def _by_preference(simulators: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(simulators, key=key, reverse=True)
 
 
-def _prefer_iphone(simulators: list[dict[str, Any]]) -> dict[str, Any] | None:
-    ordered = _by_preference(simulators)
-    return ordered[0] if ordered else None
-
-
 def _sim_choice(sim: dict[str, Any], boot_needed: bool) -> dict[str, Any]:
     return {"platform": IOS, "target_id": sim["target_id"],
             "name": f"{sim.get('name')} ({sim.get('runtime')})", "boot_needed": boot_needed}
@@ -208,7 +203,7 @@ def choose(inv: dict[str, Any], platform: str | None = None,
         if avd not in names:
             raise errors.AutonomError(
                 errors.AVD_NOT_FOUND, f"AVD '{avd}' does not exist",
-                ("AVDs on this Mac: " + ", ".join(names)) if names
+                ("AVDs on this machine: " + ", ".join(names)) if names
                 else "No AVD exists; create one in Android Studio's Device Manager.",
                 avds=list(names))
         return {"platform": ANDROID, "avd": avd, "name": avd, "boot_needed": True}
@@ -409,14 +404,14 @@ def ios_hid_readiness(idb: dict[str, Any], target: Target | None = None) -> dict
 
 def _refuse_unready_ios(idb: dict[str, Any], hid: dict[str, Any]) -> None:
     """The typed refusal for an iOS walk that cannot read or cannot tap."""
-    from . import ui_ios
+    from . import doctor, ui_ios
 
     if not hid["tree"]:
         raise errors.AutonomError(
             errors.IDB_REQUIRED,
             "the iOS walk reads the screen through idb's accessibility tree, "
             "and idb is not ready",
-            "Install idb (brew install idb-companion; pipx install fb-idb) or run the "
+            f"Install idb ({doctor.BREW_TRUST_FIX}; then: {doctor.IDB_CLIENT_FIX}) or run the "
             "tour on Android: autonom tour --run --platform android.",
             idb=idb, hid=hid)
     if hid["mode"] == "axe":
@@ -668,7 +663,7 @@ def run(choice: dict[str, Any], args: argparse.Namespace, *,
 
 
 def overview_text(payload: dict[str, Any]) -> str:
-    lines = ["# Autonom — what it is, how to use it, what this Mac has", ""]
+    lines = ["# Autonom — what it is, how to use it, what this machine has", ""]
     lines.append("## What it does")
     lines.append("")
     for item in payload["overview"]:

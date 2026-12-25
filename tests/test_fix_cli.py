@@ -1,9 +1,8 @@
-"""CLI wiring of the live-testing fix round, end to end through the fakes.
+"""CLI wiring of fixes from live testing, end to end through the fakes.
 
-The library fixes (UI resolution, iOS logs and device state, process
-ownership, flows, metrics) landed below the CLI first; this module drives
-each one through `scripts/autonom.py` against `tests/fakes`, plus the CLI's
-own defects found in the same run:
+This module drives the library fixes (UI resolution, iOS logs and device
+state, process ownership, flows, metrics) through `scripts/autonom.py`
+against `tests/fakes`, plus defects of the CLI itself:
 
 1. `open <url>` on Android could not say which app took the URL — a deep
    link that landed in Chrome or the chooser read exactly like one that
@@ -16,8 +15,8 @@ own defects found in the same run:
 5. `session start --install --launch` did not report what it installed or
    how it launched.
 
-And the integration items that had to touch the library: iOS nodes carry
-`long_clickable`/`checkable` (C-03 key parity), `clipboard get` without
+It also covers: iOS nodes carry
+`long_clickable`/`checkable` like Android nodes, `clipboard get` without
 xcrun is `simctl_not_found`, idb calls track the companion they start, a
 reboot or reinstall restarts the session's log stream, iOS log matching has
 one resolved path, `element_offscreen` is a test failure, a suite skips flows
@@ -81,7 +80,7 @@ def _booted(udid: str = UDID) -> dict:
 
 
 def _ios_line(image: str, message: str) -> str:
-    return json.dumps({"timestamp": "2026-09-26 12:00:00.000000+0300",
+    return json.dumps({"timestamp": "2026-09-26 12:00:00.000000+0000",
                        "processImagePath": image, "senderImagePath": image,
                        "subsystem": "", "messageType": "Default",
                        "eventMessage": message})
@@ -419,7 +418,7 @@ class FlowRunShapeTests(_Cli):
 
 
 class FlowSuitePlatformTests(_Cli):
-    """G: a suite on iOS aborted at the first flow its pre-flight refused."""
+    """A suite on iOS aborted at the first flow its pre-flight refused."""
 
     def test_flows_the_target_cannot_run_are_skipped_with_a_warning(self) -> None:
         android_only = self.write_flow("suite/a_back.yaml", "- back\n")
@@ -572,8 +571,8 @@ class LogStreamRestartTests(_Cli):
         return _bounded_writer(self, Path(record["artifacts_dir"]) / "logs/stream.ndjson")
 
     def test_an_unrelated_pid_survives_a_reboot(self) -> None:
-        """Review round 1: a stranger's pid recorded as `log_stream_pid` got
-        SIGTERM (then SIGKILL) from `keyboard pin reboot=true`."""
+        """A stranger's pid recorded as `log_stream_pid` got SIGTERM (then
+        SIGKILL) from `keyboard pin reboot=true`."""
         self.start_streaming_session()
         stranger = self.sleeper()
         self.record_pid(stranger.pid)
@@ -697,7 +696,7 @@ class SessionStartOutcomeTests(_Cli):
         self.assertEqual((payload["installed"], payload["launched"]), (False, None))
 
 
-# --- ui-core wiring, and H: `ui find --all` in --index order ----------------------
+# --- ui-core wiring, and `ui find --all` in --index order ----------------------
 
 
 def _add_screen(*frames: tuple[int, int, int, int]) -> str:
@@ -710,8 +709,8 @@ def _add_screen(*frames: tuple[int, int, int, int]) -> str:
     return json.dumps(elements)
 
 
-# the reviewer's screen: a 0x0 "Add" first (n1), then two on screen (n2, n3)
-REVIEWER_SCREEN = _add_screen((0, 0, 0, 0), (16, 200, 100, 44), (16, 600, 100, 44))
+# a 0x0 "Add" first (n1), then two on screen (n2, n3)
+ZERO_THEN_TWO = _add_screen((0, 0, 0, 0), (16, 200, 100, 44), (16, 600, 100, 44))
 
 
 def _sweep_screens() -> list[tuple[str, list[dict[str, Any]]]]:
@@ -723,7 +722,7 @@ def _sweep_screens() -> list[tuple[str, list[dict[str, Any]]]]:
     screens = [
         ("ios catalog", ui.annotate_parents(ui_ios.parse_all(json.dumps(catalog)))),
         ("ios catalog scrolled", ui.annotate_parents(ui_ios.parse_all(json.dumps(scrolled)))),
-        ("reviewer", ui.annotate_parents(ui_ios.parse_all(REVIEWER_SCREEN))),
+        ("zero-size first", ui.annotate_parents(ui_ios.parse_all(ZERO_THEN_TWO))),
         ("above then one", ui.annotate_parents(ui_ios.parse_all(
             _add_screen((16, -300, 200, 44), (16, 100, 200, 44))))),
         ("all off screen", ui.annotate_parents(ui_ios.parse_all(
@@ -736,7 +735,7 @@ def _sweep_screens() -> list[tuple[str, list[dict[str, Any]]]]:
 
 
 class FindAllOrderTests(unittest.TestCase):
-    """H: `ui find --all` position i is what `--index i` selects."""
+    """`ui find --all` position i is what `--index i` selects."""
 
     def selectors(self, nodes: list[dict[str, Any]]) -> list[tuple[dict[str, Any], str]]:
         chosen: list[tuple[dict[str, Any], str]] = []
@@ -745,7 +744,7 @@ class FindAllOrderTests(unittest.TestCase):
                 if node.get(field):
                     chosen.append(({field: node[field]}, "exact"))
         chosen += [({"desc": "a"}, "contains"), ({"text": "e"}, "contains"),
-                   ({"desc": "Add"}, "exact"), ({"desc": "details"}, "contains")]
+                   ({"desc": "Add"}, "exact"), ({"desc": "Walker"}, "contains")]
         return chosen
 
     def test_every_position_round_trips_through_index(self) -> None:
@@ -768,7 +767,7 @@ class FindAllOrderTests(unittest.TestCase):
         self.assertGreater(checked, 50)
 
     def test_on_screen_first_then_off_screen_in_tree_order(self) -> None:
-        nodes = ui.annotate_parents(ui_ios.parse_all(REVIEWER_SCREEN))
+        nodes = ui.annotate_parents(ui_ios.parse_all(ZERO_THEN_TWO))
         listed = ui.select_for_find(nodes, {"desc": "Add"}, mode="exact", all_matches=True)
         self.assertEqual([(m["ref"], m["index"], m.get("visible", True)) for m in listed],
                          [("n2", 0, True), ("n3", 1, True), ("n1", None, False)])
@@ -778,7 +777,7 @@ class FindAllOrderTests(unittest.TestCase):
         self.assertEqual([(m["ref"], m["index"]) for m in listed], [("n1", 0), ("n2", 1)])
 
     def test_the_tree_itself_is_not_touched(self) -> None:
-        nodes = ui.annotate_parents(ui_ios.parse_all(REVIEWER_SCREEN))
+        nodes = ui.annotate_parents(ui_ios.parse_all(ZERO_THEN_TWO))
         ui.select_for_find(nodes, {"desc": "Add"}, mode="exact", all_matches=True)
         self.assertFalse(any("index" in node for node in nodes))
 
@@ -790,7 +789,7 @@ class UiWiringCliTests(_Cli):
         self.write_state(idb_describe_all=str(screen))
 
     def test_find_all_indexes_round_trip_through_ui_tap(self) -> None:
-        self.use_screen(REVIEWER_SCREEN)
+        self.use_screen(ZERO_THEN_TWO)
         code, found = self.ios("ui", "find", "--desc", "Add", "--mode", "exact", "--all")
         self.assertEqual(code, 0, found)
         self.assertEqual([(m["ref"], m["index"]) for m in found["matches"]],
@@ -807,7 +806,7 @@ class UiWiringCliTests(_Cli):
         self.assertEqual([call[2:4] for call in taps], [["66", "222"], ["66", "622"]])
 
     def test_ui_tap_index_1_taps_n3(self) -> None:
-        self.use_screen(REVIEWER_SCREEN)
+        self.use_screen(ZERO_THEN_TWO)
         code, tapped = self.ios("ui", "tap", "--desc", "Add", "--mode", "exact",
                                 "--index", "1")
         self.assertEqual((code, tapped["ref"], tapped["x"], tapped["y"]), (0, "n3", 66, 622))
@@ -829,7 +828,7 @@ class UiWiringCliTests(_Cli):
 
 
 class IosNodeParityTests(unittest.TestCase):
-    """A: iOS nodes carry the Android schema's long_clickable/checkable."""
+    """iOS nodes carry the Android schema's long_clickable/checkable."""
 
     ELEMENTS = [
         {"type": "Application", "AXLabel": "App", "frame": {"x": 0, "y": 0, "width": 440,
@@ -962,7 +961,7 @@ class AndroidLogWiringTests(_Cli):
         self.assertNotIn(LOGCAT[2], [entry["line"] for entry in payload["lines"]])
 
 
-# --- session lifecycle wiring (logs-proc 2, 7; round 2) ---------------------------
+# --- session lifecycle wiring -----------------------------------------------------
 
 
 COMPANION = "#!{python}\nimport time\ntime.sleep(120)\n"
@@ -977,8 +976,8 @@ class SessionTeardownTests(_Cli):
     def test_stop_reaps_owned_processes_and_names_foreign_companions(self) -> None:
         udid = f"FAKE-{uuid.uuid4().hex[:8].upper()}-0000-0000-0000-000000000000"
         record = self.ios_session(udid)
-        # the real writer's shape: a round-1 plain-path signature matches
-        # only the bounded writer of that file, never any process naming it
+        # the real writer's shape: a plain-path signature matches only the
+        # bounded writer of that file, never any process naming it
         writer = _bounded_writer(self, Path(record["artifacts_dir"]) / "logs/stream.ndjson")
         processes.register("log_stream", writer.pid, owner=record["session_id"],
                            session_id=record["session_id"],
@@ -1005,8 +1004,8 @@ class SessionTeardownTests(_Cli):
         self.assertIsNone(foreign.poll(), "a companion Autonom did not start was killed")
 
     def test_stop_never_signals_unrelated_recorded_pids(self) -> None:
-        """Review round 1: `session stop` sent SIGTERM/SIGKILL to whatever
-        now held the recorded log-stream and recorder pids."""
+        """`session stop` sent SIGTERM/SIGKILL to whatever now held the
+        recorded log-stream and recorder pids."""
         code, started = self.android("session", "start", "--app-id", BUNDLE)
         self.assertEqual(code, 0, started)
         writer, recorder = self.sleeper(), self.sleeper()
@@ -1110,7 +1109,7 @@ LEADER_EXITS = textwrap.dedent("""\
 
 
 class GroupRemnantTests(_Cli):
-    """Round 2 + K: a group whose recorded leader is gone is reported by
+    """A group whose recorded leader is gone is reported by
     `cleanup` and `doctor`, never signalled."""
 
     def remnant(self) -> tuple[int, int]:
@@ -1258,12 +1257,12 @@ class FlowWiringTests(_Cli):
 
 class FailureClassTests(unittest.TestCase):
     def test_element_offscreen_is_a_test_failure(self) -> None:
-        """F: an off-screen node is the app's state, never infrastructure."""
+        """An off-screen node is the app's state, never infrastructure."""
         self.assertEqual(flow_schema.failure_class(errors.ELEMENT_OFFSCREEN),
                          flow_schema.TEST_FAILURE)
 
 
-# --- B: clipboard get without xcrun ---------------------------------------------------------
+# --- clipboard get without xcrun ---------------------------------------------------------
 
 
 class ClipboardToolMissingTests(_Cli):
@@ -1289,7 +1288,7 @@ class ClipboardToolMissingTests(_Cli):
         self.assertEqual((payload["app_id"], payload["app_id_source"]), (BUNDLE, "session"))
 
 
-# --- C: idb calls track the companion they start ---------------------------------------------
+# --- idb calls track the companion they start ---------------------------------------------
 
 
 class IdbCompanionTrackingTests(EnvSandboxMixin, unittest.TestCase):
@@ -1314,7 +1313,7 @@ class IdbCompanionTrackingTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(caught.exception.code, errors.IDB_REQUIRED)
 
 
-# --- I: linear redaction, bounded discovery -------------------------------------------------------
+# --- linear redaction, bounded discovery -------------------------------------------------------
 
 
 class RedactionTimingTests(unittest.TestCase):
@@ -1357,7 +1356,7 @@ class RedactionTimingTests(unittest.TestCase):
         self.assertLessEqual(len(found["command"]), 400)
 
 
-# --- J: the supervised group is signalled while its leader pins the id ----------------------------
+# --- the supervised group is signalled while its leader pins the id ----------------------------
 
 
 GRANDPARENT = textwrap.dedent("""\
@@ -1416,7 +1415,7 @@ class SupervisedKillOrderTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(processes.entries(), [])
 
 
-# --- review round 1: companion signatures, the Android setting read, settle text, find index
+# --- companion signatures, the Android setting read, settle text, find index
 
 
 class CompanionSignatureTests(_Cli):
@@ -1538,8 +1537,8 @@ class SettleHonestyTests(_Cli):
         self.assertTrue(error.endswith("raise timeoutMs"))
 
     def test_a_change_then_a_short_hold_is_said_precisely(self) -> None:
-        """Review round 2: a change early and identical snapshots after it,
-        short of the quiet window, is not "still changing"."""
+        """A change early and identical snapshots after it, short of the
+        quiet window, is not "still changing"."""
         now = [0.0]
         frames = iter(["a", "b", "b", "b", "b", "b", "b", "b", "b", "b"])
 
@@ -1606,8 +1605,8 @@ class SettleHonestyTests(_Cli):
 
 
 class OwnershipPrecisionTests(_Cli):
-    """Review round 2: ownership checks match whole arguments, and an empty
-    signature verifies nothing."""
+    """Ownership checks match whole arguments, and an empty signature
+    verifies nothing."""
 
     def test_a_prefix_colliding_serial_is_not_our_recorder(self) -> None:
         cli = _load_cli()
@@ -1712,7 +1711,7 @@ class FindIndexTests(_Cli):
         return str(path)
 
     def test_a_single_result_carries_its_index(self) -> None:
-        screen = self.dump(REVIEWER_SCREEN)
+        screen = self.dump(ZERO_THEN_TWO)
         code, found = self.run_cli("ui", "find", "--dump", screen, "--desc", "Add",
                                    "--mode", "exact", "--index", "1")
         self.assertEqual(code, 0, found)

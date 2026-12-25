@@ -42,7 +42,7 @@ TOOL_ENV = ("AUTONOM_ADB", "AUTONOM_SIMCTL", "AUTONOM_IDB", "AUTONOM_MITMDUMP",
             "AUTONOM_AXE", "AUTONOM_IOS_HID", "AUTONOM_IDB_COMPANION",
             "AUTONOM_IDB_COMPANION_BIN", "AUTONOM_IDB_STATE_FILE", "AUTONOM_FAKE_STATE", "AUTONOM_FAKE_LOG",
             "DEVELOPER_DIR", "AUTONOM_NODE",
-            # the JDK and SDK the Android helper build would find (this Mac has both)
+            # the JDK and SDK the Android helper build would find
             "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT")
 FAKE_TOOLS = ROOT / "tests/fakes/fake_android_tools.py"
 
@@ -67,7 +67,7 @@ def fakes_path(tmp: str) -> str:
 
 
 class DoctorTests(unittest.TestCase):
-    """CAP-DOC-001..003 — one answer to 'what can this machine do?'."""
+    """One answer to 'what can this machine do?'."""
 
     def _run(self, *args: str, bare: bool = False, cwd: str | None = None,
              home: str | None = None):
@@ -248,8 +248,8 @@ class DoctorTests(unittest.TestCase):
 
 
 class FixCommandTests(unittest.TestCase):
-    """QW-06 / RISK-006 — the Canvas Setup checklist shows doctor's own fix
-    commands; exporting them changed nothing doctor prints."""
+    """The Canvas Setup checklist shows doctor's own fix commands;
+    exporting them changed nothing doctor prints."""
 
     def test_exported_constants_keep_the_text_doctor_printed(self) -> None:
         self.assertEqual(doctor.BREW_TRUST_HINT,
@@ -302,9 +302,9 @@ def tool_wrapper(path: Path, tool: str) -> Path:
 
 
 class AndroidHelperCapabilityTests(unittest.TestCase):
-    """AH-02: `doctor` names the helper's tools and whether their build is
-    cached, builds nothing, and asks no tool when the backend is uiautomator.
-    A fake JDK and SDK under a temporary directory; nothing real reachable."""
+    """`doctor` names the helper's tools and whether their build is cached,
+    builds nothing, and asks no tool when the backend is uiautomator. A fake
+    JDK and SDK under a temporary directory; nothing real reachable."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -461,7 +461,7 @@ class NodeCheckTests(EnvSandboxMixin, unittest.TestCase):
 
 
 class XcodeSimulatorKitTests(unittest.TestCase):
-    """IOS-001 — doctor detects the Xcode 27 SimulatorKit move.
+    """Doctor detects the Xcode 27 SimulatorKit move.
 
     A synthetic Xcode.app and a PATH holding only fakes: nothing here reads
     the real Xcode, companion, or AXe on the developer's machine.
@@ -590,7 +590,7 @@ class XcodeSimulatorKitTests(unittest.TestCase):
 
 
 class SlowDeviceTests(EnvSandboxMixin, unittest.TestCase):
-    """IOS-006 — a timed-out probe is a warning, never an abort."""
+    """A timed-out probe is a warning, never an abort."""
 
     def setUp(self) -> None:
         self.sandbox_home()

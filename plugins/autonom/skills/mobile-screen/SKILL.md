@@ -91,9 +91,9 @@ python3 <autonom-root>/scripts/autonom.py screenshot --agent   # Android: small 
 python3 <autonom-root>/scripts/autonom.py record start --name login
 python3 <autonom-root>/scripts/autonom.py record stop
 
-# Offline parse of a dump (CI / fixtures) — the platform is detected from the file
-python3 <autonom-root>/scripts/autonom.py ui tree --dump tests/fixtures/ui_dump.xml
-python3 <autonom-root>/scripts/autonom.py ui tree --dump tests/fixtures/idb_describe_all_sample.json
+# Offline parse of a saved dump — the platform is detected from the file
+python3 <autonom-root>/scripts/autonom.py ui tree --dump <saved-dump.xml>
+python3 <autonom-root>/scripts/autonom.py ui tree --dump <saved-describe-all.json>
 ```
 
 Every reply is one line of JSON. In an agent-profile session the action verbs,
@@ -576,8 +576,8 @@ Refusals and what they mean:
 - Screenshots remain `autonom screenshot` even when the tree is empty.
 
 Use before/after trees or screenshots to verify the actual result. Fallback
-choices and flow steps remain in the session journal. See
-`docs/IOS_UI_RECOVERY.md` in the Autonom repository for implementation details.
+choices and flow steps remain in the session journal. Implementation details:
+<https://github.com/aiatsuk/autonom/blob/main/docs/IOS_UI_RECOVERY.md>.
 
 ## Explicit sessions
 
@@ -585,10 +585,10 @@ choices and flow steps remain in the session journal. See
 without changing the current session. A stopped session stays readable (`journal`,
 `shots`, `logs`, `report` but not `report serve`, `session show|outputs`) and refuses
 everything else with `session_stopped`; another target's flags are refused with
-`session_target_mismatch`. One session per machine store still applies:
-`session start` refuses a second one. A stopped session's journal never grows: a
-command that names it is journaled in the current session, if there is one.
-`mobile-session` has the full ownership rules.
+`session_target_mismatch`. `session start` refuses a second live session unless
+`--alongside` (one live session per target). A stopped session's journal never
+grows: a command that names it is journaled in the current session, if there is
+one. `mobile-session` has the full ownership rules.
 
 Android launcher failures can be handled with
 `session launch <app> --activity <component>`; normal launch now resolves the

@@ -1,5 +1,5 @@
-"""TEST-003 / TEST-004: Android reads, inputs, settle and the coordinate guard
-through the on-device helper (AU-01..AU-05, AH-07, RISK-003/004/010/019/020).
+"""Android reads, inputs, settle and the coordinate guard through the
+on-device helper.
 
 Every case runs against `tests/fakes/fake_adb.py` (the exact argv of every adb
 call is logged, and it models the helper's device side) and
@@ -67,7 +67,7 @@ except ImportError:  # direct `python3 -m unittest tests.test_...` runs
 
 
 def is_size_call(call: list[str]) -> bool:
-    """`wm size` and the rotation sources: the per-tap lookups AU-04 removes."""
+    """`wm size` and the rotation sources: the per-tap lookups the helper makes needless."""
     return (call[:3] == ["shell", "wm", "size"] or call[:3] == ["shell", "dumpsys", "input"]
             or call[:3] == ["shell", "dumpsys", "window"]
             or call[:5] == ["shell", "settings", "get", "system", "user_rotation"])
@@ -209,8 +209,8 @@ class BackendCase(EnvSandboxMixin, unittest.TestCase):
         return [entry for entry in entries if entry.get("verb") == verb]
 
     def assert_observe_interrupted(self, payload: dict[str, Any], verb: str) -> None:
-        """AL-11: the action ran (ok), observe says it was cut off and that
-        the input must not be sent again."""
+        """The action ran (ok), observe says it was cut off and that the
+        input must not be sent again."""
         self.assertIs(payload.get("ok"), True, payload)
         self.assertNotIn("error_code", payload)
         error = payload["observe_error"]
@@ -223,10 +223,10 @@ class BackendCase(EnvSandboxMixin, unittest.TestCase):
             self.assertNotIn(key, payload)
 
 
-# --- backend choice (AU-05, AH-02) -------------------------------------------------------
+# --- backend choice ----------------------------------------------------------------------
 
 class BackendChoiceTests(BackendCase):
-    def test_uiautomator_builds_pushes_and_contacts_no_helper(self) -> None:  # AU-05-S01
+    def test_uiautomator_builds_pushes_and_contacts_no_helper(self) -> None:
         self.set_env(AUTONOM_ANDROID_UI_BACKEND="uiautomator")
         nodes = ui.snapshot(self.target)
         self.assertTrue(any(node.get("text") == "Network & internet" for node in nodes))
@@ -284,7 +284,7 @@ class BackendChoiceTests(BackendCase):
         self.assertEqual(self.helper.ops(), [])
         self.built.assert_not_called()
 
-    def test_auto_without_tools_falls_back_with_the_reason_and_a_hint(self) -> None:  # AH-02-S01
+    def test_auto_without_tools_falls_back_with_the_reason_and_a_hint(self) -> None:
         self.no_tools()
         code, payload = self.cli("ui", "tree")
         self.assertEqual(code, 0, payload)
@@ -379,7 +379,7 @@ class BackendChoiceTests(BackendCase):
         self.assertEqual(code, 0, payload)
         self.assertEqual(payload["ui_backend"], "helper")
 
-    # -- every verb that runs reads or inputs with the value checks it (AU-05)
+    # -- every verb that runs reads or inputs with the value checks it
 
     FLOW = ("schema: autonom.dev/flow/v1\nappId: com.example.app\nname: t\n---\n"
             "- tapOn:\n    selector:\n      text: Apps\n")
@@ -476,10 +476,10 @@ class BackendChoiceTests(BackendCase):
         self.assert_refused(envelope, "android", "auto, helper, uiautomator")
 
 
-# --- reads (AU-01, AH-07) ------------------------------------------------------------
+# --- reads ---------------------------------------------------------------------------
 
 class ReadTests(BackendCase):
-    def test_helper_xml_parses_exactly_like_the_uiautomator_dump(self) -> None:  # AU-01-S01
+    def test_helper_xml_parses_exactly_like_the_uiautomator_dump(self) -> None:
         dump = HOME_DUMP.read_text(encoding="utf-8")
         from_helper = ui.nodes_from_payload("android", HOME_XML)
         from_dump = ui.nodes_from_payload("android", dump)
@@ -501,7 +501,7 @@ class ReadTests(BackendCase):
         self.assertEqual(self.size_calls(), [])
         self.assertEqual([item["op"] for item in self.ops()], ["read"])
 
-    def test_a_never_idle_screen_is_read_and_marked_not_settled(self) -> None:  # AU-01-S02
+    def test_a_never_idle_screen_is_read_and_marked_not_settled(self) -> None:
         self.helper.xml = ABOUT_XML
         self.helper.replies["read"] = {
             "settled": False, "settle_ms": 2000,
@@ -525,7 +525,7 @@ class ReadTests(BackendCase):
                                        "busy": {"events": 37,
                                                 "packages": {"com.android.settings": 37}}}
 
-    def test_ui_find_reports_a_read_that_did_not_settle(self) -> None:  # AU-01
+    def test_ui_find_reports_a_read_that_did_not_settle(self) -> None:
         self.never_idle()
         code, payload = self.cli("ui", "find", "--text", "Android version")
         self.assertEqual(code, 0, payload)
@@ -564,7 +564,7 @@ class ReadTests(BackendCase):
         self.assertNotIn("accessibility_recovery", payload)
         self.assertEqual((payload["settled"], payload["settle_ms"]), (False, 2000))
 
-    def test_ui_find_through_uiautomator_keeps_todays_reply(self) -> None:  # ODA-001
+    def test_ui_find_through_uiautomator_keeps_todays_reply(self) -> None:
         self.set_env(AUTONOM_ANDROID_UI_BACKEND="uiautomator")
         code, payload = self.cli("ui", "find", "--text", "Battery")
         self.assertEqual(code, 0, payload)
@@ -582,7 +582,7 @@ class ReadTests(BackendCase):
         self.assertNotIn("settled", payload, "uiautomator says nothing of a settle")
         self.assertNotIn("settle_ms", payload)
 
-    def test_ui_do_reports_a_final_screen_that_did_not_settle(self) -> None:  # AU-01
+    def test_ui_do_reports_a_final_screen_that_did_not_settle(self) -> None:
         self.start_session()
         self.never_idle()
         code, payload = self.cli("ui", "do",
@@ -608,7 +608,7 @@ class ReadTests(BackendCase):
                            if call[:2] == ["forward", "--remove"]
                            or call[:2] == ["shell", "kill"]]
         self.assertTrue(kill_or_forward, calls)
-        self.assertLess(max(kill_or_forward), dump_at, "the helper is stopped first (INV-3)")
+        self.assertLess(max(kill_or_forward), dump_at, "the helper is stopped first")
         self.assertEqual(self.helper.ops("quit")[-1]["op"], "quit")
         self.assertFalse(helper_mod.has_record(SERIAL))
         provenance = ui_android.provenance(SERIAL)
@@ -630,7 +630,7 @@ class ReadTests(BackendCase):
         self.assertEqual(caught.exception.extra["helper_error"], "internal")
         self.assertNotIn(DUMP, self.calls())
 
-    def test_explicit_uiautomator_stops_a_live_helper_first(self) -> None:  # AH-07, INV-3
+    def test_explicit_uiautomator_stops_a_live_helper_first(self) -> None:
         self.running_helper(pid=100)
         self.set_env(AUTONOM_ANDROID_UI_BACKEND="uiautomator")
         ui.snapshot(self.target)
@@ -651,8 +651,8 @@ class ReadTests(BackendCase):
         self.assertEqual(self.calls(), [DUMP])
 
     def test_the_sparse_tree_recovery_stops_the_helper_before_uiautomator(self) -> None:
-        """RISK-020: the recovery of `ui tree` reads again; a read the helper
-        fails there falls back to uiautomator only after the helper stopped."""
+        """The recovery of `ui tree` reads again; a read the helper fails there
+        falls back to uiautomator only after the helper stopped."""
         self.start_session()
         self.helper.xml = SPARSE_XML.read_text(encoding="utf-8")
         self.update_device(ui_dump=str(SPARSE_XML), ui_dump_after_launch=str(HOME_DUMP),
@@ -700,8 +700,8 @@ class UseLockTests(BackendCase):
     helper only while it holds it. Held by another Autonom process past the
     wait, the helper is busy: nothing is sent, stopped or dumped. Held by
     this call, a helper that does not answer is stuck: it is stopped and
-    started once (AH-05), and a second failure falls back (auto) or fails
-    (helper mode)."""
+    started once, and a second failure falls back (auto) or fails (helper
+    mode)."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -929,7 +929,7 @@ class UseLockTests(BackendCase):
 
     # -- held by this call: a helper that does not answer is stuck
 
-    def test_a_stuck_helper_is_stopped_and_started_once(self) -> None:  # (b), AH-05
+    def test_a_stuck_helper_is_stopped_and_started_once(self) -> None:
         self.helper.hung_hellos = 1
         self.clear_calls()
         code, payload = self.cli("ui", "tree")
@@ -963,7 +963,7 @@ class UseLockTests(BackendCase):
         self.assertEqual(self.device().get("helper_procs"), {})
         self.assertEqual(self.ops(), [])
 
-    def test_a_read_unanswered_twice_falls_back_in_auto(self) -> None:  # (c), AH-05
+    def test_a_read_unanswered_twice_falls_back_in_auto(self) -> None:
         """A wedged helper: its read never answered, and then neither its
         hello. The read is retried once on a restarted helper; the second
         failure falls back, and the stop before the dump (holding the use
@@ -996,7 +996,7 @@ class UseLockTests(BackendCase):
         self.assertEqual(len(self.helper.wait_ops("read", 2)), 2)
         self.assertNotIn(DUMP, self.calls())
 
-    def test_an_unanswered_input_is_uncertain_and_sent_once(self) -> None:  # (e), AH-06
+    def test_an_unanswered_input_is_uncertain_and_sent_once(self) -> None:
         self.helper.hung = {"tap": 1}
         self.clear_calls()
         code, payload = self.cli("ui", "tap", "--x", "540", "--y", "700")
@@ -1073,7 +1073,7 @@ class UseLockTests(BackendCase):
         self.assert_kept()
 
     def test_another_directorys_call_in_flight_is_not_cut(self) -> None:
-        """The review's scenario: another directory's call is in the helper
+        """Another directory's call is in the helper
         (a settle) when this one reads. Its call gets its answer, and the
         same helper serves this read; nothing is killed or restarted."""
         self.share_with_another_state_directory()
@@ -1162,10 +1162,10 @@ class UseLockTests(BackendCase):
         self.assertFalse(helper_mod.has_record(SERIAL))
 
 
-# --- inputs (AU-02, AH-06) -----------------------------------------------------------
+# --- inputs --------------------------------------------------------------------------
 
 class InputTests(BackendCase):
-    def test_a_selector_tap_goes_to_the_helper(self) -> None:  # AU-02-S01
+    def test_a_selector_tap_goes_to_the_helper(self) -> None:
         code, payload = self.cli("ui", "tap", "--text", "Network & internet")
         self.assertEqual(code, 0, payload)
         self.assertEqual((payload["backend"], payload["ui_backend"], payload["input_backend"]),
@@ -1291,7 +1291,7 @@ class InputTests(BackendCase):
         self.assertEqual(self.inputs(), [])
         self.assertEqual(self.ops("key"), [])
 
-    def test_a_tap_without_a_reply_is_uncertain_and_never_sent_again(self) -> None:  # AH-06-S01
+    def test_a_tap_without_a_reply_is_uncertain_and_never_sent_again(self) -> None:
         self.helper.drop_after = {"tap": 1}
         code, envelope = self.cli("ui", "tap", "--x", "100", "--y", "200")
         self.assertEqual(code, 2, envelope)
@@ -1329,7 +1329,7 @@ class InputTests(BackendCase):
         self.assertEqual(caught.exception.extra["screen"], [1080, 2400])
         self.assertEqual([item["op"] for item in self.ops()], ["display"])
 
-    def test_typing_goes_through_the_helper(self) -> None:  # AT-01
+    def test_typing_goes_through_the_helper(self) -> None:
         self.assertEqual(ui.type_text(self.target, "abc"), "helper")
         [typed] = self.ops("type")
         self.assertEqual(typed["text"], "abc")
@@ -1352,10 +1352,10 @@ class InputTests(BackendCase):
         self.assertEqual(self.helper.ops(), [], "the opt-out contacts no helper")
 
 
-# --- settle after input (AU-03) ---------------------------------------------------------
+# --- settle after input -----------------------------------------------------------------
 
 class SettleTests(BackendCase):
-    def test_an_observed_tap_takes_one_round_trip(self) -> None:  # AU-03-S01
+    def test_an_observed_tap_takes_one_round_trip(self) -> None:
         self.helper.xml_after = NETWORK_XML
         code, payload = self.cli("ui", "tap", "--text", "Network & internet", "--observe")
         self.assertEqual(code, 0, payload)
@@ -1390,7 +1390,7 @@ class SettleTests(BackendCase):
         self.assertIn("--observe-timeout-ms", warning["hint"])
         self.assertIn('"Airplane mode"', payload["screen"]["outline"], "still reported")
 
-    def test_an_interrupt_while_the_helper_settles_keeps_the_action(self) -> None:  # AL-11
+    def test_an_interrupt_while_the_helper_settles_keeps_the_action(self) -> None:
         """Ctrl-C while the helper settles after an observed tap: its request
         was written, so the tap happens, and the reply says the action ran
         (as an interrupt during observe's own settle does under
@@ -1563,9 +1563,9 @@ class SettleTests(BackendCase):
         self.assertLessEqual(read["max_ms"], 800)
 
     def test_an_adb_input_is_observed_through_one_helper_read(self) -> None:
-        # typing goes through the helper now (AT-01); a key name Autonom has
-        # no number for is an input auto still sends with adb while the
-        # helper serves the reads
+        # typing goes through the helper now; a key name Autonom has no
+        # number for is an input auto still sends with adb while the helper
+        # serves the reads
         code, payload = self.cli("ui", "key", "KEYCODE_SOMETHING_NEW", "--observe")
         self.assertEqual(code, 0, payload)
         self.assertEqual(payload["input_backend"], "adb")
@@ -1578,7 +1578,7 @@ class SettleTests(BackendCase):
         self.assertIs(payload["settled"], True)
         self.assertNotIn(DUMP, self.calls())
 
-    def test_an_observed_type_through_the_helper_takes_one_round_trip(self) -> None:  # AT-01
+    def test_an_observed_type_through_the_helper_takes_one_round_trip(self) -> None:
         code, payload = self.cli("ui", "type", "abc", "--observe")
         self.assertEqual(code, 0, payload)
         self.assertEqual(payload["input_backend"], "helper")
@@ -1693,10 +1693,10 @@ class SettleTests(BackendCase):
         self.assertEqual(self.inputs(), [])
 
 
-# --- the coordinate guard's size (AU-04, RISK-010) ---------------------------------------
+# --- the coordinate guard's size ---------------------------------------------------------
 
 class GuardSizeTests(BackendCase):
-    def test_a_coordinate_tap_after_a_tree_makes_no_size_call(self) -> None:  # AU-04-S01
+    def test_a_coordinate_tap_after_a_tree_makes_no_size_call(self) -> None:
         self.set_env(AUTONOM_ANDROID_UI_BACKEND="uiautomator")
         self.start_session()
         code, payload = self.cli("ui", "tree")
@@ -1804,7 +1804,7 @@ class GuardSizeTests(BackendCase):
     # Battery's title is at [189,1078][1036,1137] in the Settings home dump
     BATTERY_TAP = ["shell", "input", "tap", "612", "1107"]
 
-    def test_a_uiautomator_selector_tap_takes_the_size_from_its_own_dump(self) -> None:  # AU-04
+    def test_a_uiautomator_selector_tap_takes_the_size_from_its_own_dump(self) -> None:
         """No `ui tree` before it, nothing recorded: one dump, then the tap,
         and nothing in between (no `wm size`, `dumpsys input`, `dumpsys
         window`, `settings get`)."""
@@ -1814,7 +1814,7 @@ class GuardSizeTests(BackendCase):
         self.assertEqual(self.calls(), [DUMP, self.BATTERY_TAP])
         self.assertEqual(self.helper.ops(), [], "no helper contacted")
         for key in ("ui_backend", "input_backend", "fallback_reason"):
-            self.assertNotIn(key, payload, "the opt-out reply is today's (ODA-001)")
+            self.assertNotIn(key, payload, "the opt-out reply has no helper keys")
 
     def test_after_an_auto_fallback_a_selector_tap_asks_no_size_either(self) -> None:
         self.no_tools()
@@ -1886,10 +1886,10 @@ class GuardSizeTests(BackendCase):
 class SharedSizeLookupTests(BackendCase):
     """`ui.screen_size` outside the coordinate guard (Mobile Canvas's
     /status poll through the bridge's `screen-size` op, a Canvas recording
-    on an emulator, the Flow engine's cache) stays today's `wm size` and
+    on an emulator, the Flow engine's cache) stays the `wm size` and
     rotation lookup in the default auto mode: it never builds, starts,
-    asks or waits for the helper (impact analysis: Canvas is unaffected;
-    NG-4). Only the guard asks the helper's display."""
+    asks or waits for the helper. Only the guard asks the helper's
+    display."""
 
     def assert_helper_untouched(self) -> None:
         self.assertEqual(self.helper.ops(), [], "not even a hello")
@@ -1984,7 +1984,7 @@ class DumpScreenTests(unittest.TestCase):
                                                 '</hierarchy>'), (5, 6, None))
 
 
-# --- Flow (RISK-019, AU-02 provenance) ----------------------------------------------------
+# --- Flow, and which backend served it ----------------------------------------------------
 
 class FlowTests(BackendCase):
     HEAD = "schema: autonom.dev/flow/v1\nappId: com.example.app\nname: t\n---\n"
@@ -2034,7 +2034,7 @@ class FlowTests(BackendCase):
                          ("uiautomator", "javac not found"))
         self.assertNotIn("input_backend", check)
 
-    def test_a_step_event_says_whether_its_helper_read_settled(self) -> None:  # AU-01
+    def test_a_step_event_says_whether_its_helper_read_settled(self) -> None:
         self.helper.xml = ABOUT_XML
         self.helper.replies["read"] = {"settled": False, "settle_ms": 2000}
         runner, result = self.run_flow(
@@ -2062,7 +2062,7 @@ class FlowTests(BackendCase):
         self.assertIs(step["settled"], step["settle"]["settled"])
         self.assertNotIn("settle_ms", step)
 
-    def test_a_step_read_through_uiautomator_carries_no_settle(self) -> None:  # ODA-001
+    def test_a_step_read_through_uiautomator_carries_no_settle(self) -> None:
         self.set_env(AUTONOM_ANDROID_UI_BACKEND="uiautomator")
         runner, result = self.run_flow("- assertVisible:\n    selector:\n      text: Apps\n")
         self.assertEqual(result.status, "passed")
@@ -2163,7 +2163,7 @@ class CliProcessTests(BackendCase):
         self.assertNotIn(DUMP, self.calls())
         self.assertEqual([item["op"] for item in self.ops()][-2:], ["read", "tap"])
 
-    def test_a_real_interrupt_while_the_helper_settles_keeps_the_action(self) -> None:  # AL-11
+    def test_a_real_interrupt_while_the_helper_settles_keeps_the_action(self) -> None:
         """A host's SIGINT 0.x s after the observed tap reached the helper,
         while the helper settles: exit 130, the reply on stdout says the tap
         ran (observe_error interrupted), the journal records it ok, and the
@@ -2345,10 +2345,10 @@ class ClipboardTests(BackendCase):
 
 
 class PopupWindowTests(BackendCase):
-    """A helper read with the text-selection menu open (Settings search,
-    API 29, 2026-12-09): the active window's root, then the app's popup
-    windows above it as more roots (the two selection handles and the
-    floating toolbar with Cut, Copy, Paste, Share, Select all)."""
+    """A helper read with the text-selection menu open (Settings search, API
+    29): the active window's root, then the app's popup windows above it as
+    more roots (the two selection handles and the floating toolbar with Cut,
+    Copy, Paste, Share, Select all)."""
 
     MENU = ["Cut", "Copy", "Paste", "Share", "Select all"]
 

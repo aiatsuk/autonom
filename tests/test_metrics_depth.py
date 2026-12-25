@@ -1,4 +1,4 @@
-"""Metrics depth (§2.4–2.6): memory pack, frames, trace presets, stimuli."""
+"""Metrics depth: memory pack, frames, trace presets, stimuli."""
 from __future__ import annotations
 
 import importlib.util

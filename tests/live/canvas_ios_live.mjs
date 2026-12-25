@@ -3,11 +3,12 @@
  * Live acceptance for the Mobile Canvas iOS fast transport (idb).
  *
  * Not part of `node --test tests/*.test.mjs`: each case starts this checkout's Canvas on
- * the one test Simulator Autonom-Fast-Test with `--transport auto`, checks that it chose
- * idb and started its own idb_companion, and drives the page in Chromium through
- * Playwright. Any other UDID is refused. The Simulator is booted only when it is shut
- * down, and shut down again at the end in that case; Settings is closed again when the
- * case opened it. A case passes only when the Simulator is back in its initial state.
+ * one test Simulator with `--transport auto`, checks that it chose idb and started its own
+ * idb_companion, and drives the page in Chromium through Playwright. The Simulator is named
+ * by TEST_UDID and TEST_NAME below: put the UDID of your own Simulator called
+ * Autonom-Fast-Test there; any other UDID is refused. The Simulator is booted only when it
+ * is shut down, and shut down again at the end in that case; Settings is closed again when
+ * the case opened it. A case passes only when the Simulator is back in its initial state.
  *
  * Chromium runs headed by default, its window placed off screen (--window-position), since
  * headless Chromium fires animation frames unevenly and so cannot show 60 fps steadily;
@@ -19,13 +20,13 @@
  * never read, stop or write the user's own sessions. It is removed at the end unless
  * --keep-home is given.
  *
- *   node tests/live/canvas_ios_live.mjs --udid AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB \
+ *   node tests/live/canvas_ios_live.mjs --udid <UDID> \
  *     --case video|input|controls [--evidence-dir DIR] [--idb-companion PATH] [--playwright DIR] \
  *     [--seconds 10] [--python python3] [--xcrun xcrun] [--idb idb] [--headless] [--keep-home]
  *
- * Playwright comes from --playwright, AUTONOM_PLAYWRIGHT, ~/pr/platform/node_modules/playwright,
- * then a `playwright` package Node can resolve; /opt/pw-browsers is used as the browser
- * folder when it exists and PLAYWRIGHT_BROWSERS_PATH is not set.
+ * Playwright comes from --playwright, AUTONOM_PLAYWRIGHT, then a `playwright` package Node
+ * can resolve. Set PLAYWRIGHT_BROWSERS_PATH when the browsers are not in Playwright's
+ * default folder.
  *
  * Cases:
  *   video  first a static control window (no input), then --seconds of Settings flung up
@@ -50,17 +51,18 @@
  *          Volume down, read back as `sim_volume` in the Simulator's audiosettings.plist, which
  *          must rise and then return (the Mac's output volume is read before and after, and
  *          must not change), then the same through HTTP POST /key KEYCODE_VOLUME_UP/DOWN (the
- *          action bridge presses the buttons with `idb ui button`). A freshly booted Simulator keeps a placeholder there until its audio
- *          service writes the level, so the case waits 30 s after a boot it made, and while the
- *          value is still a placeholder pairs of Volume up and Volume down (no net change) go
- *          first (in the report as `priming`); a paste of the test string, read back with clipboard-get (the
- *          report keeps only whether it matched); a mirrored two-finger pinch, which must be
- *          one HID event sent at release, then a one-finger tap at the status bar (two HID
- *          events); the journal must hold the pinch as a gesture with pointers 2, the tap as a
- *          gesture with pointers 1, two system records (after any priming ones), two key records
- *          (VOLUME_UP, VOLUME_DOWN) and one paste record. The Simulator
- *          pasteboard is put back as found. Writes controls.json. Like input, it starts a
- *          session and, when none runs, the idb CLI's companion, which types the paste.
+ *          action bridge presses the buttons with `idb ui button`). A freshly booted Simulator
+ *          keeps a placeholder there until its audio service writes the level, so the case waits
+ *          30 s after a boot it made, and while the value is still a placeholder pairs of Volume
+ *          up and Volume down (no net change) go first (in the report as `priming`); a paste of
+ *          the test string, read back with clipboard-get (the report keeps only whether it
+ *          matched); a mirrored two-finger pinch, which must be one HID event sent at release,
+ *          then a one-finger tap at the status bar (two HID events); the journal must hold the
+ *          pinch as a gesture with pointers 2, the tap as a gesture with pointers 1, two system
+ *          records (after any priming ones), two key records (VOLUME_UP, VOLUME_DOWN) and one
+ *          paste record. The Simulator pasteboard is put back as found. Writes controls.json.
+ *          Like input, it starts a session and, when none runs, the idb CLI's companion, which
+ *          types the paste.
  *
  * Each report has `ok` and the steps done so far also when the case fails midway; the
  * script exits non-zero when its oracle fails.
@@ -80,11 +82,12 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const CANVAS = join(ROOT, "plugins/autonom/skills/android-emulator-browser/scripts/android-emulator-browser.mjs");
 const AUTONOM = join(ROOT, "scripts/autonom.py");
 const CASES = ["video", "input", "controls"];
-// The only Simulator these cases may touch (C-4).
+// The only Simulator these cases may touch. The UDID is a placeholder: put the UDID of your
+// own test Simulator, named as in TEST_NAME, here.
 const TEST_UDID = "AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB";
 const TEST_NAME = "Autonom-Fast-Test";
 const SETTINGS = "com.apple.Preferences";
-// VER-003 and VER-004 bars.
+// What a passing run must reach.
 const FPS_BAR = 55;
 const SSIM_BAR = 0.99;
 const JOIN_BAR_MS = 2500;
@@ -162,7 +165,9 @@ function usage(message) {
 }
 
 if (!args.udid) usage("--udid is required; the cases never pick a Simulator by themselves");
-if (args.udid !== TEST_UDID) usage(`the cases run only on ${TEST_NAME} (${TEST_UDID}), not on ${args.udid}`);
+if (args.udid !== TEST_UDID) {
+  usage(`the cases run only on ${TEST_NAME} (TEST_UDID in this script, now ${TEST_UDID}), not on ${args.udid}`);
+}
 if (!CASES.includes(args.case)) usage(`--case must be one of ${CASES.join(", ")}`);
 const seconds = Number(args.seconds);
 if (!Number.isFinite(seconds) || seconds < 2 || seconds > 120) usage("--seconds must be from 2 to 120");
@@ -389,11 +394,7 @@ async function startCanvas() {
 }
 
 async function loadPlaywright() {
-  if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync("/opt/pw-browsers")) {
-    process.env.PLAYWRIGHT_BROWSERS_PATH = "/opt/pw-browsers";
-  }
-  const candidates = [args.playwright, process.env.AUTONOM_PLAYWRIGHT,
-    join(homedir(), "pr/platform/node_modules/playwright")].filter(Boolean);
+  const candidates = [args.playwright, process.env.AUTONOM_PLAYWRIGHT].filter(Boolean);
   for (const directory of candidates) {
     const entry = join(directory, "index.mjs");
     if (existsSync(entry)) return await import(pathToFileURL(entry).href);

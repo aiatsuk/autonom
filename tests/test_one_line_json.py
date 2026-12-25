@@ -1,6 +1,6 @@
-"""One-line JSON (AL-10): every JSON reply on stdout is one line, for every
-caller and profile, with the same keys, values and key order the indented
-form had. Error envelopes on stderr stay one line.
+"""One-line JSON: every JSON reply on stdout is one line, for every caller
+and profile, with the same keys, values and key order the indented form
+had. Error envelopes on stderr stay one line.
 
 Two oracles: a subprocess run shows what really reaches stdout (one line,
 one trailing newline, a JSON object), and an in-process run of the same verb
@@ -130,7 +130,7 @@ class OneLineCase(EnvSandboxMixin, unittest.TestCase):
 
 
 class OfflineVerbTests(OneLineCase):
-    """AL-10-S01 on verbs that need no device."""
+    """Verbs that need no device."""
 
     def test_offline_verbs_print_one_line(self) -> None:
         for argv in (("version",),
@@ -169,7 +169,7 @@ class OfflineVerbTests(OneLineCase):
 
 
 class DeviceVerbTests(OneLineCase):
-    """AL-10-S01 on verbs that drive the fake adb, both profiles."""
+    """Verbs that drive the fake adb, both profiles."""
 
     def android(self, *argv: str) -> subprocess.CompletedProcess:
         return self.run_cli("--adb", str(FAKE_ADB), "--serial", SERIAL, *argv)

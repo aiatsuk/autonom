@@ -1,4 +1,4 @@
-"""Pre-test pack view (tp-019): one offline, injection-safe HTML document.
+"""Pre-test pack view: one offline, injection-safe HTML document.
 
 ``view.render`` is pure: it reads a summary dict and an optional review status
 and returns text. The tests still run under a temporary ``AUTONOM_HOME`` so a
@@ -31,7 +31,7 @@ SECTIONS = ("findings", "checks", "health", "review", "coverage", "files", "timi
 
 
 def full_summary() -> dict:
-    """A summary with every section filled, shaped like contract section 3."""
+    """A summary with every section filled."""
     return {
         "schema": "autonom.pretest-summary/v1",
         "pretest_id": "pt_20261010T101500_a1b2c3",
@@ -491,7 +491,7 @@ class LayoutTests(ViewTestBase):
 
 class FixRound3ViewTests(ViewTestBase):
     """Review commands with the real pack path, the verdict reason with the
-    check title, mock rules in steps (fix round 3, items 1 and 6)."""
+    check title, mock rules in steps."""
 
     REAL_COMMANDS = {
         "approve": "autonom pretest review <pack> approve",

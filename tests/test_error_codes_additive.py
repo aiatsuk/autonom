@@ -29,7 +29,7 @@ NEW_CODES = {
     "STALE_REF": "stale_ref",
 }
 
-# Canvas actions (run canvas-multi-device, contract 5.3).
+# Canvas actions.
 NEW_CODES.update({
     "RECORDING_NOT_ACTIVE": "recording_not_active",
     "CAPTURE_NOT_FOUND": "capture_not_found",
@@ -39,14 +39,14 @@ NEW_CODES.update({
     "INSTALL_FAILED": "install_failed",
 })
 
-# Canvas workspace CLI (run canvas-multi-device, contract 6.1).
+# Canvas workspace CLI.
 NEW_CODES.update({
     "CANVAS_NOT_FOUND": "canvas_not_found",
     "CANVAS_AMBIGUOUS": "canvas_ambiguous",
     "WORKSPACE_IN_USE": "workspace_in_use",
 })
 
-# Control lease (run ws-p1p2-control, contract 4.6).
+# Control lease.
 NEW_CODES.update({
     "CONTROL_HELD": "control_held",
     "CONTROL_GENERATION_STALE": "control_generation_stale",
@@ -64,7 +64,7 @@ FOLLOWUP_CODES = {
 }
 NEW_CODES.update(FOLLOWUP_CODES)
 
-# Android reads (agent loop, AL-05): a screen uiautomator never caught idle.
+# Android reads: a screen uiautomator never caught idle.
 ANDROID_READ_CODES = {
     "UI_NOT_IDLE": "ui_not_idle",
 }
@@ -77,19 +77,19 @@ SLIM_CODES = {
     "SIMULATOR_SERVICE_DISABLED": "simulator_service_disabled",
 }
 NEW_CODES.update(SLIM_CODES)
-SLIM_SECTION = "### Simulator slimming (Unreleased)"
+SLIM_SECTION = "### Simulator slimming (0.39.0)"
 
-ANDROID_READ_SECTION = "### Android reads: never-idle screens and element state (Unreleased)"
+ANDROID_READ_SECTION = "### Android reads: never-idle screens and element state (0.37.0)"
 
-# Agent profile round (agent loop): the exit-130 envelope of an interrupt.
+# Agent profile: the exit-130 envelope of an interrupt.
 AGENT_LOOP_CODES = {
     "INTERRUPTED": "interrupted",
 }
 NEW_CODES.update(AGENT_LOOP_CODES)
-AGENT_LOOP_SECTION = "### Agent profile, one-line JSON and observe (Unreleased)"
+AGENT_LOOP_SECTION = "### Agent profile, one-line JSON and observe (0.37.0)"
 
-# iOS device daemon (speed plan 2b): warnings of an unconfirmed input and the
-# daemon's failures. Their COMPATIBILITY.md rows come with the docs task.
+# iOS device daemon: warnings of an unconfirmed input and the daemon's
+# failures.
 IOS_DAEMON_CODES = {
     "INPUT_UNCONFIRMED": "input_unconfirmed",
     "IOS_INPUT_BLOCKED": "ios_input_blocked",
@@ -98,29 +98,29 @@ IOS_DAEMON_CODES = {
     "DAEMON_UNREACHABLE": "daemon_unreachable",
 }
 NEW_CODES.update(IOS_DAEMON_CODES)
-# Android helper round (Run 2): the host client of the on-device helper.
+# Android helper: the host client of the on-device helper.
 ANDROID_HELPER_CODES = {
     "ANDROID_HELPER_UNAVAILABLE": "android_helper_unavailable",
 }
 NEW_CODES.update(ANDROID_HELPER_CODES)
-ANDROID_HELPER_SECTION = "### Android helper: lifecycle and `ui helper` (Unreleased)"
+ANDROID_HELPER_SECTION = "### Android helper: lifecycle and `ui helper` (0.38.0)"
 
-# Android typing round (Run 2, AT-01..AT-03): Unicode typing and `ui fill`.
+# Android typing: Unicode typing and `ui fill`.
 ANDROID_TEXT_CODES = {
     "TEXT_NOT_TYPABLE": "text_not_typable",
     "FILL_TARGET_MISMATCH": "fill_target_mismatch",
 }
 NEW_CODES.update(ANDROID_TEXT_CODES)
-ANDROID_TEXT_SECTION = "### Android typing, `ui fill` and key names (Unreleased)"
+ANDROID_TEXT_SECTION = "### Android typing, `ui fill` and key names (0.38.0)"
 
 # Push notifications: compose, and delivery on an Android emulator.
 PUSH_CODES = {
     "PUSH_NOT_DELIVERED": "push_not_delivered",
 }
 NEW_CODES.update(PUSH_CODES)
-PUSH_SECTION = "### Push compose and Android delivery (Unreleased)"
+PUSH_SECTION = "### Push compose and Android delivery (0.39.0)"
 
-# Host identity (run ws-p3-mcp-adapter, contract 1.1).
+# Host identity.
 NEW_CODES.update({
     "HOST_IDENTITY_INVALID": "host_identity_invalid",
 })
@@ -211,7 +211,7 @@ class AdditiveErrorCodeTests(unittest.TestCase):
         for code in ("`backend_failed`", "`ui_not_idle`"):
             self.assertIn(code, changed)
         self.assertIn("ui_not_idle", text.split("## Response shape", 1)[0],
-                      "the Error codes list names the round")
+                      "the Error codes list names the code")
 
     def test_compatibility_records_the_slim_codes(self) -> None:
         text = (ROOT / "docs/COMPATIBILITY.md").read_text(encoding="utf-8")
@@ -223,7 +223,7 @@ class AdditiveErrorCodeTests(unittest.TestCase):
             with self.subTest(code=name):
                 self.assertEqual(getattr(errors, name), value)
                 self.assertIn(f"| `{value}` |", section)
-                self.assertIn(f"`{value}`", head, "the Error codes list names the round")
+                self.assertIn(f"`{value}`", head, "the Error codes list names the code")
         rows = [line for line in section.splitlines() if line.startswith("| `simulator slim")]
         for code in ("slim_universal_links_off", "slim_push_off", "slim_not_started",
                      "slim_core_kept", "slim_pair_split", "slim_protected_off"):
@@ -244,7 +244,7 @@ class AdditiveErrorCodeTests(unittest.TestCase):
         for name, value in PUSH_CODES.items():
             with self.subTest(code=name):
                 self.assertIn(f"| `{value}` |", section)
-                self.assertIn(f"`{value}`", head, "the Error codes list names the round")
+                self.assertIn(f"`{value}`", head, "the Error codes list names the code")
         for code in ("push_payload_large", "push_notifications_denied", "push_shade_only",
                      "push_silent_unconfirmed"):
             with self.subTest(warning=code):
@@ -269,7 +269,7 @@ class AdditiveErrorCodeTests(unittest.TestCase):
                 self.assertIn(f"| `{value}` |", section)
         self.assertNotIn("No `error_code` is added", section)
         self.assertIn("`interrupted`", text.split("## Response shape", 1)[0],
-                      "the Error codes list names the round")
+                      "the Error codes list names the code")
 
     def test_compatibility_records_the_android_helper_code(self) -> None:
         text = (ROOT / "docs/COMPATIBILITY.md").read_text(encoding="utf-8")
@@ -285,7 +285,7 @@ class AdditiveErrorCodeTests(unittest.TestCase):
             with self.subTest(surface=surface):
                 self.assertTrue(any(row.startswith(surface) for row in rows), surface)
         self.assertIn("`android_helper_unavailable`", text.split("## Response shape", 1)[0],
-                      "the Error codes list names the round")
+                      "the Error codes list names the code")
 
 
     def test_compatibility_records_the_android_text_codes(self) -> None:
@@ -304,7 +304,7 @@ class AdditiveErrorCodeTests(unittest.TestCase):
                 self.assertTrue(any(row.startswith(surface) for row in rows), surface)
         head = text.split("## Response shape", 1)[0]
         for value in ANDROID_TEXT_CODES.values():
-            self.assertIn(f"`{value}`", head, "the Error codes list names the round")
+            self.assertIn(f"`{value}`", head, "the Error codes list names the code")
         # the CLI surface documents the verb and both codes
         capabilities = (ROOT / "docs/CAPABILITIES.md").read_text(encoding="utf-8")
         self.assertIn("autonom ui fill <text>", capabilities)

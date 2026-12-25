@@ -12,7 +12,7 @@ whole suite a second time. This runner does both jobs in one pass:
   machine store, `AUTONOM_IOS_DAEMON=off` unless the caller set it, so no
   test starts a real iOS device daemon, and the harness default
   `AUTONOM_ANDROID_UI_BACKEND=
-  uiautomator` (INV-5: Android UI verbs never build, push or reach the
+  uiautomator` (Android UI verbs never build, push or reach the
   on-device helper unless a test asks for it; a value already in the
   environment is kept);
 - each worker loads `test_aa_env_snapshot` first and `test_zz_env_hygiene`

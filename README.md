@@ -36,8 +36,8 @@ live session watch (`session outputs`,
 status bar on both platforms, a pinned keyboard/locale on iOS, and system
 animations off on Android — with a `repair` hand-off (including ranked
 on-screen candidates) on every failed flow step. iOS input runs through idb
-or, where Xcode 27 broke an older idb companion, through AXe. Domain packs for Flutter, native
-Kotlin/Jetpack Compose, and iOS.  
+or, where Xcode 27 broke an older idb companion, through AXe. Domain packs for
+Flutter, native Kotlin/Jetpack Compose, and iOS.
 
 ## Why Autonom
 
@@ -116,14 +116,16 @@ them. Who may change a device right now is its **control lease**
 changes; once someone holds it, other agents' device-changing commands are
 refused with `control_held` (nothing runs) and a running flow ends
 `interrupted`. A person's first input in the Mobile Canvas takes the lease
-automatically; **Take over**, **Hand back** and an idle timeout
-(`canvas serve --control-idle`, 120 s by default) are explicit.
+automatically; it ends after an idle timeout (`canvas serve --control-idle`,
+120 s by default) or when the page closes.
 
 On iOS the tree comes from idb; input goes through idb, or AXe
 (`brew install cameroncooke/axe/axe`) when `doctor` reports idb's HID broken —
-see [`docs/INSTALL.md`](docs/INSTALL.md) for the Xcode 27 fix.
+see [`docs/INSTALL.md`](docs/INSTALL.md) for the Xcode 27 fix. When idb cannot
+read the tree of an app session, the bundled XCUITest runner takes over
+([`docs/IOS_UI_RECOVERY.md`](docs/IOS_UI_RECOVERY.md)).
 
-See `docs/CAPABILITIES.md` for the full shipped vs planned matrix.
+See `docs/CAPABILITIES.md` for the full capability matrix.
 
 ## Included skills
 
@@ -169,6 +171,14 @@ See `docs/CAPABILITIES.md` for the full shipped vs planned matrix.
 ### One command
 
 ```bash
+git clone https://github.com/aiatsuk/autonom.git && cd autonom
+```
+
+or download `autonom-<version>.tgz` from the
+[releases page](https://github.com/aiatsuk/autonom/releases) and unpack it.
+Then, in that folder:
+
+```bash
 ./install.sh          # checkbox picker: device tools, Claude, Codex, Grok
 ./install.sh --all    # headless: everything
 ./install.sh claude codex
@@ -211,7 +221,7 @@ in a new session. The default source follows the repository's default branch.
 Its matching release may not yet exist, in which case setup reports that and
 leaves the CLI intact until publication.
 
-For a reproducible **fresh** install, add `--ref v0.37.0` to the marketplace
+For a reproducible **fresh** install, add `--ref v0.40.2` to the marketplace
 registration command. A pinned tag stays pinned on upgrade. Changing an
 existing ref requires replacing the marketplace registration; adding the same
 marketplace with another ref is refused. Preserve installed options and scope
@@ -258,6 +268,8 @@ See `docs/INSTALL.md` for uninstall, prefixes, and details.
 
 ## Local validation
 
+From a git checkout (the release bundle does not carry the tests):
+
 ```bash
 ./scripts/run_checks.sh
 # or
@@ -270,23 +282,25 @@ tools only when a target project needs them.
 ## Emulator browser
 
 ```bash
-node plugins/autonom/skills/android-emulator-browser/scripts/android-emulator-browser.mjs \
-  --serial emulator-5554
+autonom canvas serve --serial emulator-5554
 ```
 
 The command prints a tokenized `127.0.0.1` URL. Open that exact URL in your
-agent’s browser side panel. When `ffmpeg` and device-side H.264 streaming are
-available, `--transport auto` uses them. Otherwise the bridge falls back to a
-persistent screenshot stream. Every Canvas is a workspace: in-page tabs of
-1-4 device tiles, devices attached, booted and detached while it runs (each
-with its own automatic Autonom session), until `autonom canvas stop`.
-`autonom canvas` starts it empty; `autonom canvas serve --serial <serial>` (or
+agent’s browser side panel. On Android `--transport auto` uses scrcpy-server
+4.1 when it is installed, then the device's H.264 `screenrecord` through
+`ffmpeg`, then a persistent screenshot stream. An iOS Simulator
+(`--platform ios`) is mirrored as live H.264 through `idb_companion` when it
+is installed, and from `simctl` screenshots otherwise. Home, Power and the
+volume buttons press the Simulator's Home, Lock and volume buttons (volume needs
+`idb_companion`); the other Android key buttons have no iOS equivalent.
+
+Every Canvas is a workspace: in-page tabs of 1-4 device tiles, devices
+attached, booted and detached while it runs (each with its own automatic
+Autonom session), until `autonom canvas stop`. `autonom canvas` starts it
+empty; `autonom canvas serve --serial <serial>` (or
 `--platform ios --udid <udid>`) puts that target in the first tab, or attaches
 it to the workspace that is already running. `--single` keeps the one-device
-page, supervised and owned by the session on that target. An iOS Simulator
-(`--platform ios`) is mirrored from `simctl` screenshots only, with taps,
-drags, and text through the same input path as `ui`; the Android key buttons
-have no iOS equivalent.
+page, supervised and owned by the session on that target.
 
 Browser mirroring is visual proof and interaction support, not a performance
 benchmark. Use a physical device plus native profilers for frame-rate review.
@@ -296,9 +310,13 @@ benchmark. Use a physical device plus native profilers for frame-rate review.
 - `docs/INSTALL.md` — Codex / Claude / Grok / generic install
 - `docs/CAPABILITIES.md` — Android/iOS capability matrix, full CLI surface, environment overrides
 - `docs/ARCHITECTURE.md` — routing, CLI control plane, evidence, security
+- `docs/PRODUCT_ARCHITECTURE.md` — providers, Teach, Report Model v2, replay, CI, Canvas, Runtime Map
 - `docs/COMPATIBILITY.md` — the frozen CLI contract (error codes, response keys, exit codes)
 - `docs/FLOW.md` — Flow v1: the strict flow language, runner, recording, reports, atlas, proof
 - `docs/USAGE.md` — ready-to-use prompts and workflows
+- `docs/IOS_UI_RECOVERY.md` — the XCUITest fallback when idb cannot read an iOS app
+- `docs/CANVAS_UI.md` — Mobile Canvas page components and behaviour, for contributors
+- `docs/canvas-host-video.md` — optional macOS host video capture for Android emulators
 - `CHANGELOG.md` — release history
 - `SECURITY.md` — the enforced security model (MITM, consent, redaction)
 - `AGENTS.md` — short operating contract for any consuming agent

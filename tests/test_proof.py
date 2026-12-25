@@ -1,4 +1,4 @@
-"""PR Proof (§11): diff → smallest sufficient suite → honest verdict."""
+"""PR Proof: diff → smallest sufficient suite → honest verdict."""
 from __future__ import annotations
 
 import json
@@ -158,8 +158,8 @@ class ProofTests(unittest.TestCase):
                          "proof must not silently drop a malformed --env")
 
     def test_pr_flow_for_ios_on_android_target_is_warned(self) -> None:
-        """A.10: the proof passes the target platform to the suite selection
-        and surfaces its platform warning in the payload and proof.md."""
+        """The proof passes the target platform to the suite selection and
+        surfaces its platform warning in the payload and proof.md."""
         (self.repo / ".autonom/flows/ios_only.yaml").write_text(
             "schema: autonom.dev/flow/v1\nappId: com.example.app\nname: iPhone login\n"
             "tags: [pull-request]\nrequires:\n  platform:\n    - ios\n---\n"
@@ -232,7 +232,7 @@ LATIN1 = ("schema: autonom.dev/flow/v1\nname: caf\u00e9\n---\n- back\n"
 
 
 class SelectSuiteTests(unittest.TestCase):
-    """In-process selection: non-UTF-8 files (B.6), platform warning (A.10)."""
+    """In-process selection: non-UTF-8 files, platform warning."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

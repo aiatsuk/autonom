@@ -1,4 +1,4 @@
-"""Regression drafts, reproducibility and reruns (tp-020..tp-022).
+"""Regression drafts, reproducibility and reruns.
 
 `pretest flow-draft`, `pretest repro` and `pretest rerun` run end to end
 through scripts/autonom.py on the fake adb, with a temporary ``AUTONOM_HOME``

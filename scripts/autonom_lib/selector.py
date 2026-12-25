@@ -1,4 +1,4 @@
-"""Shared selector matching for both platforms (CAP-PLAT-004).
+"""Shared selector matching for both platforms.
 
 Extracted from `ui.py` so Android and iOS cannot drift apart: a selector that is
 ambiguous on one platform must be ambiguous on the other, under the same rule

@@ -1,4 +1,4 @@
-"""Flow run event stream: the §13.3 envelope, NDJSON on disk, journal bridge.
+"""Flow run event stream: the envelope, NDJSON on disk, journal bridge.
 
 Every run writes ``flows/<run_id>/events.ndjson`` under the session's
 artifact dir — one compact JSON object per line, file chmod 600 (events can
@@ -88,7 +88,7 @@ class EventWriter:
                 if observed.get(key) is not None:
                     event[key] = observed[key]
         if self.serial:
-            event["serial"] = self.serial  # DEC-004: permanent on Android
+            event["serial"] = self.serial  # permanent on Android
         line = json.dumps(event, ensure_ascii=False)
         try:
             with self.path.open("a", encoding="utf-8") as handle:

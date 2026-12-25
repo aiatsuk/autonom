@@ -68,26 +68,11 @@ from .schema import (
 
 _VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
-_CAPABILITY_HINTS = {
-    "ui.accessibility": "On iOS, start the session with a working idb "
-                        "(idb + idb_companion). Android needs a ready adb target.",
-    "screenshots": "The resolved target must be able to capture a screenshot.",
-    "logs": "The resolved target must be able to tail device logs.",
-    "network.capture": "Start capture first: autonom network start "
-                       "(requires mitmdump and consent).",
-}
-
 
 def session_capabilities(target: Target, session: dict) -> dict[str, bool]:
     """What this resolved target + session can actually collect. No device I/O."""
     snapshot = providers.open_session(target, session).capabilities()
     return {item.name: item.available for item in snapshot.capabilities}
-
-
-def _capability_hint(missing: list[str]) -> str:
-    bits = [_CAPABILITY_HINTS[name] for name in missing
-            if name in _CAPABILITY_HINTS]
-    return " ".join(bits) or "Start a session that provides the declared capabilities."
 
 
 @dataclass
@@ -200,10 +185,10 @@ class _Stop(Exception):
     """Internal: a step failed as a test failure; unwind to the run loop."""
 
 
-# Flow commands that change what the device shows (contract 5.5): admitted
-# against the control lease at the start of their dispatch and immediately
-# before every device actuator call. Every other command only reads the
-# screen, sets run variables, or composes steps.
+# Flow commands that change what the device shows: admitted against the
+# control lease at the start of their dispatch and immediately before
+# every device actuator call. Every other command only reads the screen,
+# sets run variables, or composes steps.
 MUTATING_COMMANDS = frozenset({
     "launchApp", "stopApp", "clearState", "openLink", "tapOn", "longPressOn",
     "doubleTapOn", "setOrientation", "inputText", "pasteText", "eraseText", "pressKey",
@@ -271,7 +256,7 @@ class Executor:
         # the failed leaf that actually ended the run (not a recovered retry
         # attempt, not a cleanup hook) — `failure` and the repair brief use it
         self._terminal: StepOutcome | None = None
-        # --env names whose values reach a `sensitive: true` slot (SEC-004)
+        # --env names whose values reach a `sensitive: true` slot
         self.sensitive_env_names: set[str] = set()
         # indices of the composite steps (group/repeat/retry/runFlow) currently
         # open, so every leaf knows its parent and depth
@@ -283,7 +268,7 @@ class Executor:
         self._writer_run_id: str | None = None
         self._last_nodes: list | None = None
         # `settled`/`settle_ms` of the read behind `_last_nodes` when the
-        # Android helper served it (AU-01); empty otherwise
+        # Android helper served it; empty otherwise
         self._last_read: dict = {}
         self._last_match: dict | None = None
         self._last_repin: dict | None = None
@@ -315,7 +300,7 @@ class Executor:
         }
         self._children = {}
         # The bytes this run executes, fixed now: an edit after this point
-        # must never be counted as a replay of the edited content (SEC-005).
+        # must never be counted as a replay of the edited content.
         self._source_sha256 = self._flow_digest(flow)
         self._collect_children(flow, flow.app_id)
         # Every name declared ANYWHERE in the graph (root env/--env/secrets,
@@ -472,12 +457,12 @@ class Executor:
     # -- control lease ----------------------------------------------------------
 
     def _admit(self) -> None:
-        """Admit the next device mutation against the target's control lease
-        (contract 5.5), with the invocation's claim and the operation id
-        `<run_id>:<step index>`. Called immediately before every actuator
-        call, not only at step start: a step may poll for seconds before it
-        acts. Without a lease file and without a claim it admits and changes
-        nothing; a refusal raises `_ControlLost`."""
+        """Admit the next device mutation against the target's control lease,
+        with the invocation's claim and the operation id `<run_id>:<step
+        index>`. Called immediately before every actuator call, not only at
+        step start: a step may poll for seconds before it acts. Without a
+        lease file and without a claim it admits and changes nothing; a
+        refusal raises `_ControlLost`."""
         current = control_mod.invocation()
         operation_id = (f"{self._writer_run_id}:{self._counter}"
                         if self._writer_run_id else None)
@@ -537,7 +522,7 @@ class Executor:
 
     def _write_manifest(self, flow: Flow, writer: EventWriter,
                         result: RunResult) -> None:
-        """One evidence manifest per run (§9.2) — the report's only input."""
+        """One evidence manifest per run — the report's only input."""
         try:
             run_dir = writer.run_dir()
             shots_dir = Path(self.session.get("artifacts_dir", "")) / "shots" / writer.run_id
@@ -760,7 +745,7 @@ class Executor:
     _SENSITIVE_VALUE_ARGS = ("value",)
 
     def _classify_sensitive_env(self, flow: Flow) -> list[dict]:
-        """--env names whose value reaches a `sensitive: true` slot (SEC-004).
+        """--env names whose value reaches a `sensitive: true` slot.
 
         Such a value is a secret passed the wrong way: it is redacted exactly
         like a --secret (events, manifest, reproduction, report) and a
@@ -1522,11 +1507,11 @@ class Executor:
     def _execute_repeat(self, step: Step, flow: Flow, writer: EventWriter,
                         result: RunResult, evidence: Evidence,
                         hook: str | None) -> None:
-        """Bounded, declared iteration (Phase 6 D3): `times` is the hard
-        limit, `while:` (visible/notVisible) is checked before each iteration
-        and stops the loop early the moment it no longer holds. Unlike
-        retry, this is not failure recovery — a failing iteration fails the
-        flow, and no gate is needed because every iteration was declared."""
+        """Bounded, declared iteration: `times` is the hard limit, `while:`
+        (visible/notVisible) is checked before each iteration and stops the
+        loop early the moment it no longer holds. Unlike retry, this is not
+        failure recovery — a failing iteration fails the flow, and no gate is
+        needed because every iteration was declared."""
         times = step.args["times"]
         clause = step.args.get("while")
         self._counter += 1
@@ -1597,7 +1582,7 @@ class Executor:
     def _execute_retry(self, step: Step, flow: Flow, writer: EventWriter,
                        result: RunResult, evidence: Evidence,
                        hook: str | None) -> None:
-        """Explicit, bounded retry of a small non-composed block (§7.11).
+        """Explicit, bounded retry of a small non-composed block.
 
         Only test-failure-class outcomes are retried (and only those in
         onlyOn, when given); infrastructure and definition errors always
@@ -1867,9 +1852,9 @@ class Executor:
             # ingests these fingerprints into the observed graph
             finished["screen"] = atlas_fingerprint.fingerprint(self._last_nodes)
             if self._last_settle is None:
-                # AU-01: a read the Android helper served says whether the
-                # screen went quiet first; a waitForSettled step's own
-                # settle (below) speaks for its reads instead
+                # a read the Android helper served says whether the screen
+                # went quiet first; a waitForSettled step's own settle
+                # (below) speaks for its reads instead
                 finished.update(self._last_read)
         if outcome.target:
             finished["target"] = outcome.target
@@ -1878,8 +1863,8 @@ class Executor:
         if ui_mod.provenance_mark(self.target) != ui_mark:
             # an Android step that read or sent: which backend served its own
             # reads and inputs (the on-device helper, or uiautomator and adb)
-            # and why auto did not use the helper for them (AU-02); iOS
-            # events carry these keys at their top level
+            # and why auto did not use the helper for them; iOS events
+            # carry these keys at their top level
             for key, value in ui_mod.provenance(self.target, since=ui_mark).items():
                 finished.setdefault(key, value)
         if self._last_settle is not None:
@@ -2274,10 +2259,9 @@ class Executor:
                 # mid-transition and the dump comes back incomplete. That is
                 # the very moment this poll exists for: poll again, and only
                 # surface the backend error once the deadline has passed.
-                # `ui_not_idle` is handled exactly like `backend_failed`
-                # (DEC-007): a dump whose last read said "could not get idle
-                # state" was reported as `backend_failed` before it had its
-                # own code.
+                # `ui_not_idle` is handled exactly like `backend_failed`: a
+                # dump whose last read said "could not get idle state" was
+                # reported as `backend_failed` before it had its own code.
                 if (exc.code not in (errors.BACKEND_FAILED, errors.UI_NOT_IDLE)
                         or self.clock() >= deadline):
                     raise

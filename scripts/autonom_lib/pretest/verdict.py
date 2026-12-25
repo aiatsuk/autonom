@@ -1,4 +1,4 @@
-"""The ticket verdict (tp-012), from folded checks and findings.
+"""The ticket verdict, from folded checks and findings.
 
 In this order, the first rule that holds decides:
 

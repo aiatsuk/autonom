@@ -1,4 +1,4 @@
-"""Client of the iOS device daemon (speed plan 2b, ID-06..ID-08).
+"""Client of the iOS device daemon.
 
 One Node daemon per simulator (`ios-device-daemon.mjs`, next to the Canvas
 scripts) keeps the simulator's one `idb_companion` connection open and
@@ -27,7 +27,7 @@ Failures carry a stage. `before_send`: the request line was never written
 so the caller may serve the call another way. `after_send`: the line was
 written and no usable reply came back (the connection closed, the deadline
 passed, or the daemon said the device may have seen it); an input is then
-never sent again (INV-1).
+never sent again.
 
 The daemon never boots, reboots, erases or shuts down a simulator, and
 nothing here does either. Standard library only.
@@ -176,10 +176,10 @@ def live_registry(base: Path, udid: str) -> dict[str, Any] | None:
 
 def live_companion_pids(udid: str | None) -> set[int]:
     """Companion pids a live daemon of ``udid`` owns (``owned: true``): it
-    stops them by its own idle rule, so session stop leaves them alone
-    (ID-16). A companion the daemon only adopted (``owned: false``) is not
-    listed: the daemon never stops it, so whoever started it still does.
-    Never raises."""
+    stops them by its own idle rule, so session stop leaves them alone. A
+    companion the daemon only adopted (``owned: false``) is not listed:
+    the daemon never stops it, so whoever started it still does. Never
+    raises."""
     if not udid:
         return set()
     try:

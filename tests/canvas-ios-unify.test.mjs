@@ -1,8 +1,8 @@
-// The Canvas's iOS session on the device daemon (run ios-canvas-unify, CU-01..CU-04): video only
-// on change, sized to its tiles, stopped when nobody watches, boot state and orientation pushed.
-// An in-process fake companion (a real gRPC session over a Unix socket) sends one key frame after
-// each Start on a still screen, as idb's variable frame rate does, and a fake daemon answers the
-// socket protocol. No browser, device or process is involved; every wait comes from a constant.
+// The Canvas's iOS session on the device daemon: video only on change, sized to its tiles,
+// stopped when nobody watches, boot state and orientation pushed. An in-process fake companion
+// (a real gRPC session over a Unix socket) sends one key frame after each Start on a still
+// screen, as idb's variable frame rate does, and a fake daemon answers the socket protocol.
+// No browser, device or process is involved; every wait comes from a constant.
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
@@ -37,10 +37,10 @@ const SPS = Buffer.from("27640033ac13143c04c0149e6a9a80868083c20108f8", "hex");
 const PPS = Buffer.from("28ee3cb0", "hex");
 const CODE = Buffer.from([0, 0, 0, 1]);
 const ORIENTATIONS = ["UNKNOWN", "PORTRAIT", "PORTRAIT_UPSIDE_DOWN", "LANDSCAPE_LEFT", "LANDSCAPE_RIGHT"];
-/** A tile that needs half of the picture on a 2x screen (CU-02-S01), and one that needs all of it. */
+/** A tile that needs half of the picture on a 2x screen, and one that needs all of it. */
 const HALF_TILE = { width: 300, height: 652, dpr: 2 };
 const FULL_TILE = { width: 402, height: 874, dpr: 3 };
-/** What a stream may take after the settle time, and what a viewer may wait for a frame (INV-2). */
+/** What a stream may take after the settle time, and what a viewer may wait for a frame. */
 const SLACK_MS = 400;
 const FIRST_FRAME_MS = 1000;
 
@@ -321,7 +321,7 @@ async function streaming(world, options) {
   return session;
 }
 
-test("CU-01: without a choice the stream asks for frames on change, and a still screen sends its key frame and no more", async (t) => {
+test("without a choice the stream asks for frames on change, and a still screen sends its key frame and no more", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   assert.equal(world.companion.starts[0].fps, 0);
@@ -336,7 +336,7 @@ test("CU-01: without a choice the stream asks for frames on change, and a still 
   assert.equal(session.stats.framesPerSecond, 1);
 });
 
-test("CU-01: a Display choice of a fixed rate is honored in place, and so is going back to On change", async (t) => {
+test("a Display choice of a fixed rate is honored in place, and so is going back to On change", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   assert.equal(await session.setVideo({ fps: 60 }), true);
@@ -403,7 +403,7 @@ test("setVideo: false when a session stopped for good or its own restart failed"
   assert.equal(await session.setVideo({ fps: 15 }), false);
 });
 
-test("CU-01-S02: on change a key frame asked for comes at once by Stop and Start, at most once per interval", async (t) => {
+test("on change a key frame asked for comes at once by Stop and Start, at most once per interval", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   const asked = performance.now();
@@ -422,7 +422,7 @@ test("CU-01-S02: on change a key frame asked for comes at once by Stop and Start
   assert.equal(world.companion.running, 1);
 });
 
-test("CU-01: a key frame asked for while a stream opens is the one that stream starts with", async (t) => {
+test("a key frame asked for while a stream opens is the one that stream starts with", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   // The Stop and Start of a new setting run: the frame they bring answers this request too.
@@ -434,7 +434,7 @@ test("CU-01: a key frame asked for while a stream opens is the one that stream s
   assert.equal(world.companion.starts.length, 2, "a second restart for the same frame");
 });
 
-test("CU-02-S01: the stream opens at the scale its tile needs and follows the largest tile in place", async (t) => {
+test("the stream opens at the scale its tile needs and follows the largest tile in place", async (t) => {
   const world = await makeWorld(t);
   const session = makeSession(world, { tiles: [HALF_TILE] });
   await session.start();
@@ -451,7 +451,7 @@ test("CU-02-S01: the stream opens at the scale its tile needs and follows the la
   assert.equal(world.daemon.ops.filter((op) => op === "companion").length, 0, "the same companion streams on");
 });
 
-test("CU-02: a resize burst is one restart after it settled, and small resizes inside a step are none", async (t) => {
+test("a resize burst is one restart after it settled, and small resizes inside a step are none", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world, { tiles: [FULL_TILE] });
   const before = world.companion.starts.length;
@@ -477,7 +477,7 @@ test("CU-02: a resize burst is one restart after it settled, and small resizes i
   assert.equal(world.companion.starts.length, before + 1, "one restart for one burst");
 });
 
-test("CU-02: a new scale goes out at most once per settle time, however soon the next change comes", async (t) => {
+test("a new scale goes out at most once per settle time, however soon the next change comes", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world, { tiles: [FULL_TILE] });
   await session.setVideo({ fps: 30 });
@@ -502,7 +502,7 @@ test("Half is the most the tiles get: the smaller of the choice and what they ne
   assert.equal(session.scaleFactor, 0.25, "full size is no reason to go above what the tile needs");
 });
 
-test("CU-03-S01: a hidden page stops the video within 2 s, input stays up, and showing it brings a key frame within 1 s", async (t) => {
+test("a hidden page stops the video within 2 s, input stays up, and showing it brings a key frame within 1 s", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   const hidden = performance.now();
@@ -526,7 +526,7 @@ test("CU-03-S01: a hidden page stops the video within 2 s, input stays up, and s
   assert.deepEqual(session.errors, []);
 });
 
-test("CU-03: flaps inside the settle time stop nothing; a tile back during the Stop coalesces into one new stream", async (t) => {
+test("flaps inside the settle time stop nothing; a tile back during the Stop coalesces into one new stream", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   for (let flap = 0; flap < 6; flap += 1) {
@@ -549,7 +549,7 @@ test("CU-03: flaps inside the settle time stop nothing; a tile back during the S
   assert.equal(session.stats.videoStopped, false);
 });
 
-test("CU-03: nobody watching from the start still brings the first frame (the control socket needs a session), then the stream stops", async (t) => {
+test("nobody watching from the start still brings the first frame (the control socket needs a session), then the stream stops", async (t) => {
   const world = await makeWorld(t);
   const session = makeSession(world, { tiles: [] });
   await session.start();
@@ -559,7 +559,7 @@ test("CU-03: nobody watching from the start still brings the first frame (the co
   assert.equal(session.connected, true);
 });
 
-test("CU-03: while the stream is stopped a new setting waits for the next stream, which counts as applied", async (t) => {
+test("while the stream is stopped a new setting waits for the next stream, which counts as applied", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   session.setWatchers([]);
@@ -574,7 +574,7 @@ test("CU-03: while the stream is stopped a new setting waits for the next stream
   assert.equal(session.stats.streamRestarts, 0);
 });
 
-test("CU-03: a key frame asked for while the stream is stopped forces nothing", async (t) => {
+test("a key frame asked for while the stream is stopped forces nothing", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   session.setWatchers([]);
@@ -585,7 +585,7 @@ test("CU-03: a key frame asked for while the stream is stopped forces nothing", 
   assert.equal(world.companion.starts.length, 1);
 });
 
-test("CU-04-S02: a shutdown event marks the Simulator down within the event, without any read; Booted restarts the stream", async (t) => {
+test("a shutdown event marks the Simulator down within the event, without any read; Booted restarts the stream", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   const describes = world.companion.describes;
@@ -602,7 +602,7 @@ test("CU-04-S02: a shutdown event marks the Simulator down within the event, wit
   assert.equal(world.companion.running, 1);
 });
 
-test("CU-04-S02: a shutdown while the session already restarts is told without a state change, and so is Booted", async (t) => {
+test("a shutdown while the session already restarts is told without a state change, and so is Booted", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   world.companion.endVideo();
@@ -618,7 +618,7 @@ test("CU-04-S02: a shutdown while the session already restarts is told without a
   assert.deepEqual(session.bootedEvents, [false, true]);
 });
 
-test("CU-04-S02: a Simulator already down while the first stream opens is told too", async (t) => {
+test("a Simulator already down while the first stream opens is told too", async (t) => {
   const world = await makeWorld(t);
   world.daemon.booted = false;
   const session = makeSession(world);
@@ -630,7 +630,7 @@ test("CU-04-S02: a Simulator already down while the first stream opens is told t
   await started;
 });
 
-test("CU-04: nothing known (a companion restart) keeps the last boot state; orientation events reach the session", async (t) => {
+test("nothing known (a companion restart) keeps the last boot state; orientation events reach the session", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   world.daemon.publishState({ state: "companion_restarting", booted: null });
@@ -649,7 +649,7 @@ test("CU-04: nothing known (a companion restart) keeps the last boot state; orie
   assert.deepEqual(session.orientations, ["LANDSCAPE_LEFT", "PORTRAIT_UPSIDE_DOWN"]);
 });
 
-test("CU-04: a listener that throws on an event ends neither the events nor the Canvas", async (t) => {
+test("a listener that throws on an event ends neither the events nor the Canvas", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   session.prependOnceListener("orientation", () => { throw new Error("listener failed"); });
@@ -659,7 +659,7 @@ test("CU-04: a listener that throws on an event ends neither the events nor the 
   await until(() => session.orientation === "PORTRAIT", 500, "the next event");
 });
 
-test("CU-04: a Simulator that goes down and comes back while the stream is stopped ends up stopped and streaming again", async (t) => {
+test("a Simulator that goes down and comes back while the stream is stopped ends up stopped and streaming again", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   session.setWatchers([]);
@@ -675,7 +675,7 @@ test("CU-04: a Simulator that goes down and comes back while the stream is stopp
   assert.equal(world.companion.running, 0);
 });
 
-test("CU-04: a companion replaced while the stream is stopped brings the session to the new one, input included", async (t) => {
+test("a companion replaced while the stream is stopped brings the session to the new one, input included", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   session.setWatchers([]);
@@ -697,7 +697,7 @@ test("CU-04: a companion replaced while the stream is stopped brings the session
   assert.equal(next.starts.length, 2);
 });
 
-test("CU-04: the daemon polls only while a tile shows the device: watching follows the tiles, and stops settle first", async (t) => {
+test("the daemon polls only while a tile shows the device: watching follows the tiles, and stops settle first", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   assert.deepEqual(world.daemon.subscribes, [true]);
@@ -716,7 +716,7 @@ test("CU-04: the daemon polls only while a tile shows the device: watching follo
   assert.equal(session.stats.ownReads, 0, "with events the session asks its companion nothing on a timer");
 });
 
-test("CU-04: subscribed, the session sends no read of its own, however long it streams", async (t) => {
+test("subscribed, the session sends no read of its own, however long it streams", async (t) => {
   const world = await makeWorld(t);
   await streaming(world);
   const { describes, orientationReads } = world.companion;
@@ -725,7 +725,7 @@ test("CU-04: subscribed, the session sends no read of its own, however long it s
   assert.equal(world.companion.orientationReads, orientationReads);
 });
 
-test("CU-04: a lost daemon connection subscribes again with what is true now", async (t) => {
+test("a lost daemon connection subscribes again with what is true now", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   session.setWatchers([]);
@@ -739,7 +739,7 @@ test("CU-04: a lost daemon connection subscribes again with what is true now", a
   await until(() => session.booted === false, 500, "events on the new connection");
 });
 
-test("CU-04: a shutdown event from a connection the session left is ignored", async (t) => {
+test("a shutdown event from a connection the session left is ignored", async (t) => {
   const world = await makeWorld(t);
   const session = await streaming(world);
   await session.stop();

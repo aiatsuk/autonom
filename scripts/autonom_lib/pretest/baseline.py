@@ -1,4 +1,4 @@
-"""Device baseline at pre-test start (tp-005).
+"""Device baseline at pre-test start.
 
 Health deltas are only honest against a recorded starting point: the newest
 crash, the log cursor, how many network flows were already captured, and one

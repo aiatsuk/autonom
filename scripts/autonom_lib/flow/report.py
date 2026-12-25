@@ -1,6 +1,6 @@
 """Evidence renderers: run manifest → self-contained HTML and JUnit XML.
 
-The manifest is the protocol; these are only renderers (§9). Hard rules:
+The manifest is the protocol; these are only renderers. Hard rules:
 
 - the HTML is fully self-contained — screenshots ride inline as ``data:``
   URIs, styles are inline, and a restrictive CSP meta tag refuses every
@@ -21,8 +21,8 @@ from pathlib import Path
 from typing import Any
 
 _MAX_INLINE_IMAGE = 2_000_000  # bytes of PNG we are willing to inline
-# A run stopped because the device's control lease moved (contract 5.5): its
-# own colour, never the pass green.
+# A run stopped because the device's control lease moved: its own colour,
+# never the pass green.
 INTERRUPTED_COLOR = "#bc4c00"
 
 
@@ -601,7 +601,7 @@ def latest_runs_per_flow(manifests: list[dict[str, Any]],
         from .. import errors
         raise errors.AutonomError(
             errors.INVALID_VALUE, f"--last must be a positive count, got {last}",
-            hint="Pass how many flows to report, e.g. --last 46.")
+            hint="Pass how many flows to report, e.g. --last 10.")
     chosen: list[dict[str, Any]] = []
     seen: set[str] = set()
     for manifest in reversed(manifests):

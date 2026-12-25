@@ -1,4 +1,4 @@
-"""Exact idb companion matching (CO-02).
+"""Exact idb companion matching.
 
 A process is the idb companion of a simulator only when its program is
 `idb_companion` (argv[0]'s base name, or argv[1]'s when argv[0] is an
@@ -12,28 +12,28 @@ is neither claimed, nor reported, nor killed.
 - registry rows: `entry_matches` holds an `idb_companion` row to the exact
   rule, so `terminate_entry`, `reap_session` and `cleanup --all` answer
   `pid_reused` for a row whose pid runs a decoy and never signal it;
-- CO-02-S01 with real processes: a running decoy
+- real processes: a running decoy
   (`python3 -c ... idb_companion --udid <UDID>`) does not count as the
   companion "already running", so the shebang companion an idb call starts
   is registered and stopped with the session, while the decoy keeps
   running; once through the library and the fake idb, once through the CLI
   (`session start`, `ui tree`, `session stop`).
 
-- the live script `tests/live/ios_companion_live.py` (CASE-004), run in
-  process with the simulator, the machine's companions and the CLI faked;
-  its approved command line (`--udid ... --boot --evidence-dir ...`) parses,
-  and `--boot` boots and shuts down only the given simulator, only when it
-  was shut down; after that boot `ui tree` is tried again every 2 s for at
-  most 60 s (a fake clock), only for `backend_failed` or a call that hung
-  to the CLI timeout (any other error code fails at once, exit 1), and
-  every attempt is reported; when the retry runs out the read is recorded
-  as failed and the rest of the case still runs, so a simulator that never
-  answers is an environment fault (exit 3) only when every other check
-  passed; one already booted gets a single attempt;
-  its report says `ok` only for a run that reached its last step with every
-  check recorded; Ctrl-C, a real SIGINT and an unexpected exception are
-  recorded as `error`, a second Ctrl-C does not cut the cleanup short, and
-  the decoy is stopped even when its own start step fails or is interrupted.
+- the live script `tests/live/ios_companion_live.py`, run in process with
+  the simulator, the machine's companions and the CLI faked; its
+  command line (`--udid ... --boot --evidence-dir ...`) parses, and `--boot`
+  boots and shuts down only the given simulator, only when it was shut down;
+  after that boot `ui tree` is tried again every 2 s for at most 60 s (a
+  fake clock), only for `backend_failed` or a call that hung to the CLI
+  timeout (any other error code fails at once, exit 1), and every attempt is
+  reported; when the retry runs out the read is recorded as failed and the
+  rest of the case still runs, so a simulator that never answers is an
+  environment fault (exit 3) only when every other check passed; one already
+  booted gets a single attempt; its report says `ok` only for a run that
+  reached its last step with every check recorded; Ctrl-C, a real SIGINT and
+  an unexpected exception are recorded as `error`, a second Ctrl-C does not
+  cut the cleanup short, and the decoy is stopped even when its own start
+  step fails or is interrupted.
 
 No real idb, simulator or device: the companions are shebang scripts named
 `idb_companion`, started by the test or by `tests/fakes/fake_idb.py`.
@@ -118,7 +118,7 @@ COMPANIONS = {
 }
 
 DECOYS = {
-    "VER-004 decoy": f"python3 -c import time; time.sleep(600) idb_companion --udid {U}",
+    "python3 -c decoy": f"python3 -c import time; time.sleep(600) idb_companion --udid {U}",
     "the same under a framework Python":
         f"{FRAMEWORK_PYTHON} -c import time; time.sleep(120) idb_companion --udid {U}",
     "argv[1] idb_companion, argv[0] no interpreter": f"/bin/echo idb_companion --udid {U}",
@@ -194,7 +194,7 @@ class RowMatchTests(unittest.TestCase):
 
     def test_the_simulator_of_a_row(self) -> None:
         good = COMPANIONS["Homebrew, as idb starts it"]
-        decoy = DECOYS["VER-004 decoy"]
+        decoy = DECOYS["python3 -c decoy"]
         cases = {
             "udid and signature": ({"udid": U, "signature": [processes.COMPANION_MARKER, U]},
                                    True),
@@ -212,7 +212,7 @@ class RowMatchTests(unittest.TestCase):
     def test_other_rows_keep_their_rule(self) -> None:
         # only `idb_companion` rows are held to the companion rule
         row = {"kind": "canvas", "signature": [processes.COMPANION_MARKER, U]}
-        self.assertTrue(processes.entry_matches(row, DECOYS["VER-004 decoy"]))
+        self.assertTrue(processes.entry_matches(row, DECOYS["python3 -c decoy"]))
 
 
 # --- real processes ------------------------------------------------------------------------
@@ -292,9 +292,9 @@ class DecoyProcessTests(_Processes):
                          [companion.pid])
 
     def test_a_decoy_does_not_hide_the_companion_an_idb_call_starts(self) -> None:
-        """CO-02-S01. Before: the decoy counted as a companion that was
-        already running, so the one the call started was never registered,
-        and `session stop` left it running."""
+        """The decoy used to count as a companion that was already running,
+        so the one the call started was never registered, and `session stop`
+        left it running."""
         record = self.ios_session()
         with processes.track_idb_companions(self.udid, record=record):
             spawned = self.start_companion()  # what idb does on first use
@@ -395,7 +395,7 @@ class FakeIdbRouteTests(_Processes):
 
 
 class CliSessionStopTests(_Processes):
-    """CO-02-S01 through the CLI: `session start`, `ui tree` (the fake idb
+    """The same through the CLI: `session start`, `ui tree` (the fake idb
     starts the companion), `session stop`."""
 
     def setUp(self) -> None:
@@ -451,7 +451,7 @@ class CliSessionStopTests(_Processes):
         self.assert_decoy_alive()
 
 
-# --- the live script's report (CASE-004) ---------------------------------------------------
+# --- the live script's report --------------------------------------------------------------
 
 
 def _load_live():
@@ -685,13 +685,13 @@ class LiveReportTests(unittest.TestCase):
         self.assertEqual(self.bench.cli_calls, ["session start", "ui tree", "session stop"])
         self.assertEqual(self.bench.shutdowns, 0)  # it was Booted: left as it was
 
-    def test_the_approved_command_line_parses(self) -> None:  # CASE-004
-        approved = ["--udid", "AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB", "--boot",
-                    "--evidence-dir", "/tmp/x"]
-        args = live.build_parser().parse_args(approved)
+    def test_the_command_line_parses(self) -> None:
+        argv = ["--udid", "AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB", "--boot",
+                "--evidence-dir", "/tmp/x"]
+        args = live.build_parser().parse_args(argv)
         self.assertEqual((args.udid, args.boot, args.evidence_dir),
                          ("AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB", True, Path("/tmp/x")))
-        self.assertFalse(live.build_parser().parse_args(approved[:2] + approved[3:]).boot)
+        self.assertFalse(live.build_parser().parse_args(argv[:2] + argv[3:]).boot)
 
     def test_boot_boots_and_shuts_down_only_the_given_simulator(self) -> None:
         self.bench.state = "Shutdown"
@@ -713,7 +713,7 @@ class LiveReportTests(unittest.TestCase):
         self.assertEqual(self.bench.state, "Booted")
 
     def test_ctrl_c_during_the_boot_wait_is_no_pass(self) -> None:
-        """Review finding: the eight checks recorded before the session all
+        """The eight checks recorded before the session all
         pass, yet the run never looked at a companion."""
         self.bench.state = "Shutdown"
         self.bench.hooks["bootstatus"] = _raise(KeyboardInterrupt())
@@ -780,7 +780,7 @@ class LiveReportTests(unittest.TestCase):
         self.assertEqual(self.bench.cli_calls, ["session start", "ui tree", "session stop"])
 
     def test_the_decoy_is_stopped_when_its_own_step_fails(self) -> None:
-        """Review finding: the second `pgrep` (inside the decoy step) fails
+        """The second `pgrep` (inside the decoy step) fails
         after the decoy was started."""
         def second_pgrep_fails() -> None:
             if self.bench.pgrep_calls == 2:
@@ -811,7 +811,7 @@ class LiveReportTests(unittest.TestCase):
 
     def test_after_its_boot_ui_tree_is_tried_every_2_s_until_it_answers(self) -> None:
         self.bench.state = "Shutdown"
-        self.bench.tree_failures = 2  # CASE-004 run 1: backend_failed right after the boot
+        self.bench.tree_failures = 2  # backend_failed right after the boot
         code, report = self.run_live(extra=("--boot",))
         self.assertEqual(code, 0, report)
         self.assertTrue(report["ok"])
@@ -821,7 +821,7 @@ class LiveReportTests(unittest.TestCase):
             (7.0, 0, None, [COMPANION_PID])])
         self.assertEqual(self.bench.pauses, [2, 2])
         self.assertEqual(report["steps"]["ui_tree"]["attempts"], 3)
-        # CO-02 holds across the attempts: one companion, registered, stopped
+        # the rule holds across the attempts: one companion, registered, stopped
         self.assertEqual(self.bench.started, [COMPANION_PID])
         self.assertEqual(sorted(report["checks"]), sorted(live.REQUIRED_CHECKS))
         self.assertTrue(all(value is True for value in report["checks"].values()))
@@ -861,8 +861,8 @@ class LiveReportTests(unittest.TestCase):
         self.assertTrue(all((item["exit"], item["error_code"]) == (2, "backend_failed")
                             for item in attempts))
         self.assertIn("21 attempts", report["environment_fault"])
-        # fix round 5: the read is recorded from the last attempt, and the
-        # rest of the case ran in the steps, so CO-02 was judged and passed
+        # the read is recorded from the last attempt, and the rest of the
+        # case ran in the steps, so the matching was judged and passed
         self.assert_judged(report)
         self.assertEqual({key: report["steps"]["ui_tree"][key]
                           for key in ("ok", "error_code", "attempts", "timed_out")},
@@ -906,7 +906,7 @@ class LiveReportTests(unittest.TestCase):
             code, report = self.run_live(extra=("--boot",))
         self.assertEqual(code, 1)
         self.assertNotIn("environment_fault", report)
-        # CO-02 was judged after the retry ran out, and failed
+        # the matching was judged after the retry ran out, and failed
         self.assert_judged(report)
         self.assertFalse(report["checks"]["session_stop_terminated_the_companion"])
         self.assertFalse(report["checks"]["no_bench_companion_after_stop"])

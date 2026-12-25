@@ -1,4 +1,4 @@
-"""Metrics defects found by live device testing (2026-09-26).
+"""Metrics defects found by live device testing.
 
 1. `metrics trace --preset simpleperf` asked for the default `cpu-cycles`
    event with `-p <pid>`; an emulator has no PMU and refused it. The preset
@@ -45,7 +45,7 @@ from autonom_lib.platform import Target  # noqa: E402
 
 ANDROID = Target("android", "emulator-5554", "/fake/adb", {"serial": "emulator-5554"})
 
-# What a Flutter app on an API 36 emulator printed (package anonymised,
+# What a Flutter app on an API 36 emulator printed (sample package,
 # buffer and histogram lines trimmed): HWUI never saw a frame, and the
 # percentile lines fall back to the histogram's top bucket.
 ZERO_FRAMES_GFXINFO = """Applications Graphics Acceleration Info:

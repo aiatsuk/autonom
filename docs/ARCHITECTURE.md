@@ -13,7 +13,7 @@ The core design is **routing first, evidence second**.
 3. **Accessibility-first** — compact UI trees for structure; screenshots for
    visual confirmation; no mandatory paid vision API.
 4. **CLI as source of truth** — skills call `scripts/autonom.py …` JSON APIs;
-   optional MCP later wraps the same verbs.
+   the optional `autonom mcp serve` wraps the same verbs.
 5. **Evidence-backed** — prefer measured artifacts over narrative certainty.
 6. **Dependency-light** — stdlib Python, Node without npm for the bridge, shell
    helpers; OS tools (adb, simctl, idb, mitmproxy) invoked at runtime and always
@@ -30,7 +30,7 @@ The core design is **routing first, evidence second**.
    and specialized skills.
 6. `./scripts/run_checks.sh` validates manifests, frontmatter, Python/Node syntax,
    and the unit suite. The same script runs locally and in GitHub Actions:
-   `checks` on every PR and push to main (ubuntu + macOS, pinned Python and
+   `checks` on every PR and push to main (Ubuntu, pinned Python and
    Node, shellcheck required) and `release` on `v*` tags. "Green" means CI
    green.
 
@@ -222,10 +222,9 @@ the ones the agent chose not to mention.
 ### Ticket pre-test
 
 `autonom pretest` turns one ticket plus its diff into a pack a QA engineer can
-review instead of re-testing. It
-lives inside a session, under `<session>/pretests/<pretest-id>/` (files
-`0600`, directories `0700`), with one active pre-test per session named by
-`pretests/active.json`:
+review instead of re-testing. It lives inside a session, under
+`<session>/pretests/<pretest-id>/` (files `0600`, directories `0700`), with
+one active pre-test per session named by `pretests/active.json`:
 
 ```text
 pretest start ──► pretest.json  ticket.md (masked)  context.json  baseline.json  budget.json
@@ -403,17 +402,17 @@ instead of the helper being stopped.
 **One UiAutomation holder, idle stop.** While the helper runs, `uiautomator
 dump` on the device is killed, so before any dump (the opt-out, a fallback,
 the sparse-tree recovery) Autonom stops a helper it recorded, holding the
-use lock across the stop and the dump. The helper exits by itself
-120 s after its last request, releasing UiAutomation for uiautomator2,
-Appium or an instrumentation test; `ui helper stop` does it at once. Size
-lookups outside the coordinate guard (Mobile Canvas's status poll and
-recordings, the Flow engine's cached size) stay on `wm size`, so an open
-Canvas page never keeps the helper alive (DEC-020). Canvas bridge actions
-(the taps, swipes, keys and text the Canvas sends through
-`scripts/autonom_canvas_bridge.py`) go through the same `ui` functions as
-the CLI and follow the normal Android backend choice (ODA-003): in `auto`
-the helper serves them, and it stops 2 minutes after the last Canvas
-action. scrcpy video and scrcpy-streamed input do not touch the helper.
+use lock across the stop and the dump. The helper exits by itself 120 s
+after its last request, releasing UiAutomation for uiautomator2, Appium or
+an instrumentation test; `ui helper stop` does it at once. Size lookups
+outside the coordinate guard (Mobile Canvas's status poll and recordings,
+the Flow engine's cached size) stay on `wm size`, so an open Canvas page
+never keeps the helper alive. Canvas bridge actions (the taps, swipes, keys
+and text the Canvas sends through `scripts/autonom_canvas_bridge.py`) go
+through the same `ui` functions as the CLI and follow the normal Android
+backend choice: in `auto` the helper serves them, and it stops 2 minutes
+after the last Canvas action. scrcpy video and scrcpy-streamed input do not
+touch the helper.
 
 **Teardown.** `ui helper stop` and the `session stop` step `android_helper`
 send `quit` on the helper's own connection, then `kill` the recorded pid only
@@ -752,25 +751,26 @@ Canvas in Node) sees the old or the new file, never a partial one.
   label `Canvas <port>`). A person's first input on a device nobody holds
   takes the lease (30 s lifetime, renewed while the page is there); the
   generation bump stops every agent mutation on that device from its next
-  action. Only an explicit Take over replaces a live holder; Hand back, the
-  idle timeout (`--control-idle`, default 120 s) or a closed page ends it.
+  action. Only an explicit takeover (`control acquire --kind human --takeover`,
+  or the mode `takeover` of the Canvas control API) replaces a live holder; a
+  release, the idle timeout (`--control-idle`, default 120 s) or a closed page
+  ends it. The page itself has no control buttons.
   Lease ops go through the bridge (`control-acquire|release|renew|status`);
   Node only reads lease files.
 - **Attribution.** Each admitted mutation gets an operation id (`op_<12
   hex>`, `--operation-id`, or `<run_id>:<step>` in a flow), written to the
   journal as `operation_id` and to the action detail and JSON answer as
   `control`, only when a lease exists or a claim was given.
-- **Known window (RISK-002).** Admission is checked immediately before each
-  device call, not atomically with it. A takeover that lands in between lets
-  one input that was already admitted through: milliseconds for a flow step
-  or Canvas input, up to one UI snapshot (about 1-3 s) for a selector
-  `ui tap`/`ui type`, which admits once in `_target()`.
-- **Not a security boundary (RISK-019).** The lease coordinates cooperating
-  processes of one user. Any process of that user can run `control acquire
-  --kind human --takeover`, or present a holder id and generation it read
-  from a refusal or `control status`; nothing authenticates a holder. The
-  0700 directory and 0600 files keep other users from reading or forging
-  leases. Authenticated holders belong to the planned host API.
+- **Known window.** Admission is checked immediately before each device call,
+  not atomically with it. A takeover that lands in between lets one input that
+  was already admitted through: milliseconds for a flow step or Canvas input,
+  up to one UI snapshot (about 1-3 s) for a selector `ui tap`/`ui type`, which
+  admits once in `_target()`.
+- **Not a security boundary.** The lease coordinates cooperating processes of
+  one user. Any process of that user can run `control acquire --kind human
+  --takeover`, or present a holder id and generation it read from a refusal or
+  `control status`; nothing authenticates a holder. The 0700 directory and
+  0600 files keep other users from reading or forging leases.
 - **Journal of a Canvas control change.** A `control` message on
   `/ws/control` is journaled as a `control` record; the HTTP route
   `POST /control` is not (it reaches only the Canvas command log). Lost and
@@ -1028,7 +1028,7 @@ point/pixel mix-up otherwise "succeeds" while landing in the wrong place.
 
 | Surface | Path | Consumers |
 | --- | --- | --- |
-| Portable skills | `plugins/autonom/skills/*/SKILL.md` (24) | All agents |
+| Portable skills | `plugins/autonom/skills/*/SKILL.md` | All agents |
 | CLI | `scripts/autonom.py`, `scripts/autonom_lib/` | Skills + humans |
 | Claude marketplace | `.claude-plugin/marketplace.json` | Claude Code |
 | Codex marketplace | `.agents/plugins/marketplace.json` | Codex |
@@ -1079,11 +1079,11 @@ validator fails the build when a plugin manifest disagrees with it.
   `AUTONOM_REQUIRE_ANDROID_BUILD=1`.
 - **Device-backed** — CI runs no emulator or simulator; device runs are
   manual and evidenced by before/after artifacts, never by exit codes alone.
-  `tests/live/canvas_scrcpy_live.mjs` (cases `picture`, `bench`, `tabs`,
-  `restart`, `input`, `journal`) is such a run for the Canvas: it needs an
+  `tests/live/README.md` lists the scripts. `tests/live/canvas_scrcpy_live.mjs`
+  measures the frame rate and input latency of the Canvas: it needs an
   explicit `--serial`, runs in its own temporary `AUTONOM_HOME` so it never
-  reads, stops or writes the operator's sessions, writes one JSON report per
-  case into `--evidence-dir`, and is never run by `run_checks.sh`. The
+  reads, stops or writes the operator's sessions, writes `bench.json` into
+  `--evidence-dir`, and is never run by `run_checks.sh`. The
   Android helper has two such runs, both refusing a serial whose AVD name is
   not the one given: `tests/live/android_helper_smoke.py` speaks protocol 1
   to the helper directly, and `tests/live/android_helper_live.py` drives the
@@ -1098,9 +1098,7 @@ validator fails the build when a plugin manifest disagrees with it.
 Dart/widget work remains in Flutter skills. Android skills are added only for
 Gradle, manifests, Kotlin, platform channels, permissions, app links,
 notifications, platform views, process performance, or native memory. iOS skills
-cover project layout and simulator debugging; SwiftUI code-pattern skills and
-React Native are planned beside this boundary, not as a rewrite of the harness
-contract.
+cover project layout and simulator debugging.
 
 ## Evidence ladder
 
@@ -1139,7 +1137,7 @@ restore.
 
 ## Related docs
 
-- `docs/CAPABILITIES.md` — shipped vs planned matrix, CLI surface, limitations closed
+- `docs/CAPABILITIES.md` — capability matrix, CLI surface, limitations closed
 - `docs/INSTALL.md` — multi-agent install and per-platform prerequisites
 - `docs/USAGE.md` — prompts and workflows
 - `SECURITY.md` — the enforced security model

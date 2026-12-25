@@ -1,4 +1,4 @@
-.PHONY: check snapshot install-local install-claude install-grok
+.PHONY: check snapshot install-local install-claude install-grok cli-version
 
 check:
 	./scripts/run_checks.sh

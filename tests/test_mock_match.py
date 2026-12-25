@@ -1,4 +1,4 @@
-"""Mock request conditions: query, request headers, request body (MR-01..MR-05).
+"""Mock request conditions: query, request headers, request body.
 
 The addon helpers run without mitmproxy; the request hook runs on fake flows.
 Registries are temporary, never the machine registry.
@@ -98,7 +98,7 @@ class RegistryBase(unittest.TestCase):
         return caught.exception
 
 
-# --- MR-01 query ----------------------------------------------------------------
+# --- query ----------------------------------------------------------------------
 
 
 class QueryConditionTests(RegistryBase):
@@ -148,7 +148,7 @@ class QueryConditionTests(RegistryBase):
         self.assertFalse(mitm_addon.rule_matches(condition, "GET", "https://h/x#a=1", "h"))
 
 
-# --- MR-02 headers ----------------------------------------------------------------
+# --- headers ----------------------------------------------------------------------
 
 
 class HeaderConditionTests(RegistryBase):
@@ -188,7 +188,7 @@ class HeaderConditionTests(RegistryBase):
         self.assertFalse(mitm_addon.rule_matches(condition, "GET", "https://h/", "h"))
 
 
-# --- MR-03 body ---------------------------------------------------------------------
+# --- body ---------------------------------------------------------------------------
 
 
 class BodyConditionTests(RegistryBase):
@@ -260,7 +260,7 @@ class BodyConditionTests(RegistryBase):
                     facts("https://h/", body=json.dumps(document).encode())), expected)
 
     def test_body_is_read_once_and_only_for_body_conditions(self) -> None:
-        """RISK-001: no read without a body condition, at most one read per flow."""
+        """No read without a body condition, at most one read per flow."""
         rules = [rule({"url_glob": "*/other"}, rule_id="a"), rule({}, rule_id="b")]
         request = FakeRequest("https://h/x", "POST", body=b'{"a":1}')
         chosen = mitm_addon.select_rule(rules, "POST", "https://h/x", "h",
@@ -284,7 +284,7 @@ class BodyConditionTests(RegistryBase):
         self.assertEqual(request.content_reads, 0)
 
 
-# --- MR-04 combination and compatibility -------------------------------------------
+# --- combination and compatibility -------------------------------------------------
 
 
 OLD_REGISTRY = {  # the shape Autonom main ccf98bb writes
@@ -379,7 +379,7 @@ class CombinationTests(RegistryBase):
         self.assertEqual(other.metadata["autonom_mock_id"], "m_1")
 
 
-# --- MR-05 validation and malformed rules ------------------------------------------
+# --- validation and malformed rules ------------------------------------------------
 
 
 class ValidationTests(RegistryBase):

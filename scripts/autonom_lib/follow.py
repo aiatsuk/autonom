@@ -1,4 +1,4 @@
-"""Live session observation: bounded follows of append-only files (§2L).
+"""Live session observation: bounded follows of append-only files.
 
 Three follow shapes share one NDJSON line protocol on stdout:
 

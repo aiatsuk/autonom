@@ -75,8 +75,9 @@ source, and defer changes during an active device session.
 ```
 
 The bundle carries its own `install.sh`, so the target needs nothing but
-`python3` 3.11 or newer and, for real device work, the
-device tools (`adb`, `xcrun`, `idb`, `mitmdump`) that `doctor` checks.
+`python3` 3.11 or newer and, for real device work, `node` 22 or newer (Mobile
+Canvas, `ui pinch`, the iOS device daemon) and the device tools (`adb`,
+`xcrun`, `idb`, `mitmdump`) that `doctor` checks.
 
 ## Install on another machine
 

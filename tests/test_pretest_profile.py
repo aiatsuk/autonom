@@ -1,4 +1,4 @@
-"""App profile, warm-up, accessibility and analytics checks (tp-023..tp-026).
+"""App profile, warm-up, accessibility and analytics checks.
 
 The library modules (``autonom_lib.pretest.profile``, ``warmup``, ``a11y``,
 ``events``) are covered directly with fixtures from ``tests/fixtures/pretest/``
@@ -25,7 +25,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from io import StringIO
 from pathlib import Path
 from unittest import mock
@@ -105,7 +105,7 @@ class HomeCase(unittest.TestCase):
         return caught.exception
 
 
-# --- tp-023: app profile ----------------------------------------------------------------
+# --- app profile ------------------------------------------------------------------------
 
 
 class ProfileLookupTests(HomeCase):
@@ -225,7 +225,7 @@ class ProfileValidationTests(HomeCase):
                 self.assertNotIn("anna", exc.message)
 
     def test_accounts_name_only_autonom_or_pretest_variables(self) -> None:
-        """Fix round 5, item 4: any other variable name makes the profile invalid."""
+        """Any other variable name makes the profile invalid."""
         for name in ("HOME", "AWS_SECRET_ACCESS_KEY", "QA_USER", "AUTONOM_", "PRETEST_",
                      "PRETESTX_USER", "autonom_user", "XAUTONOM_USER", "_AUTONOM_USER"):
             for text, where in ((f"accounts:\n  qa: {name}\n", "accounts.qa"),
@@ -339,7 +339,7 @@ class ProfileValidationTests(HomeCase):
         self.assertEqual((found["events"], found["accounts"], found["login_flow"]), ([], {}, None))
 
 
-# --- tp-025: accessibility rules ----------------------------------------------------------
+# --- accessibility rules ------------------------------------------------------------------
 
 
 class A11yRuleTests(unittest.TestCase):
@@ -393,7 +393,7 @@ class A11yRuleTests(unittest.TestCase):
         self.assertEqual(result["controls"], 2)
 
     def test_small_target_rounding_tolerance(self) -> None:
-        """Fix round 3, item 14: 47.6 dp is a 48 dp target after rounding."""
+        """47.6 dp is a 48 dp target after rounding."""
 
         def control(ref: str, width: int, height: int, label: str) -> dict:
             top = int(ref[1:]) * 300
@@ -423,7 +423,7 @@ class A11yRuleTests(unittest.TestCase):
         self.assertIsNone(a11y.parse_density("Physical density: 0"))
 
 
-# --- tp-026: event matching -----------------------------------------------------------------
+# --- event matching -------------------------------------------------------------------------
 
 
 class EventMatchTests(unittest.TestCase):
@@ -474,7 +474,7 @@ class EventMatchTests(unittest.TestCase):
             self.assertNotIn(value, text)
 
 
-# --- tp-024: walk helpers ---------------------------------------------------------------------
+# --- walk helpers -----------------------------------------------------------------------------
 
 
 class MapHelperTests(HomeCase):

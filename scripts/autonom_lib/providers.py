@@ -3,8 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import time
-from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 from . import errors
 from .contracts import Capability, CapabilitySnapshot, utc_now
@@ -56,15 +55,6 @@ def _slim_capability(target: Target, simulated: bool) -> tuple[str, str | None]:
     return ("available", "apply and restore take effect at boot: the simulator is "
                          "shut down for the write (pass reboot=true to have the verb "
                          "do it); enable and disable change a booted simulator live")
-
-
-class DeviceSession(Protocol):
-    target: Target
-    record: dict[str, Any]
-
-    def capabilities(self) -> CapabilitySnapshot: ...
-    def checkpoint(self, name: str) -> dict[str, Any]: ...
-    def restore(self, checkpoint: dict[str, Any]) -> dict[str, Any]: ...
 
 
 @dataclass

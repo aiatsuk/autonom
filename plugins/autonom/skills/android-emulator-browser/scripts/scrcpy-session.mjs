@@ -83,7 +83,7 @@ async function isFile(path) {
 }
 
 /**
- * Which scrcpy-server the Canvas may push, in DEC-002 order: --scrcpy-server (with
+ * Which scrcpy-server the Canvas may push, in this order: --scrcpy-server (with
  * --scrcpy-version when the file name does not say), AUTONOM_SCRCPY_SERVER,
  * SCRCPY_SERVER_PATH, then the server an installed `scrcpy` ships beside itself.
  * The first source that is set decides; a broken one is reported, not skipped.

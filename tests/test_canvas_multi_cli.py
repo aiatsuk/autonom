@@ -1,4 +1,4 @@
-"""`autonom canvas` and the workspace CLI (run canvas-multi-device, contract 6.1 and 6.4).
+"""`autonom canvas` and the workspace CLI.
 
 Fakes only. `node` is a script that records its argv and the process registry row
 the supervisor wrote for it; adb and xcrun are sentinels that log any call; a running
@@ -25,7 +25,6 @@ CLI = ROOT / "scripts" / "autonom.py"
 SCRIPT = (ROOT / "plugins/autonom/skills/android-emulator-browser/scripts/"
           "android-emulator-browser.mjs")
 SERIAL = "emulator-5580"
-SERIAL_B = "emulator-5584"
 UDID = "CCCCCCCC-1111-2222-3333-DDDDDDDDDDDD"
 TOKEN = "tok-SECRET-1f2e3d"
 # How long a fake Canvas may take to write its port before the test fails.

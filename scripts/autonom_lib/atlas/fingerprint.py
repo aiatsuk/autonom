@@ -1,4 +1,4 @@
-"""Screen fingerprints: stable identity for what is on screen (§10.2).
+"""Screen fingerprints: stable identity for what is on screen.
 
 Two hashes per snapshot:
 

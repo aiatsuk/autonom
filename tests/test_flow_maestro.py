@@ -1,4 +1,4 @@
-"""Maestro Core Profile import/export (§15): faithful or refused, never fuzzy."""
+"""Maestro Core Profile import/export: faithful or refused, never fuzzy."""
 from __future__ import annotations
 
 import json
@@ -311,7 +311,7 @@ class ImportV2Tests(unittest.TestCase):
 
 
 class AutoDetectTests(unittest.TestCase):
-    """A file without ``schema:`` is a Maestro document (decision D6)."""
+    """A file without ``schema:`` is a Maestro document."""
 
     def test_is_maestro_document(self) -> None:
         self.assertTrue(maestro.is_maestro_document("appId: a.b\n---\n- back\n"))

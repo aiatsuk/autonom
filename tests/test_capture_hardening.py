@@ -1,4 +1,4 @@
-"""Hardening of the capture-state pins and the simulator controls (CAPST-001..009).
+"""Hardening of the capture-state pins and the simulator controls.
 
 Each case reproduces a defect found in review or on a live device with the
 fake tools: a refused value that had already changed the device, a clock left
@@ -108,7 +108,7 @@ class HardeningBase(EnvSandboxMixin, unittest.TestCase):
 
 
 class ValidateBeforeDeviceTests(HardeningBase):
-    """CAPST-001: a refused value must not have changed anything first."""
+    """A refused value must not have changed anything first."""
 
     def test_bad_clock_enters_no_demo_mode(self) -> None:
         # Before: `hhmm=9x41` sent `sysui_demo_allowed 1` and `enter` first.
@@ -152,7 +152,7 @@ class ValidateBeforeDeviceTests(HardeningBase):
 
 class LivePinTests(HardeningBase):
     def test_live_pin_after_a_demo_pin_leaves_demo_mode_first(self) -> None:
-        """CAPST-002: reproduced live — the clock stayed frozen at 9:41."""
+        """Reproduced live — the clock stayed frozen at 9:41."""
         code, payload = self.android("simulator", "status-bar", "pin", "--value", "hhmm=0941")
         self.assertEqual(code, 0, payload)
         self.clear_log()
@@ -166,7 +166,7 @@ class LivePinTests(HardeningBase):
         self.assertFalse(any(call.endswith("command enter") for call in calls))
 
     def test_battery_is_verified_by_the_exact_level_line(self) -> None:
-        """CAPST-003: a device that ignored `set level 10` still reads 100;
+        """A device that ignored `set level 10` still reads 100;
         `"level: 10" in "level: 100"` used to call that verified."""
         self.set_state(fail={f"-s {SERIAL} shell dumpsys battery set level": [0, ""]})
         code, payload = self.android("simulator", "status-bar", "pin", "--value", "battery=10")
@@ -186,7 +186,7 @@ class LivePinTests(HardeningBase):
         self.assertNotEqual(simulator.parse_battery("  level: 100\n")["level"], 10)
 
     def test_signal_is_pinned_with_an_explicit_rssi_and_flagged(self) -> None:
-        """CAPST-003: `signal-profile` alone drifted from 4 to 2 bars in 65 s."""
+        """`signal-profile` alone drifted from 4 to 2 bars in 65 s."""
         code, payload = self.android("simulator", "status-bar", "pin",
                                      "--value", "mobile_level=2")
         self.assertEqual(code, 0, payload)
@@ -208,7 +208,7 @@ class LivePinTests(HardeningBase):
 
 
 class ClearRestoresSnapshotTests(HardeningBase):
-    """CAPST-004: clear puts back what the first pin replaced."""
+    """Clear puts back what the first pin replaced."""
 
     def snapshot(self) -> dict:
         path = self.home / "simulator-state" / f"{SERIAL}.json"
@@ -257,7 +257,7 @@ class ClearRestoresSnapshotTests(HardeningBase):
 
 
 class RepinBeforeCaptureTests(HardeningBase):
-    """CAPST-003 on a live emulator: the bars fell to none and the battery icon
+    """On a live emulator the bars fell to none and the battery icon
     vanished within 80 s of a live pin, so no one-shot pin holds. The pin is
     re-asserted right before each capture instead."""
 
@@ -347,11 +347,11 @@ class RepinBeforeCaptureTests(HardeningBase):
 
 
 class DeviceBoundPinTests(HardeningBase):
-    """CAPST-010: the record lives under the adb serial, which names a console
-    port, not a device. Killed without a clear, the next emulator on the port
-    — maybe the user's own AVD — used to receive the pin before every capture
-    and the first device's snapshot on clear. The record is bound to the AVD
-    name and boot id it was taken on and dropped unsent on any mismatch."""
+    """The record lives under the adb serial, which names a console port, not
+    a device. Killed without a clear, the next emulator on the port — maybe
+    the user's own AVD — used to receive the pin before every capture and the
+    first device's snapshot on clear. The record is bound to the AVD name and
+    boot id it was taken on and dropped unsent on any mismatch."""
 
     AVD_A, BOOT_A = "Pixel_Autonom_A", "11111111-aaaa-4000-8000-000000000001"
     AVD_B, BOOT_B = "Users_Own_Pixel", "22222222-bbbb-4000-8000-000000000002"
@@ -513,9 +513,9 @@ class DeviceBoundPinTests(HardeningBase):
         self.assertTrue(payload["pin_record_dropped"])
         self.assertFalse(self.record_path().exists())
 
-    # RISK-012: emulators quickboot, and `emu kill` saves the snapshot the
-    # next boot resumes from, so a pin left on the device outlived the
-    # record that could undo it.
+    # emulators quickboot, and `emu kill` saves the snapshot the next boot
+    # resumes from, so a pin left on the device outlived the record that
+    # could undo it.
     RESTORE_PREFIXES = ("shell dumpsys battery", "emu gsm",
                         "shell cmd statusbar send-disable-flag",
                         "shell settings put global", "shell settings delete global")
@@ -614,7 +614,7 @@ class DeviceBoundPinTests(HardeningBase):
 
 
 class KeyboardMergeTests(HardeningBase):
-    """CAPST-005: repeated pins never lose the original preferences."""
+    """Repeated pins never lose the original preferences."""
 
     ORIGINAL = {"AppleLocale": "en_US@rg=gbzzzz", "AppleLanguages": ["en-US"],
                 "AppleKeyboards": ["en_US@sw=QWERTY"]}
@@ -676,7 +676,7 @@ class KeyboardMergeTests(HardeningBase):
 
 
 class KeyboardRebootTests(HardeningBase):
-    """CAPST-009: nothing is written unless the device really shut down."""
+    """Nothing is written unless the device really shut down."""
 
     def prefs_dir(self) -> Path:
         path = self.devices_dir / UDID / "data/Library/Preferences"
@@ -723,7 +723,7 @@ class KeyboardRebootTests(HardeningBase):
 
 
 class IosAndroidKeyTests(HardeningBase):
-    """CAPST-006: Android-only keys are refused on iOS with the iOS spelling."""
+    """Android-only keys are refused on iOS with the iOS spelling."""
 
     def test_mode_live_is_refused_with_a_hint(self) -> None:
         code, payload = self.ios("simulator", "status-bar", "pin", "--value", "mode=live")
@@ -744,7 +744,7 @@ class IosAndroidKeyTests(HardeningBase):
 
 
 class AnimationTests(HardeningBase):
-    """CAPST-007: the three Android animation scales, pinned off and back."""
+    """The three Android animation scales, pinned off and back."""
 
     def scales(self) -> dict:
         return {key: self.fake_state().get("settings", {}).get(key)
@@ -794,7 +794,7 @@ class AnimationTests(HardeningBase):
 
 
 class ControlActionTests(HardeningBase):
-    """CAPST-008: every control whitelists its actions and values."""
+    """Every control whitelists its actions and values."""
 
     def test_unknown_actions_are_refused_before_any_device_command(self) -> None:
         cases = [

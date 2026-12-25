@@ -59,7 +59,7 @@ _FAILURE_CLASS_BY_CODE = {
     errors.FLOW_REPLAY_STEP_NOT_REACHED: FLOW_DEFINITION,
     errors.UNSUPPORTED_ON_PLATFORM: FLOW_DEFINITION,
     errors.UNSUPPORTED_KEY_FOR_PLATFORM: FLOW_DEFINITION,
-    # The control lease refused a mutation (contract 5.5).
+    # The control lease refused a mutation.
     errors.CONTROL_HELD: CONTROL_LOST,
     errors.CONTROL_GENERATION_STALE: CONTROL_LOST,
     errors.CONTROL_LEASE_EXPIRED: CONTROL_LOST,
@@ -133,7 +133,7 @@ class CommandSpec:
     shorthand: str | None = None  # arg that `- name: scalar` binds; "selector.text" nests
     assertion: bool = False       # optional: forbidden; polls until timeout
     optional_allowed: bool = False
-    since: str = "0.20.1"         # slice whose executor first runs it
+    since: str = "0.20.1"         # first release whose executor runs it
 
 
 _LABEL = ArgSpec("label", "str")
@@ -272,7 +272,7 @@ REGISTRY: dict[str, CommandSpec] = {spec.name: spec for spec in [
 ]}
 
 # Known names we deliberately do not run, each with a pointed hint. An unknown
-# command is never ignored (research doc §17, Phase 1 exit criterion).
+# command is never ignored.
 DEFERRED_COMMANDS = {
     "waitForIdle": "no idle signal exists on either backend; use waitForSettled "
                    "(the UI tree stops changing) or waitUntil with an explicit timeoutMs",
@@ -291,8 +291,8 @@ EVIDENCE_MODES = ("minimal", "on-failure", "always", "custom")
 EVIDENCE_KINDS = ("screenshot", "hierarchy", "logs", "crashes", "network")
 EVIDENCE_BODIES = ("preview", "full")
 PLATFORMS = ("android", "ios")
-# Frozen vocabulary (research §7.5). Unknown names are a header error;
-# the executor checks these against the resolved session before mutating.
+# Frozen vocabulary. Unknown names are a header error; the executor
+# checks these against the resolved session before mutating.
 KNOWN_CAPABILITIES = SEMANTIC_CAPABILITIES
 SIDE_EFFECTS = (
     "none", "app-data", "device-state", "network", "external-system",

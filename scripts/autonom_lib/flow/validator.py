@@ -9,9 +9,8 @@ action, so the whole ``runFlow`` graph is loaded and validated statically:
 - recursion and cycles are refused with the full chain named;
 - every reached file must parse and build.
 
-Workspace root (decision D4): the nearest ancestor of the *root* flow's
-directory that contains a ``.autonom`` directory; else the root flow's own
-directory.
+Workspace root: the nearest ancestor of the *root* flow's directory that
+contains a ``.autonom`` directory; else the root flow's own directory.
 """
 from __future__ import annotations
 
@@ -26,7 +25,7 @@ from . import parser as parser_mod
 from . import schema as schema_mod
 
 
-# The ``reason`` a non-UTF-8 flow file is listed invalid with (contract B.6).
+# The ``reason`` a non-UTF-8 flow file is listed invalid with.
 NOT_UTF8_REASON = "not UTF-8 text"
 
 
@@ -41,11 +40,11 @@ def workspace_root(flow_path: Path) -> Path:
 def load_flow(path: Path) -> schema_mod.Flow:
     """Parse + build one file (no subflow traversal).
 
-    A file whose header carries no ``schema:`` field is a Maestro document
-    (decision D6, Phase 6): it is converted through the Core Profile importer
-    on the fly — same refusals as ``flow import`` — and the returned flow is
-    marked ``converted_from = "maestro"``. Nested ``runFlow`` children go
-    through this same loader, so a Maestro tree converts as a whole.
+    A file whose header carries no ``schema:`` field is a Maestro document:
+    it is converted through the Core Profile importer on the fly — same
+    refusals as ``flow import`` — and the returned flow is marked
+    ``converted_from = "maestro"``. Nested ``runFlow`` children go through
+    this same loader, so a Maestro tree converts as a whole.
     """
     try:
         raw = path.read_bytes()
@@ -321,10 +320,6 @@ def _foreign_schema(path: Path) -> str | None:
             schema = match.group(1)
             return None if schema.startswith(_FLOW_SCHEMA_FAMILY) else schema
     return None
-
-
-def _declares_foreign_schema(path: Path) -> bool:
-    return _foreign_schema(path) is not None
 
 
 def _is_overlay(path: Path, directory: Path) -> bool:

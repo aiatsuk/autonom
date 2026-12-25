@@ -184,7 +184,7 @@ class RepairBriefTests(unittest.TestCase):
 
 
 class RepairCandidateTests(unittest.TestCase):
-    """FLOW-002: what was on screen, ranked — suggestions, never applied."""
+    """What was on screen, ranked — suggestions, never applied."""
 
     NODES = [
         {"ref": "n1", "role": "button", "text": "Sign in", "bounds": [0, 0, 10, 10]},

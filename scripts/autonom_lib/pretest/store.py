@@ -1,6 +1,6 @@
 """Pre-test storage: the record, its directory, locks and the active pointer.
 
-Layout (contract §1)::
+Layout::
 
     <artifacts_dir>/pretests/
       active.json            {"pretest_id": "...", "check_id": null|"chk-N"}
@@ -59,7 +59,7 @@ PLATFORMS = ("android", "ios")
 
 DEFAULT_MAX_ACTIONS = 300
 DEFAULT_MAX_MINUTES = 60
-# tp-006 defaults; the guard reads the record's own list, never this tuple.
+# The defaults; the guard reads the record's own list, never this tuple.
 DEFAULT_FORBID_TEXT = (
     "buy", "pay", "purchase", "delete", "remove account",
     "купить", "оплатить", "удалить",
@@ -83,11 +83,10 @@ def new_pretest_id() -> str:
 # --- redaction -----------------------------------------------------------------
 #
 # Free text (the ticket, check and finding text, notes) is masked best effort
-# over a FIXED list of forms (contract section 8). Masking is line based and
-# strict (section 8.1): when a line holds one of the forms 1-4 below,
-# everything from the start of its value to the END OF THAT LINE becomes
-# ``<redacted>``; there is no partial-token logic. Anything outside this list
-# is a documented limitation, not a defect:
+# over a FIXED list of forms. Masking is line based and strict: when a line
+# holds one of the forms 1-4 below, everything from the start of its value to
+# the END OF THAT LINE becomes ``<redacted>``; there is no partial-token logic.
+# Anything outside this list is a documented limitation, not a defect:
 #
 # 1. a credential header from ``REDACTED_HEADERS`` followed by ``:`` anywhere
 #    in a line, also inside a pasted curl command (``-H 'cookie: ...'``,
@@ -116,8 +115,8 @@ def new_pretest_id() -> str:
 # blanks and emphasis before the value are skipped in plain Python
 # (``_skip_to_value``), so a long run of blanks is walked once.
 #
-# Free text is masked first and cut to its length limit afterwards (``clip``,
-# contract 8.2): a cut never hides a credential from the masking and never
+# Free text is masked first and cut to its length limit afterwards
+# (``clip``): a cut never hides a credential from the masking and never
 # splits the ``<redacted>`` marker.
 
 _HEADER_NAMES = "|".join(re.escape(name) for name in
@@ -196,8 +195,8 @@ def _value_start(line: str) -> int | None:
                 found.append(start)
     env = _ENV_LINE.match(line)
     if env and any(word in env.group("name") for word in _ENV_WORDS):
-        # blanks before and after "=" are a separator too (contract 8.2
-        # item 2): "GITHUBTOKEN= ghp_x" and "GITHUBTOKEN = ghp_x" mask "ghp_x"
+        # blanks before and after "=" are a separator too:
+        # "GITHUBTOKEN= ghp_x" and "GITHUBTOKEN = ghp_x" mask "ghp_x"
         start = _skip_to_value(line, env.end())
         if start is not None:
             found.append(start)
@@ -282,7 +281,7 @@ def _scrub_url(url: str) -> str:
 
 
 # Every compiled pattern the masking runs, the shared helpers' included: the
-# linear-time tests iterate over this mapping (contract 8.3).
+# linear-time tests iterate over this mapping.
 MASKING_PATTERNS: dict[str, re.Pattern[str]] = {
     "_HEADER": _HEADER, "_SCHEME": _SCHEME, "_ENV_LINE": _ENV_LINE,
     "_PAIR": _PAIR, "_NAME_SPLIT": _NAME_SPLIT, "_JWT": _JWT, "_URL": _URL,
@@ -305,10 +304,10 @@ def redact_text(text: str | None) -> str | None:
 
 
 def clip(text: Any, limit: int) -> str | None:
-    """Masked, stripped and cut to ``limit`` characters, in that order
-    (contract 8.2): the whole text is masked before anything is dropped, and
-    a cut that would split a ``<redacted>`` marker cuts before it. None for
-    None; ``""`` when nothing is left."""
+    """Masked, stripped and cut to ``limit`` characters, in that order: the
+    whole text is masked before anything is dropped, and a cut that would
+    split a ``<redacted>`` marker cuts before it. None for None; ``""`` when
+    nothing is left."""
     if text is None:
         return None
     masked = redact_text(str(text).strip()) or ""
@@ -532,7 +531,7 @@ def attribution(session: dict[str, Any] | None) -> dict[str, str]:
     record is missing or no longer active (left by a crash) is ignored, and
     the open check comes from the folded check events, so a pointer left
     behind by a crash between an event and its pointer update never
-    misattributes evidence (contract 8.2)."""
+    misattributes evidence."""
     ids = active_ids(session)
     if not ids or not _record_is_active(session, ids[0]):
         return {}
@@ -556,7 +555,7 @@ def _inspect_active(session: dict[str, Any] | None
     valid record that is no longer active). ``damage`` is
     ``{"pretest_id", "path", "reason"}`` when the pointer names a record file
     that exists but cannot be read, is not JSON, is not an object, does not
-    satisfy autonom.pretest/v1 or names another pre-test (RISK-042)."""
+    satisfy autonom.pretest/v1 or names another pre-test."""
     ids = active_ids(session)
     if not ids:
         return None, None
@@ -615,7 +614,7 @@ def active(session: dict[str, Any] | None) -> dict[str, Any] | None:
     a stale pointer, a record that is no longer active). Raises
     ``pretest_damaged`` when the pointer names a record file that is
     unreadable or invalid: an unreadable record is not "no pre-test", so
-    nothing may run unguarded (RISK-042)."""
+    nothing may run unguarded."""
     try:
         record, damage = _inspect_active(session)
     except errors.AutonomError:
@@ -844,11 +843,6 @@ def read_budget(session: dict[str, Any], pretest_id: str) -> dict[str, Any]:
             "refusals": list(data.get("refusals") or [])}
 
 
-def write_budget(session: dict[str, Any], pretest_id: str, budget: dict[str, Any]) -> None:
-    with lock(session, pretest_id):
-        write_json(pretest_dir(session, pretest_id) / BUDGET_FILE, budget)
-
-
 # --- create / stop / pack --------------------------------------------------------------
 
 
@@ -957,7 +951,7 @@ def create(session: dict[str, Any] | None, *, target: Any, ticket_text: str,
     repo_path = str(Path(repo).expanduser().resolve()) if repo else None
     flows_path = str(Path(flows_dir).expanduser().resolve()) if flows_dir else None
     ticket_clean = redact_text(ticket_text or "") or ""
-    # Mask first, then cut (contract 8.2): the title comes from the masked ticket.
+    # Mask first, then cut: the title comes from the masked ticket.
     clean_title = (clip(title, TITLE_LIMIT)
                    or clip(_default_title(ticket_clean), TITLE_LIMIT) or "Pre-test")
 
@@ -1034,12 +1028,12 @@ def stop(session: dict[str, Any] | None, *, force: bool = False) -> dict[str, An
     ``inconclusive`` so no check is left half open. Without a pointer, the
     newest record still marked active is stopped (crash recovery).
 
-    A damaged active record (RISK-042) is stopped too: the damaged file is
-    kept as ``pretest.json.damaged`` and a stopped record rebuilt from what
-    can be salvaged takes its place; the result carries
-    ``damaged: {"reason", "file"}``. ``force`` is the CLI's ``--force``,
-    which the ``pretest_damaged`` hint names; the recovery runs with or
-    without it, so a CLI without the flag still recovers."""
+    A damaged active record is stopped too: the damaged file is kept as
+    ``pretest.json.damaged`` and a stopped record rebuilt from what can be
+    salvaged takes its place; the result carries ``damaged: {"reason",
+    "file"}``. ``force`` is the CLI's ``--force``, which the
+    ``pretest_damaged`` hint names; the recovery runs with or without it,
+    so a CLI without the flag still recovers."""
     del force  # accepted for the CLI; see above
     if session:
         damage = damaged_status(session)

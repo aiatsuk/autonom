@@ -1,4 +1,4 @@
-"""Flow store: read, filter, and bound what an agent sees (CAP-NET-003, CAP-NET-005).
+"""Flow store: read, filter, and bound what an agent sees.
 
 The store is append-only JSONL, so a proxy crash costs at most the final partial
 line — which the reader skips with a warning rather than failing. A line that

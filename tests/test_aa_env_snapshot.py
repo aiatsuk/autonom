@@ -20,9 +20,9 @@ One harness default is applied right before the snapshot, so a plain
 ``unittest discover -s tests`` run has it too (``tests/run_parallel.py``
 puts it in every worker's environment, ``tests/__init__.py`` covers
 ``python3 -m unittest tests.test_x``): ``AUTONOM_ANDROID_UI_BACKEND=
-uiautomator`` (INV-5), so no unrelated test builds, pushes or reaches the
-on-device Android helper. A value already set is kept, and the snapshot and
-the hygiene guard both see the same one.
+uiautomator``, so no unrelated test builds, pushes or reaches the on-device
+Android helper. A value already set is kept, and the snapshot and the
+hygiene guard both see the same one.
 """
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ class SnapshotTakenTests(unittest.TestCase):
         )
 
     def test_android_ui_backend_has_the_harness_default(self) -> None:
-        # INV-5: a test reaches the Android helper path only when it asks.
+        # a test reaches the Android helper path only when it asks.
         self.assertEqual(
             ENV_SNAPSHOT.get(ANDROID_UI_BACKEND), HARNESS_ANDROID_UI_BACKEND,
             f"{ANDROID_UI_BACKEND} must be {HARNESS_ANDROID_UI_BACKEND!r} for the suite; "

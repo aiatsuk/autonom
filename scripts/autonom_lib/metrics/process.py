@@ -1,7 +1,7 @@
 """Resolve the app's process id — the identity every metric hangs off.
 
 Failure always reports `sources_tried`, so an agent can see exactly which
-resolution paths came up empty instead of guessing (§3.7, D2).
+resolution paths came up empty instead of guessing.
 
 Deliberately NO free-text fallback like ``pgrep -f <bundle-id>``: the CLI's
 own command line contains the bundle id (``--app-id com.example.app``), so a

@@ -17,7 +17,7 @@ function key(code, modifiers = {}) {
   return { code, key: code, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, repeat: false, ...modifiers };
 }
 
-// Every chord of QW-01: [code, shift, action, Android only].
+// Every chord: [code, shift, action, Android only].
 const CHORDS = [
   ["KeyH", true, "home", false],
   ["KeyL", false, "lock", false],

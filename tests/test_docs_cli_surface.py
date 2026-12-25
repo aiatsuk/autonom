@@ -239,8 +239,8 @@ class DocumentedCliSurfaceTests(unittest.TestCase):
 
 
 class PretestDocsTests(unittest.TestCase):
-    """tp-027: every `pretest` verb is documented in CAPABILITIES and walked
-    through in USAGE, and every pre-test error code is in the CAPABILITIES table."""
+    """Every `pretest` verb is documented in CAPABILITIES and walked through in
+    USAGE, and every pre-test error code is in the CAPABILITIES table."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -275,6 +275,15 @@ class PretestDocsTests(unittest.TestCase):
             code = getattr(errors, name)
             self.assertIn(f"`{code}`", section[1].split("\n## ", 1)[0], code)
 
+    def test_changelog_names_the_pretest(self) -> None:
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        # Unreleased until the release that ships it, then its 0.36.0 section.
+        sections = {}
+        for chunk in changelog.split("\n## [")[1:]:
+            name, _, body = chunk.partition("]")
+            sections[name] = body
+        self.assertIn("autonom pretest",
+                      sections.get("Unreleased", "") + sections.get("0.36.0", ""))
 
 
 class FollowupDocsTests(unittest.TestCase):
@@ -419,7 +428,7 @@ def _unreleased(changelog: str) -> str:
 
 
 class AndroidHelperDocsTests(unittest.TestCase):
-    """DL-01: the docs and skills describe the on-device Android helper, its
+    """The docs and skills describe the on-device Android helper, its
     fallback and opt-out, `ui fill`, the signals, agent screenshots and
     `ui helper status|stop`, and the Android `screen_not_settled` guidance
     fits the helper path while keeping a note for the fallback."""
@@ -434,7 +443,7 @@ class AndroidHelperDocsTests(unittest.TestCase):
         cls.compatibility = (ROOT / "docs/COMPATIBILITY.md").read_text(encoding="utf-8")
         cls.notes = _unreleased((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
-    def test_mobile_screen_names_the_new_verbs_and_keys(self) -> None:  # DL-01-S01
+    def test_mobile_screen_names_the_new_verbs_and_keys(self) -> None:
         flat = " ".join(self.screen.split())
         for text in ("ui fill", "signals", "screenshot --agent", "ui helper stop",
                      "ui helper status", "fallback_reason", "--ui-backend uiautomator",

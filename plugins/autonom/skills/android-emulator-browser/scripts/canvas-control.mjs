@@ -1,5 +1,5 @@
 /**
- * The host-wide control lease as the Canvas reads it (contract section 6.1).
+ * The host-wide control lease as the Canvas reads it.
  *
  * One lease file per target lives in the machine state store,
  * `<state base>/control/<platform>__<safe target>.json`. Only
@@ -19,7 +19,7 @@ export const LEASE_POLL_MS = 250;
 // Liveness: a Canvas that is gone stops renewing, so its lease ends within this long.
 export const HUMAN_LEASE_TTL_S = 30;
 export const LEASE_RENEW_MS = 10_000;
-// Idle release after the last human input (DEC-014), and its range for --control-idle.
+// Idle release after the last human input, and its range for --control-idle.
 export const DEFAULT_CONTROL_IDLE_S = 120;
 export const MIN_CONTROL_IDLE_S = 15;
 export const MAX_CONTROL_IDLE_S = 3600;
@@ -45,7 +45,7 @@ const PLATFORMS = new Set(["android", "ios"]);
 
 const HINTS = Object.freeze({
   [CONTROL_HELD]: (target) => `Wait until 'autonom control status --target ${target}' shows it free, or ask ` +
-    "the holder to release it; a human can take over from the Canvas.",
+    "the holder to release it; a person can replace it with 'autonom control acquire --kind human --takeover'.",
   [CONTROL_GENERATION_STALE]: (target, generation) => `Your lease was replaced (generation ${generation} now); ` +
     "acquire it again before driving the device; never replay an input whose outcome you did not see.",
   [CONTROL_LEASE_EXPIRED]: () => "Renew before the expiry ('autonom control renew') or acquire it again.",
@@ -163,8 +163,8 @@ function refusalOf(code, lease, claim) {
 }
 
 /**
- * The admission rule (contract 2.4): null when admitted, else the refusal
- * `{code, message, hint, holder, generation, ...}`. The first matching row decides.
+ * The admission rule: null when admitted, else the refusal `{code, message, hint, holder,
+ * generation, ...}`. The first matching row decides.
  */
 export function admission(lease, claim, nowMs) {
   const valid = validLease(lease) ? lease : null;

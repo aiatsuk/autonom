@@ -1,4 +1,4 @@
-"""Heavy profiles: explicit duration, always an artifact (§2.6).
+"""Heavy profiles: explicit duration, always an artifact.
 
 v1 success is defined as *artifact on disk + journal entry*, not parsed
 stacks — `.trace` bundles open in Instruments, `perf.data` in simpleperf's

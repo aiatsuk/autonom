@@ -1,4 +1,4 @@
-"""Maestro Core Profile import/export (research doc §15).
+"""Maestro Core Profile import/export.
 
 Autonom does not promise full Maestro compatibility — it supports a
 documented **Core Profile** and refuses everything outside it loudly, with
@@ -38,9 +38,8 @@ from __future__ import annotations
 import re
 
 from .. import errors
-from . import FLOW_SCHEMA_ID
 from .canonical import emit_flow
-from .parser import FlowDocument, Mapping, Scalar, Sequence, parse_document
+from .parser import Mapping, Scalar, Sequence, parse_document
 from .schema import Flow, FlowSelector, REGISTRY, Step, build_flow
 
 _PLAIN_TEXT_RE = re.compile(r"^[^.^$*+?()\[\]{}|\\]*$")

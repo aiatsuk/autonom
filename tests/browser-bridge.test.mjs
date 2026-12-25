@@ -11,7 +11,7 @@ const BRIDGE = join(
   "plugins/autonom/skills/android-emulator-browser/scripts/android-emulator-browser.mjs",
 );
 
-// The Android display presets /status lists, in order (DISPLAY-001).
+// The Android display presets /status lists, in order.
 const DISPLAY_PRESETS = [
   { id: "small", label: "Small phone (Nexus 5)", width: 720, height: 1280, density: 320 },
   { id: "pixel-10", label: "Pixel 10", width: 1080, height: 2424, density: 420 },

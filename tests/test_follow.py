@@ -1,4 +1,4 @@
-"""Live observation (§2L): bounded follows, stream catalog, path confinement."""
+"""Live observation: bounded follows, stream catalog, path confinement."""
 from __future__ import annotations
 
 import json

@@ -1,4 +1,4 @@
-"""Collision-safe action detail names and evidence-write warnings (contract 1.3).
+"""Collision-safe action detail names and evidence-write warnings.
 
 `actions.record_detail` used to name a record after the count of files in
 `actions/`, so two concurrent writers could take the same name and the second

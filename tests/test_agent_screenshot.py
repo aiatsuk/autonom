@@ -1,10 +1,10 @@
-"""TEST-007: agent screenshots (AS-03, RISK-013).
+"""Agent screenshots.
 
 `screenshot --agent [--max-edge N]` and a plain `screenshot` in an
 agent-profile session ask the on-device helper for a small JPEG with the
 factor that turns image pixels into tap coordinates; without the helper they
-are today's PNG with `scale` 1 and `fallback_reason`; every other screenshot
-is exactly today's PNG. The CLI runs in this process against
+are the full-size PNG with `scale` 1 and `fallback_reason`; every other screenshot
+is the full-size PNG. The CLI runs in this process against
 `tests/fakes/fake_adb.py` and `tests/fakes/fake_android_helper.py` (whose
 `screenshot` scales like Shot.java and writes a JPEG frame header); no
 device, no javac or d8.
@@ -148,7 +148,7 @@ class ShotCase(EnvSandboxMixin, unittest.TestCase):
         return sorted(path for path in self.work.iterdir() if path.suffix in (".png", ".jpg"))
 
     def assert_agent_png(self, payload: dict[str, Any]) -> None:
-        """Today's full-size PNG, answered as an agent screenshot without the
+        """The full-size PNG, answered as an agent screenshot without the
         helper: scale 1 and why."""
         self.assertTrue(payload["path"].endswith(".png"), payload["path"])
         self.assertTrue(Path(payload["path"]).read_bytes().startswith(shot_mod.PNG_SIGNATURE))
@@ -157,11 +157,11 @@ class ShotCase(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(payload["coordinates"],
                          "image pixel (x, y) → ui tap --x round(x*1) --y round(y*1)")
         self.assertTrue(payload["fallback_reason"])
-        self.assertTrue(payload["metadata_embedded"], "today's PNG keeps its metadata")
+        self.assertTrue(payload["metadata_embedded"], "the full-size PNG keeps its metadata")
 
 
 class AgentJpegTests(ShotCase):
-    def test_a_small_jpeg_with_its_scale_and_note(self) -> None:  # AS-03-S01
+    def test_a_small_jpeg_with_its_scale_and_note(self) -> None:
         code, payload = self.cli("screenshot", "--agent")
         self.assertEqual(code, 0, payload)
         path = Path(payload["path"])
@@ -181,7 +181,7 @@ class AgentJpegTests(ShotCase):
         self.assertEqual((asked[0]["max_edge"], asked[0]["quality"]), (1000, 80))
         self.assertNotIn(SCREENCAP, self.calls(), "made on the device, not by screencap")
 
-    def test_a_tap_at_the_converted_point_lands_on_the_row(self) -> None:  # AS-03-S01
+    def test_a_tap_at_the_converted_point_lands_on_the_row(self) -> None:
         code, shot = self.cli("screenshot", "--agent")
         self.assertEqual(code, 0, shot)
         scale = shot["scale"]
@@ -415,12 +415,12 @@ class FlagTests(ShotCase):
 
 class OutSuffixTests(ShotCase):
     """`--out` and the agent JPEG: an explicit `.png` in an agent-profile
-    session is today's PNG; an agent screenshot whose `--out` does not end
-    in `.jpg`/`.jpeg` is refused before any capture; one whose helper is not
-    available writes today's PNG under the `--out` name with `.png`
+    session is the full-size PNG; an agent screenshot whose `--out` does not
+    end in `.jpg`/`.jpeg` is refused before any capture; one whose helper is
+    not available writes the PNG under the `--out` name with `.png`
     (`out_renamed`). No image is written under another format's suffix."""
 
-    RENAMED_HINT = "the helper was not available, so this is today's PNG"
+    RENAMED_HINT = "the helper was not available, so this is the full-size PNG"
 
     def assert_refused(self, envelope: dict[str, Any], code: int) -> None:
         self.assertEqual(code, 2, envelope)

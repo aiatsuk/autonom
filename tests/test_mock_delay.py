@@ -1,4 +1,4 @@
-"""Mock `delay_s` / `hang` (A.2) and incomplete-request records (A.3).
+"""Mock `delay_s` / `hang` and incomplete-request records.
 
 Registry validation runs against a temporary registry. The addon's async
 request hook runs on fake flows with a fake clock, so nothing here needs

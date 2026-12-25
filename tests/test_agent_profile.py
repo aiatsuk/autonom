@@ -1,12 +1,12 @@
-"""The per-session agent profile (AL-09).
+"""The per-session agent profile.
 
 `session start --profile {default,agent}` stores the profile in the session
 record; `session show` and `session list` report it. In an agent-profile
-session `ui tree` prints the outline and the action verbs observe (AL-11);
-explicit flags win. A session started without `--profile`, with `--profile
-default`, or by an older version (a record without the key) behaves exactly
-as before, except that its `session list` entry says `profile: "default"`
-(CO-01: every entry carries `profile`).
+session `ui tree` prints the outline and the action verbs observe; explicit
+flags win. A session started without `--profile`, with `--profile default`,
+or by an older version (a record without the key) behaves exactly as
+before, except that its `session list` entry says `profile: "default"`
+(every entry carries `profile`).
 
 Every CLI run is a subprocess against `tests/fakes/fake_adb.py` (and the iOS
 fakes for one case) in a private AUTONOM_HOME. No real device.
@@ -38,7 +38,7 @@ UDID = "AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB"
 BOOTED = {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-26-0": [
     {"udid": UDID, "name": "iPhone 17 Pro", "state": "Booted", "isAvailable": True}]}}
 # The keys of every `session list` entry, in order: `profile` follows `live`
-# for every session, a default one and one an older version wrote included (CO-01).
+# for every session, a default one and one an older version wrote included.
 LIST_KEYS = ["session_id", "platform", "target_id", "label", "started_at", "stopped_at",
              "started_by", "current", "live", "profile"]
 
@@ -137,7 +137,7 @@ class AgentProfileTests(ProfileCase):
         code, listed = self.cli("session", "list", "--all")
         self.assertEqual(listed["sessions"][0]["profile"], "agent")
 
-    def test_agent_tree_is_the_outline(self) -> None:  # AL-09-S01
+    def test_agent_tree_is_the_outline(self) -> None:
         self.start("--profile", "agent")
         code, payload = self.android("ui", "tree")
         self.assertEqual(code, 0, payload)
@@ -197,7 +197,7 @@ class AgentProfileTests(ProfileCase):
         code, payload = self.android("ui", "tree")
         self.assertEqual(payload["format"], "outline")
 
-    def test_an_ios_session_refuses_an_android_ui_backend(self) -> None:  # AU-05
+    def test_an_ios_session_refuses_an_android_ui_backend(self) -> None:
         """An Android value would be stored as the session's choice, and its
         iOS ui verbs could not use it: refused before the session exists."""
         def ios(*argv: str) -> tuple[int, dict[str, Any]]:
@@ -230,7 +230,7 @@ class AgentProfileTests(ProfileCase):
 
 class DefaultProfileTests(ProfileCase):
 
-    def test_default_session_tree_has_nodes(self) -> None:  # AL-09-S02
+    def test_default_session_tree_has_nodes(self) -> None:
         session = self.start()
         self.assertEqual(session["profile"], "default")
         code, payload = self.android("ui", "tree")
@@ -253,7 +253,7 @@ class DefaultProfileTests(ProfileCase):
                                          "platform", "target_id", "serial"])
         self.assertEqual(self.dumps(), 0)
 
-    def test_a_default_list_entry_says_default(self) -> None:  # CO-01-S01
+    def test_a_default_list_entry_says_default(self) -> None:
         # without --profile, then with --profile default (the first one is
         # stopped by then and listed by --all only)
         for extra in ((), ("--profile", "default")):

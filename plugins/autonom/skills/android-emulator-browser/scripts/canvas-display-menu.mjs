@@ -1,13 +1,13 @@
-// The Display group of Device settings (QW-04, QW-05): Frame rate and Size of this device's
-// stream. A choice is kept per device in the browser and sent as {t:"stream", fps, size} on
-// the control socket, at once and again whenever the socket opens (a reload, a reconnect);
-// the server applies it to this device only. A choice the server refuses is forgotten.
+// The Display group of Device settings: Frame rate and Size of this device's stream. A
+// choice is kept per device in the browser and sent as {t:"stream", fps, size} on the
+// control socket, at once and again whenever the socket opens (a reload, a reconnect); the
+// server applies it to this device only. A choice the server refuses is forgotten.
 import { STREAM_FPS, STREAM_FPS_ANDROID, STREAM_SIZES } from "./browser-lib.mjs";
 import { escapeHtml } from "./canvas-runtime.mjs";
 
 export const DISPLAY_STORAGE_PREFIX = "autonom.canvas.display.";
-// How long the page shows "Reconnecting…" after an Android change at most (QW-04: until
-// frames return, at most 10 s), counted from the pick.
+// How long the page shows "Reconnecting…" after an Android change: until frames return,
+// at most 10 s, counted from the pick.
 export const DISPLAY_RECONNECT_MS = 10_000;
 
 /** The browser storage key of a device's choice: `autonom.canvas.display.<device id>`. */

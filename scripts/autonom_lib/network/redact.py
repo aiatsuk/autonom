@@ -1,4 +1,4 @@
-"""Credential redaction and preview truncation (CAP-NET-004, INV-03).
+"""Credential redaction and preview truncation.
 
 Redaction happens **before the first write**, not before display. A MITM proxy
 reads credentials by construction, and `.autonom/` is a working directory a user
@@ -107,14 +107,6 @@ def preview(body: bytes | str | None, limit: int = PREVIEW_LIMIT) -> str | None:
     if len(text) <= limit:
         return text
     return text[:limit] + TRUNCATION_MARKER
-
-
-def body_size(body: bytes | str | None) -> int:
-    if body is None:
-        return 0
-    if isinstance(body, bytes):
-        return len(body)
-    return len(body.encode("utf-8"))
 
 
 # Query-string (and fragment) keys whose value is a credential. Matched

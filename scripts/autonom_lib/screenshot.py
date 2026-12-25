@@ -17,7 +17,7 @@ Metadata is written twice, on purpose. It goes into the PNG itself as `iTXt`
 chunks, so it survives being copied into a ticket, and into a per-session
 `index.jsonl`, so it can be searched without opening every file.
 
-Agent screenshots (AS-03): `screenshot --agent [--max-edge N]`, and a plain
+Agent screenshots: `screenshot --agent [--max-edge N]`, and a plain
 `screenshot` in an agent-profile session on Android, ask the on-device
 helper for a JPEG (quality 80) whose long edge is at most N pixels (1000 by
 default; a smaller screen is never upscaled), written with a `.jpg` name. The
@@ -25,7 +25,7 @@ reply adds `format`, `screen` (the screen size), `scale` (screen pixels per
 image pixel) and `coordinates` (how an image pixel becomes a `ui tap
 --x/--y`). A JPEG carries no `iTXt` chunks, so its metadata lives in the
 index alone (`metadata_embedded: false`); its index row adds `format`,
-`screen` and `scale`. Without the helper it is today's full-size PNG with
+`screen` and `scale`. Without the helper it is the full-size PNG with
 `scale` 1 and `fallback_reason`; a `--out` asked as `.jpg`/`.jpeg` is then
 written with `.png` (warning `out_renamed`), so no image carries another
 format's suffix. Every other capture (Flow
@@ -82,8 +82,7 @@ def capture_target(target: Target, output: Path) -> Path:
     """Dispatch by platform.
 
     iOS goes through `simctl io screenshot`, not idb, so visual evidence stays
-    available exactly when the companion is down and an agent most needs it
-    (CAP-IOSUI-007, RISK-016).
+    available exactly when the companion is down and an agent most needs it.
     """
     if target.platform == ANDROID:
         return capture(target.tool, target.target_id, output)
@@ -355,7 +354,7 @@ def load_index(session: dict[str, Any]) -> list[dict[str, Any]]:
     return entries
 
 
-# --- agent screenshots (AS-03) -----------------------------------------------
+# --- agent screenshots -------------------------------------------------------
 
 
 def agent_scale(screen: tuple[int, int], image: tuple[int, int]) -> int | float:
@@ -411,9 +410,9 @@ def capture_evidence(
     the run's own evidence directory, so the artifact archive of a session
     contained no pictures of it.
 
-    ``agent`` (AS-03): the helper's JPEG, its long edge at most ``max_edge``
-    (default 1000), named ``.jpg``, with ``format``, ``screen``, ``scale`` and
-    ``coordinates`` in the result; without the helper today's PNG with
+    ``agent``: the helper's JPEG, its long edge at most ``max_edge`` (default
+    1000), named ``.jpg``, with ``format``, ``screen``, ``scale`` and
+    ``coordinates`` in the result; without the helper the PNG with
     ``scale`` 1 and ``fallback_reason``, and an ``out`` asked as ``.jpg`` or
     ``.jpeg`` is then written with ``.png`` instead (the result's paths name
     it, and a warning ``out_renamed`` gives ``requested`` and ``written``).
@@ -429,8 +428,8 @@ def capture_evidence(
             "or .jpeg",
             "Use a .jpg name or drop --agent.", flag="--out")
     moment = time.time()
-    # While a pre-test check is open, an unlabelled capture belongs to it
-    # (tp-004). Without an active pre-test this is empty and nothing changes.
+    # While a pre-test check is open, an unlabelled capture belongs to it.
+    # Without an active pre-test this is empty and nothing changes.
     attribution = pretest_attribution(session)
     if task is None and attribution.get("check_id"):
         task = attribution["check_id"]
@@ -441,13 +440,13 @@ def capture_evidence(
     suffix = ".jpg" if shot is not None else ".png"
     renamed: dict[str, Any] | None = None
     if agent and shot is None and out is not None:
-        # Without the helper the agent screenshot is today's PNG: never PNG
+        # Without the helper the agent screenshot is a PNG: never PNG
         # bytes under the `.jpg`/`.jpeg` name asked for, so it is written
         # under that name with `.png`, and the reply says so.
         requested = Path(out)
         out = requested.with_suffix(".png")
         renamed = {"code": "out_renamed", "requested": str(requested), "written": str(out),
-                   "hint": "the helper was not available, so this is today's PNG"}
+                   "hint": "the helper was not available, so this is the full-size PNG"}
     if session:
         directory = shots_dir(session, task)
         destination = directory / build_filename(next_index(directory), label, moment, suffix)
@@ -500,7 +499,7 @@ def capture_evidence(
         agent_keys = {"format": "jpeg", "screen": list(screen), "scale": scale}
         result.update(agent_keys, coordinates=coordinates_note(scale))
     elif agent:
-        # today's PNG: image pixels are screen pixels
+        # the full-size PNG: image pixels are screen pixels
         result.update(format="png", screen=list(size) if size else None, scale=1,
                       coordinates=coordinates_note(1))
         if fallback is not None:

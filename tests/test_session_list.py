@@ -1,4 +1,4 @@
-"""`autonom session list` and `session start --label` (contract section 3).
+"""`autonom session list` and `session start --label`.
 
 Everything runs against the fake adb in a private AUTONOM_HOME:
 
@@ -11,8 +11,8 @@ Everything runs against the fake adb in a private AUTONOM_HOME:
 - `--session-id <stopped>` is accepted (a read-only verb);
 - `--label` is validated, and `--la` still reaches `--launch`;
 - a v1 record lists with `label: null` and `profile: "default"`;
-- every entry carries `profile` (CO-01): `default` for a session started
-  without `--profile` or written before profiles existed.
+- every entry carries `profile`: `default` for a session started without
+  `--profile` or written before profiles existed.
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ try:
 except ImportError:  # direct `python3 -m unittest tests.test_...` runs
     from tests.env_isolation import EnvSandboxMixin  # noqa: E402
 
-# `profile` is on every entry (CO-01), default sessions and older records too.
+# `profile` is on every entry, default sessions and older records too.
 ENTRY_KEYS = ["session_id", "platform", "target_id", "label", "started_at",
               "stopped_at", "started_by", "current", "live", "profile"]
 
@@ -136,7 +136,7 @@ class TwoSessionsTests(SessionListCase):
         second = entries[self.second["session_id"]]
         self.assertEqual((first["platform"], first["target_id"], first["label"]),
                          ("android", FIRST, "checkout bug"))
-        # CO-01-S01: started without --profile, listed as `default`
+        # started without --profile, listed as `default`
         self.assertEqual((first["profile"], second["profile"]), ("default", "default"))
         self.assertEqual((second["target_id"], second["label"]), (SECOND, "canvas tile"))
         self.assertTrue(first["current"])

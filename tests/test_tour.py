@@ -131,12 +131,12 @@ class BuiltInFlowTests(unittest.TestCase):
                     sum(1 for step in flow.steps if step.command == "tapOn"), 2)
 
     def test_every_navigation_step_is_followed_by_an_assertion(self) -> None:
-        """TOUR-004: an exit code of 0 does not prove a tap or a back moved
-        anything, so the step after each one looks at the screen — and the
-        checks after it must contradict the screen just left: something
-        asserted visible there is asserted gone, or something asserted gone
-        there is asserted visible. A check that also held before the step
-        would pass even if the step did nothing."""
+        """An exit code of 0 does not prove a tap or a back moved anything,
+        so the step after each one looks at the screen — and the checks
+        after it must contradict the screen just left: something asserted
+        visible there is asserted gone, or something asserted gone there is
+        asserted visible. A check that also held before the step would pass
+        even if the step did nothing."""
         asserts = ("assertVisible", "assertNotVisible")
 
         def key(step) -> tuple:
@@ -181,11 +181,11 @@ class BuiltInFlowTests(unittest.TestCase):
                 self.assertIn("description", fields, step.label)
                 self.assertNotIn("text", fields, step.label)
 
-    # Trimmed from live hierarchies (TOUR-006): Android 16 (API 36) Settings,
-    # where a sub-screen's title is the collapsing toolbar's description, not
-    # a text row; and the iOS 26.5 Simulator Settings, whose home has no
-    # Wi-Fi or Bluetooth rows. Each tour's navigation steps walk the screens
-    # in the WALKS order.
+    # Trimmed from live hierarchies: Android 16 (API 36) Settings, where a
+    # sub-screen's title is the collapsing toolbar's description, not a text
+    # row; and the iOS 26.5 Simulator Settings, whose home has no Wi-Fi or
+    # Bluetooth rows. Each tour's navigation steps walk the screens in the
+    # WALKS order.
     LIVE_SCREENS = {
         "android": [
             [{"text": "Search Settings",
@@ -227,10 +227,10 @@ class BuiltInFlowTests(unittest.TestCase):
     WALKS = {"android": [0, 1, 2, 1, 0], "ios": [0, 1, 2, 1, 0]}
 
     def test_built_in_tours_pass_on_the_live_screens(self) -> None:
-        """TOUR-006: the tours failed live — Android at the sub-screen title
-        (asserted as text, shown as the toolbar description) and iOS at the
-        home check (Wi-Fi/Bluetooth rows the 26.5 Simulator does not show).
-        Every step must hold against the screens the targets really show."""
+        """The tours failed live — Android at the sub-screen title (asserted
+        as text, shown as the toolbar description) and iOS at the home check
+        (Wi-Fi/Bluetooth rows the 26.5 Simulator does not show). Every step
+        must hold against the screens the targets really show."""
         for platform, spec in tour.BUILT_IN.items():
             steps = flow_validator.validate_tree(spec["flow"]).steps
             walk = iter(self.WALKS[platform])
@@ -289,7 +289,7 @@ class OverviewTests(TourBase):
         # Hide adb through its override rather than PATH: the fakes need
         # python3 on PATH to run at all.
         self.env["AUTONOM_ADB"] = str(Path(self.tmp.name) / "no-adb")
-        self.env["AUTONOM_IDB"] = str(Path(self.tmp.name) / "no-idb")  # this Mac has a real idb
+        self.env["AUTONOM_IDB"] = str(Path(self.tmp.name) / "no-idb")  # a Mac may have a real idb
         self.set_state(avds=[])  # and the fake emulator would otherwise offer Pixel_9
         code, payload = self.run_cli("tour", "--simctl", str(FAKE_SIMCTL))
         self.assertFalse(payload["proposal"]["available"])
@@ -402,8 +402,8 @@ class WalkTests(TourBase):
 
 
 class SessionSafetyTests(TourBase):
-    """TOUR-001: the tour owns a session of its own and must never replace
-    one the user already has (with its proxy, log streams and recorder)."""
+    """The tour owns a session of its own and must never replace one the
+    user already has (with its proxy, log streams and recorder)."""
 
     def test_run_refuses_while_a_session_is_active(self) -> None:
         self.set_state(devices=[["emulator-5554", "device", ""]], ui_dump=str(UI_FIXTURE))
@@ -434,7 +434,7 @@ class SessionSafetyTests(TourBase):
 
 
 class TargetSelectionTests(TourBase):
-    """TOUR-002: the walk owns a device, so it never guesses which one."""
+    """The walk owns a device, so it never guesses which one."""
 
     def test_unknown_avd_is_refused_with_the_list(self) -> None:
         self.set_state(devices=[], avds=["Pixel_9", "Tablet"])
@@ -518,8 +518,8 @@ class TargetSelectionTests(TourBase):
 
 
 class CleanupTests(TourBase):
-    """TOUR-003: whatever ends the walk, the tour's session is closed and a
-    device it booted goes back down when --shutdown was asked for."""
+    """Whatever ends the walk, the tour's session is closed and a device it
+    booted goes back down when --shutdown was asked for."""
 
     def test_infrastructure_failure_after_boot_shuts_down_and_reports(self) -> None:
         self.set_state(devices=[], avds=["Pixel_9"], ui_dump=str(UI_FIXTURE),
@@ -653,8 +653,8 @@ class IosHidReadinessTests(TourBase):
 
 
 class EvidenceTruthTests(TourBase):
-    """TOUR-004: reports are private, hints work after the tour, and the
-    prompt reads English answers only."""
+    """Reports are private, hints work after the tour, and the prompt
+    reads English answers only."""
 
     def test_reports_are_private_and_the_next_hints_work(self) -> None:
         self.set_state(devices=[["emulator-5554", "device", ""]], ui_dump=str(UI_FIXTURE))

@@ -2,7 +2,7 @@
 
 1. `flow create --from-session` read journal argv by position: `open <url>
    --serial S` compiled to `openLink: S`, a resume `session launch` to the
-   (fresh since PR #10) bare `launchApp`, and `session uninstall` vanished
+   (now fresh) bare `launchApp`, and `session uninstall` vanished
    while the report said `skipped: 0`. `flow check` now refuses an openLink
    URL without a scheme.
 2. `flow check` said `platforms: [android, ios]` for a flow using `back`,
@@ -79,7 +79,7 @@ class _TempDir(unittest.TestCase):
 
 
 class CompilerArgvTests(_TempDir):
-    """Journal argv exactly as Android sessions recorded it."""
+    """Journal argv exactly as the live Android sessions recorded it."""
 
     SERIAL = "emulator-5556"
 
@@ -122,18 +122,18 @@ class CompilerArgvTests(_TempDir):
 
     def test_open_takes_the_url_not_the_serial_after_it(self) -> None:
         flow, _report = self._compile([
-            ["open", "sampleapp://catalog", "--serial", self.SERIAL],
-            ["open", "--serial", self.SERIAL, "https://app.example/catalog"],
-            ["--serial", self.SERIAL, "open", "sampleapp://feed"],
-            ["open", "sampleapp://profile", "--ser", self.SERIAL],
-            ["open", "sampleapp://settings", f"--serial={self.SERIAL}"],
+            ["open", "demo://catalog", "--serial", self.SERIAL],
+            ["open", "--serial", self.SERIAL, "https://demo.example/catalog"],
+            ["--serial", self.SERIAL, "open", "demo://feed"],
+            ["open", "demo://profile", "--ser", self.SERIAL],
+            ["open", "demo://settings", f"--serial={self.SERIAL}"],
         ])
         urls = [step.args["url"] for step in flow.steps
                 if step.command == "openLink"]
-        self.assertEqual(urls, ["sampleapp://catalog",
-                                "https://app.example/catalog",
-                                "sampleapp://feed", "sampleapp://profile",
-                                "sampleapp://settings"])
+        self.assertEqual(urls, ["demo://catalog",
+                                "https://demo.example/catalog",
+                                "demo://feed", "demo://profile",
+                                "demo://settings"])
 
     def test_resume_launch_compiles_to_launch_app_resume(self) -> None:
         flow, _report = self._compile([
@@ -219,9 +219,9 @@ class CompilerArgvTests(_TempDir):
     def test_a_schemeless_open_is_skipped_not_emitted(self) -> None:
         flow, report = self._compile([["open", "example.com/path",
                                        "--serial", self.SERIAL],
-                                      ["open", "sampleapp://ok"]])
+                                      ["open", "demo://ok"]])
         self.assertEqual([step.args["url"] for step in flow.steps
-                          if step.command == "openLink"], ["sampleapp://ok"])
+                          if step.command == "openLink"], ["demo://ok"])
         self.assertIn("open_url_not_compilable",
                       {w["code"] for w in report["warnings"]})
         self.assertEqual(report["quality"]["skipped"], 1)
@@ -229,18 +229,18 @@ class CompilerArgvTests(_TempDir):
     def test_the_recorded_walk_passes_flow_check(self) -> None:
         text, _report = compiler.compile_to_text(self._session([
             ["session", "launch", "com.example.app", "--serial", self.SERIAL],
-            ["open", "sampleapp://catalog", "--serial", self.SERIAL],
+            ["open", "demo://catalog", "--serial", self.SERIAL],
             ["session", "uninstall", "com.example.app", "--serial", self.SERIAL],
         ]), name="walk")
         path = self._write("recorded.yaml", text)
         flow = validator.validate_tree(path)
-        self.assertEqual(flow.steps[1].args["url"], "sampleapp://catalog")
+        self.assertEqual(flow.steps[1].args["url"], "demo://catalog")
 
     def test_a_ui_do_is_skipped_with_a_warning_not_silently(self) -> None:
         # The journal keeps only the verb of a `ui do` (its steps came on
         # stdin), so it cannot compile; the header promises it is never
         # dropped without a word.
-        session = self._session([["open", "sampleapp://catalog", "--serial", self.SERIAL]])
+        session = self._session([["open", "demo://catalog", "--serial", self.SERIAL]])
         journal = self.root / "journal.ndjson"
         rows = [
             {"seq": 2, "kind": "action", "verb": "ui do", "ok": True, "origin": "agent",
@@ -269,7 +269,7 @@ class CompilerArgvTests(_TempDir):
     def test_ui_helper_housekeeping_is_not_a_step(self) -> None:
         # `ui helper status|stop` manage the on-device Android helper; they
         # are never part of the app journey, so they compile to nothing.
-        session = self._session([["open", "sampleapp://catalog", "--serial", self.SERIAL]])
+        session = self._session([["open", "demo://catalog", "--serial", self.SERIAL]])
         journal = self.root / "journal.ndjson"
         rows = [{"seq": seq, "kind": "action", "verb": "ui helper", "ok": True,
                  "origin": "agent", "argv": ["--serial", self.SERIAL, "ui", "helper", action],
@@ -284,9 +284,9 @@ class CompilerArgvTests(_TempDir):
         self.assertEqual([step.command for step in flow.steps], ["openLink", "assertVisible"])
 
     def test_an_agent_screenshot_compiles_to_take_screenshot(self) -> None:
-        # AS-03: `--agent`, `--no-agent` and `--max-edge` (and its value) are
-        # no label; Flow's takeScreenshot stays the PNG it always was
-        session = self._session([["open", "sampleapp://catalog", "--serial", self.SERIAL]])
+        # `--agent`, `--no-agent` and `--max-edge` (and its value) are no
+        # label; Flow's takeScreenshot stays the PNG it always was
+        session = self._session([["open", "demo://catalog", "--serial", self.SERIAL]])
         journal = self.root / "journal.ndjson"
         rows = [{"seq": seq, "kind": "action", "verb": "screenshot", "ok": True,
                  "origin": "agent", "argv": ["--serial", self.SERIAL, "screenshot", *argv],
@@ -303,9 +303,9 @@ class CompilerArgvTests(_TempDir):
 
 
 class FillCompileTests(_TempDir):
-    """A recorded `ui fill` (AT-02) compiles to tapOn (when a selector named
-    the field) + eraseText + inputText; a sensitive value or a
-    credential-shaped field becomes ${SECRET_n}."""
+    """A recorded `ui fill` compiles to tapOn (when a selector named the
+    field) + eraseText + inputText; a sensitive value or a credential-shaped
+    field becomes ${SECRET_n}."""
 
     SERIAL = "emulator-5556"
     FIELD = {"ref": "n4", "role": "textfield", "text": "abc", "desc": None,
@@ -442,10 +442,10 @@ class CompilerMatchesTheRealParserTests(unittest.TestCase):
 
     def test_positionals_agree_with_argparse(self) -> None:
         cases = [
-            (["open", "sampleapp://catalog", "--serial", "S"], "open", ["url"]),
+            (["open", "demo://catalog", "--serial", "S"], "open", ["url"]),
             (["--serial", "S", "open", "https://x.test/a"], "open", ["url"]),
-            (["open", "--ser", "S", "sampleapp://x"], "open", ["url"]),
-            (["open", "sampleapp://x", "--serial=S"], "open", ["url"]),
+            (["open", "--ser", "S", "demo://x"], "open", ["url"]),
+            (["open", "demo://x", "--serial=S"], "open", ["url"]),
             (["session", "launch", "a.b", "--fresh", "--serial", "S"],
              "session launch", ["app_id"]),
             (["session", "launch", "--activity", ".Main", "a.b"],
@@ -518,8 +518,8 @@ class OpenLinkSchemeTests(_TempDir):
 
     def test_absolute_and_runtime_urls_pass(self) -> None:
         path = self._write("f.yaml", _HEAD
-                           + "- openLink: sampleapp://catalog\n"
-                           + "- openLink: https://app.example/catalog/filters\n"
+                           + "- openLink: demo://catalog\n"
+                           + "- openLink: https://demo.example/catalog/filters\n"
                            + "- openLink: ${DEEPLINK}\n"
                            + "- openLink: mailto:help@example.com\n")
         self.assertEqual(len(validator.validate_tree(path).steps), 4)

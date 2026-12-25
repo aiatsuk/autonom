@@ -1,10 +1,10 @@
 import { themeStyles } from "../plugins/autonom/skills/android-emulator-browser/scripts/canvas-theme-page.mjs";
-// Unit tests of the Canvas Actions parts (contract sections 5.4 and 5.5): the action op
-// allowlists and control classes of the tools route, per-op timeouts, the capture file route
-// (headers and Range), the command log (bounds, cursors, redaction), the activity and health
-// routes, and the Actions drawer page (markup, styles, and its script in node:vm against a
-// small fake DOM). Fakes only: no browser, Canvas, device or network is involved, and every
-// file lives in a temporary folder.
+// Unit tests of the Canvas Actions parts: the action op allowlists and control classes of
+// the tools route, per-op timeouts, the capture file route (headers and Range), the command
+// log (bounds, cursors, redaction), the activity and health routes, and the Actions drawer
+// page (markup, styles, and its script in node:vm against a small fake DOM). Fakes only: no
+// browser, Canvas, device or network is involved, and every file lives in a temporary
+// folder.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
@@ -77,7 +77,7 @@ async function tempDir(t) {
 // --- allowlists and control classes -----------------------------------------------------
 
 describe("action ops", () => {
-  test("the action tuples are the contract's and the same as the Python process's", () => {
+  test("the action tuples are the expected ones and the same as the Python process's", () => {
     assert.deepEqual(ACTION_READ_OPS, ["captures.list", "record.status", "apps.candidates", "health", "frame.describe", "device.language.get"]);
     assert.deepEqual(ACTION_DEVICE_OPS, ["capture.screenshot", "record.start", "record.stop", "app.install",
       "app.launch", "app.open_url", "app.locale", "device.language.set"]);
@@ -387,7 +387,7 @@ test("call summaries name things, never contents", () => {
 // --- command log ---------------------------------------------------------------------------
 
 describe("command log", () => {
-  test("entries carry the contract fields; end fills result, duration and a capped error once", () => {
+  test("entries carry the documented fields; end fills result, duration and a capped error once", () => {
     let clock = Date.parse("2026-10-07T10:00:00Z");
     const log = createCommandLog({ now: () => clock });
     const handle = log.begin({ device: DEVICE, kind: "input", name: "tap", origin: "human", summary: "tap 10,20" });
@@ -569,7 +569,7 @@ describe("activity routes", () => {
   });
 });
 
-describe("health refresh limit (QW-07, INV-5)", () => {
+describe("health refresh limit", () => {
   test("?refresh=1 runs a fresh check at most once per 5 s per Canvas; sooner it answers from the cache", async () => {
     let clock = 1_000_000;
     let runs = 0;
@@ -1347,7 +1347,7 @@ test("dock and drawer capture snapshot the shared frame; Stop never re-reads it"
   assert.deepEqual(page.ops("capture.screenshot")[1].body.payload,{});
 });
 
-test("capture shortcuts: Cmd+S and Cmd+R make the buttons' calls under the buttons' rules (QW-01-S02)", async () => {
+test("capture shortcuts: Cmd+S and Cmd+R make the buttons' calls under the buttons' rules", async () => {
   let recording = false;
   let allow = true;
   const replies = ({ op }) => {
@@ -1409,7 +1409,7 @@ test("capture shortcuts: a screenshot in flight is not repeated by a second Cmd+
   assert.equal(page.ops("capture.screenshot").length, 2);
 });
 
-test("capture shortcuts: tooltips name the chord the device page reports, and stay plain without one (QW-03)", async () => {
+test("capture shortcuts: tooltips name the chord the device page reports, and stay plain without one", async () => {
   const chords = { screenshot: " (\u2318S)", record: " (\u2318R)" };
   let recording = false;
   const page = bootPage({ withDock: true, shortcutHint: (action) => chords[action] || "", reply: ({ op }) => {
@@ -1432,7 +1432,7 @@ test("capture shortcuts: tooltips name the chord the device page reports, and st
   assert.equal(plain.$("actions-record").title, "Record video on this computer, up to 3 minutes");
 });
 
-// --- Setup checklist (QW-06, QW-07) -----------------------------------------------------------
+// --- Setup checklist --------------------------------------------------------------------------
 
 const SCRCPY_MISSING = { name: "scrcpy_server", found: false, path: null, version: null, ok: false, group: "android",
   needed_for: "the fast Android stream and input of the Canvas", error: "not found", hint: "Install scrcpy 4.1", fix: "brew install scrcpy" };
@@ -1469,7 +1469,7 @@ describe("Setup checklist", () => {
     assert.match(actionsMarkup({}), /id="actions-health-title">Setup</);
   });
 
-  test("groups each tool, marks it OK, Problem or Missing and shows the fix with Copy; Copy never runs it (QW-06-S01)", async () => {
+  test("groups each tool, marks it OK, Problem or Missing and shows the fix with Copy; Copy never runs it", async () => {
     const copied = [];
     const page = healthPage({ tools: [MITM_MISSING, SIMCTL_MISSING, SCRCPY_MISSING, ADB_OK],
       navigator: { clipboard: { writeText: async (value) => { copied.push(value); } } } });
@@ -1508,7 +1508,7 @@ describe("Setup checklist", () => {
     assert.equal(page.$("actions-health").querySelector(".setup-copied").textContent, "Select the command to copy it");
   });
 
-  test("re-checks every 5 s while a needed tool is missing, ticks it OK without a click and stops (QW-07-S01)", async () => {
+  test("re-checks every 5 s while a needed tool is missing, ticks it OK without a click and stops", async () => {
     const page = healthPage({ tools: [ADB_OK, SCRCPY_MISSING, MITM_MISSING] });
     await page.openActivity();
     assert.deepEqual(page.healthCalls().map((call) => call.path), ["/api/health"]);
@@ -1531,7 +1531,7 @@ describe("Setup checklist", () => {
     assert.equal(page.healthCalls().at(-1).path, "/api/health?refresh=1", "Check again stays");
   });
 
-  test("a hidden tab, a closed drawer or a hidden browser tab makes no health request (QW-07-S02)", async () => {
+  test("a hidden tab, a closed drawer or a hidden browser tab makes no health request", async () => {
     const page = healthPage({ tools: [SCRCPY_MISSING] });
     await page.openActivity();
     assert.equal(page.healthCalls().length, 1);

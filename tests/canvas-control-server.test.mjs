@@ -1,8 +1,8 @@
-// End-to-end tests of the Canvas host control lease (contract 6.8, cases 1-12): a real Canvas
-// process, the real Python bridge (scripts/autonom_canvas_bridge.py, behind a small wrapper
-// that logs and may delay its requests), a fake adb, an in-process fake scrcpy device, a fake
-// tools process and a fake autonom.py. Every file goes to a temporary AUTONOM_HOME; no
-// device, emulator, Simulator or browser is involved.
+// End-to-end tests of the Canvas host control lease: a real Canvas process, the real
+// Python bridge (scripts/autonom_canvas_bridge.py, behind a small wrapper that logs and may
+// delay its requests), a fake adb, an in-process fake scrcpy device, a fake tools process and
+// a fake autonom.py. Every file goes to a temporary AUTONOM_HOME; no device, emulator,
+// Simulator or browser is involved.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -442,7 +442,7 @@ class TestSocket extends EventEmitter {
   }
 }
 
-/** A token client's /ws/control; `origin: null` names none (an agent since RISK-018). */
+/** A token client's /ws/control; `origin: null` names none (an agent). */
 function openControl(canvas, path = "/ws/control", { origin = "human" } = {}) {
   const query = `?token=${TOKEN}${origin === null ? "" : `&origin=${origin}`}`;
   return new Promise((resolvePromise, reject) => {
@@ -1124,9 +1124,9 @@ test("14: right after a Take over and Hand back, a person's first touch takes th
   await stopCanvas(slow);
 });
 
-// --- RISK-018: a client that names no origin is an agent -----------------------------------
+// --- A client that names no origin is an agent ---------------------------------------------
 
-test("RISK-018: an HTTP tap without X-Autonom-Origin reaches the bridge as agent and takes no lease; an explicit human does", { timeout: 60_000 }, async (t) => {
+test("an HTTP tap without X-Autonom-Origin reaches the bridge as agent and takes no lease; an explicit human does", { timeout: 60_000 }, async (t) => {
   const world = await makeWorld(t);
   const canvas = await startCanvas(world);
   const unnamed = await tap(canvas, 11, 12, null);
@@ -1145,7 +1145,7 @@ test("RISK-018: an HTTP tap without X-Autonom-Origin reaches the bridge as agent
   await stopCanvas(canvas);
 });
 
-test("RISK-018: an unknown X-Autonom-Origin value (Agent, bogus, HUMAN) is an agent and takes no lease; ?origin=bogus is still 400", { timeout: 60_000 }, async (t) => {
+test("an unknown X-Autonom-Origin value (Agent, bogus, HUMAN) is an agent and takes no lease; ?origin=bogus is still 400", { timeout: 60_000 }, async (t) => {
   const world = await makeWorld(t);
   const canvas = await startCanvas(world);
   for (const [index, origin] of ["Agent", "bogus", "HUMAN"].entries()) {
@@ -1160,7 +1160,7 @@ test("RISK-018: an unknown X-Autonom-Origin value (Agent, bogus, HUMAN) is an ag
   await stopCanvas(canvas);
 });
 
-test("RISK-018: with auth off the explicit human origin is still human and a missing one is agent", { timeout: 60_000 }, async (t) => {
+test("with auth off the explicit human origin is still human and a missing one is agent", { timeout: 60_000 }, async (t) => {
   const world = await makeWorld(t);
   const canvas = await startCanvas(world, { args: ["--no-auth"] });
   assert.equal((await tap(canvas, 21, 22, null)).status, 200);
@@ -1171,7 +1171,7 @@ test("RISK-018: with auth off the explicit human origin is still human and a mis
   await stopCanvas(canvas);
 });
 
-test("RISK-018: a /ws/control client without ?origin= journals as agent and takes no lease; ?origin=human does", { timeout: 60_000 }, async (t) => {
+test("a /ws/control client without ?origin= journals as agent and takes no lease; ?origin=human does", { timeout: 60_000 }, async (t) => {
   const world = await makeWorld(t);
   const canvas = await startCanvas(world, { transport: "scrcpy" });
   const agent = await openControl(canvas, "/ws/control", { origin: null });
@@ -1196,7 +1196,7 @@ test("RISK-018: a /ws/control client without ?origin= journals as agent and take
   await stopCanvas(canvas);
 });
 
-test("RISK-018: the device page names its own input human on HTTP and on the control WebSocket", { timeout: 60_000 }, async (t) => {
+test("the device page names its own input human on HTTP and on the control WebSocket", { timeout: 60_000 }, async (t) => {
   const world = await makeWorld(t);
   const canvas = await startCanvas(world, { args: ["--no-auth"] });
   const page = await (await fetch(`${canvas.origin}/`)).text();

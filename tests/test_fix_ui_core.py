@@ -1,7 +1,6 @@
-"""UI core fixes found by a live run against a Flutter app (Android + iOS).
+"""UI core regressions for Flutter accessibility trees (Android + iOS).
 
-Each case reproduces what the devices reported, from trimmed and anonymised
-captures in ``tests/fixtures/ui_captures/``:
+Each case uses a sample screen in ``tests/fixtures/ui_captures/``:
 
 1. iOS lists Flutter's off-screen (scroll-cache) nodes at ``[0, 0, 0, 0]``.
    ``ui tap`` tapped (0, 0) and said ok; ``assertVisible`` passed on them;
@@ -48,13 +47,6 @@ IOS_CATALOG = CAPTURES / "ios_list_offscreen.json"
 ANDROID_EMAIL = CAPTURES / "android_email_focused.xml"
 ANDROID_SIGN_IN = CAPTURES / "android_sign_in.xml"
 ANDROID_LONG_PRESS = CAPTURES / "android_long_press.xml"
-# `ui tap` / `ui find` resolve on-screen matches first once cmd_ui_tap calls
-# ui.select_for_action and cmd_ui_find calls ui.select_for_find (the CLI
-# wiring of this change); until then the CLI-level tests of that behaviour
-# are skipped, while the library tests below still run.
-CLI_SOURCE = CLI.read_text(encoding="utf-8")
-CLI_WIRED = "select_for_action" in CLI_SOURCE
-FIND_WIRED = "select_for_find" in CLI_SOURCE
 SERIAL = "emulator-5554"
 UDID = "AAAAAAAA-1111-2222-3333-BBBBBBBBBBBB"
 BOOTED = {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-26-0": [
@@ -161,7 +153,7 @@ class OffscreenTapTests(unittest.TestCase):
             ui.center_of(below, viewport=(0, 0, 440, 956))
         self.assertEqual(caught.exception.code, "element_offscreen")
         # ... but by default the tap guard keeps answering: a whole tree off
-        # by the display scale is coordinate_space_mismatch (INV-06)
+        # by the display scale is coordinate_space_mismatch
         self.assertEqual(ui.center_of(below), (116, 1222))
 
     def test_snapshot_marks_offscreen_nodes_and_keeps_them(self) -> None:
@@ -257,7 +249,7 @@ class ActionSelectionTests(unittest.TestCase):
         self.assertIsNone(ui.select_for_action(ios_nodes(), {"desc": "Nope"}, mode="exact"))
 
     def test_real_area_outside_the_screen_still_meets_the_tap_guard(self) -> None:
-        """INV-06: a tree off by the display scale answers coordinate_space_mismatch."""
+        """A tree off by the display scale answers coordinate_space_mismatch."""
         elements = json.loads(ios_payload())
         elements.append({"AXLabel": "Below the fold", "type": "Button",
                          "frame": {"x": 16, "y": 1200, "width": 200, "height": 44}})
@@ -282,7 +274,7 @@ def add_payload(*frames: tuple[int, int, int, int]) -> str:
     return json.dumps(elements)
 
 
-# the reviewer's screens: refs are n1, n2, n3 in tree order
+# refs are n1, n2, n3 in tree order
 ZERO_THEN_TWO = add_payload((0, 0, 0, 0), (16, 100, 200, 44), (16, 200, 200, 44))
 ABOVE_THEN_ONE = add_payload((16, -300, 200, 44), (16, 100, 200, 44))
 
@@ -363,7 +355,7 @@ class FindTapParityTests(unittest.TestCase):
         """Exhaustive over the catalog: one resolution core, no drift."""
         selectors: list[tuple[dict[str, Any], str]] = [
             ({"desc": n["desc"]}, "exact") for n in ios_nodes() if n.get("desc")]
-        selectors += [({"desc": "details"}, "contains"), ({"desc": "a"}, "contains"),
+        selectors += [({"desc": "Walker"}, "contains"), ({"desc": "a"}, "contains"),
                       ({"desc": "^(Learn more|Add to list)$"}, "regex")]
         for nodes in (ios_nodes(), ios_nodes(detail_scrolled=True)):
             for fields, mode in selectors:
@@ -646,8 +638,8 @@ class InteractableTests(unittest.TestCase):
         self.assertIs(nodes["Static label"]["long_clickable"], False)
 
     def test_long_press_only_and_checkable_only_controls_stay(self) -> None:
-        """Through the real parser, not hand-built dicts. Before this round:
-        both controls were dropped, since no parser set the keys read."""
+        """Through the real parser, not hand-built dicts. Both controls used
+        to be dropped, since no parser set the keys read."""
         kept = [n.get("desc") for n in ui.interactable(android_nodes(ANDROID_LONG_PRESS))]
         # the EditText is editable though not clickable; a disabled control never counts
         self.assertEqual(kept, ["Hold to delete", "Accept terms", "Note"])
@@ -873,7 +865,6 @@ class CliTests(EnvSandboxMixin, unittest.TestCase):
                          ["Hold to delete", "Accept terms", "Note"])
         self.assertIs(payload["nodes"][0]["long_clickable"], True)
 
-    @unittest.skipUnless(CLI_WIRED, "needs cmd_ui_tap -> ui.select_for_action (cli_wiring)")
     def test_ios_tap_takes_the_on_screen_duplicate(self) -> None:
         """Before: ambiguous_selector on iOS; Android and flows match one node."""
         code, payload = self.ios("ui", "tap", "--desc", "Item details", "--mode", "exact")
@@ -881,7 +872,6 @@ class CliTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual((payload["x"], payload["y"]), (116, 336))
         self.assertEqual(len(self.dispatched("idb", ["ui", "tap"])), 1)
 
-    @unittest.skipUnless(CLI_WIRED, "needs cmd_ui_tap -> ui.select_for_action (cli_wiring)")
     def test_ios_tap_with_only_offscreen_matches_refuses(self) -> None:
         """Two off-screen matches: the ambiguity find reports; picked by
         --index, tap refuses that node by name and dispatches nothing."""
@@ -894,7 +884,7 @@ class CliTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(payload["match_count"], 2)
         self.assertEqual(self.dispatched("idb", ["ui", "tap"]), [])
 
-    # --- `ui find` resolves like `ui tap` (after the cmd_ui_find wiring) ------
+    # --- `ui find` resolves like `ui tap` ------
 
     def use_screen(self, payload: str) -> None:
         screen = self.root / "screen.json"
@@ -912,7 +902,6 @@ class CliTests(EnvSandboxMixin, unittest.TestCase):
                else ("error", tapped.get("error_code"), tapped.get("error")))
         return find, tap
 
-    @unittest.skipUnless(FIND_WIRED and CLI_WIRED, "needs the cmd_ui_find/cmd_ui_tap wiring")
     def test_find_and_tap_agree_with_a_zero_area_copy_first(self) -> None:
         """Before: find --index 1 returned n2 while tap --index 1 tapped n3."""
         self.use_screen(ZERO_THEN_TWO)
@@ -920,7 +909,6 @@ class CliTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(find, tap)
         self.assertEqual(find, ("node", "n3"))
 
-    @unittest.skipUnless(FIND_WIRED and CLI_WIRED, "needs the cmd_ui_find/cmd_ui_tap wiring")
     def test_find_and_tap_agree_with_a_real_area_node_above_the_screen(self) -> None:
         self.use_screen(ABOVE_THEN_ONE)
         for index in ("0", "1"):
@@ -933,7 +921,6 @@ class CliTests(EnvSandboxMixin, unittest.TestCase):
                 else:
                     self.assertEqual(find[1], "selector_index_out_of_range")
 
-    @unittest.skipUnless(FIND_WIRED, "needs cmd_ui_find -> ui.select_for_find (cli_wiring)")
     def test_ios_find_resolves_the_on_screen_duplicate_like_tap(self) -> None:
         """Before: ambiguous_selector, though tap and flows match one node."""
         code, payload = self.ios("ui", "find", "--desc", "Item details", "--mode", "exact")
@@ -941,7 +928,6 @@ class CliTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual(payload["matches"][0]["bounds"], [16, 314, 216, 358])
         self.assertNotIn("visible", payload["matches"][0])
 
-    @unittest.skipUnless(FIND_WIRED, "needs cmd_ui_find -> ui.select_for_find (cli_wiring)")
     def test_the_repair_confirm_command_resolves_to_the_suggested_node(self) -> None:
         """The printed `ui find`, run as printed, finds the suggested node."""
         self.use_screen(ios_payload(detail_scrolled=True))
@@ -954,7 +940,6 @@ class CliTests(EnvSandboxMixin, unittest.TestCase):
         self.assertEqual((code, payload["count"]), (0, 1), payload)
         self.assertEqual(payload["matches"][0]["ref"], candidate["node"]["ref"])
 
-    @unittest.skipUnless(FIND_WIRED, "needs cmd_ui_find -> ui.select_for_find (cli_wiring)")
     def test_find_from_a_dump_marks_an_offscreen_node(self) -> None:
         code, payload = self.run_cli("ui", "find", "--dump", str(IOS_CATALOG),
                                      "--desc", LOW_CARD, "--mode", "exact")

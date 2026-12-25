@@ -1,6 +1,6 @@
 ---
 name: android-emulator-browser
-description: "Mirror and control an Android target or iOS Simulator in a browser through the authenticated Autonom Mobile Canvas: live H.264 decoded with WebCodecs and real-time input from scrcpy on Android and from an idb_companion on the iOS Simulator (60 fps at full resolution), with screenrecord and screenshot fallbacks."
+description: "Mirror and control an Android target or iOS Simulator in a browser through the authenticated Autonom Mobile Canvas: live H.264 decoded with WebCodecs and real-time input from scrcpy on Android and from an idb_companion on the iOS Simulator, with screenrecord and screenshot fallbacks."
 model: inherit
 ---
 
@@ -16,7 +16,7 @@ meaning use `autonom ui` (the `mobile-screen` skill); for sessions see
 Install and launch the app first. HTTP input (`/tap`, `/swipe`, `/key`,
 `/text`) uses the same Autonom action pipeline and journal as CLI input. On the
 scrcpy and idb transports the Canvas writes streamed input to the device
-itself (the scrcpy control socket, or the HID stream of its own idb_companion),
+itself (the scrcpy control socket, or the HID stream of the Simulator's idb_companion),
 because a process hop per pointer move is too slow, and then journals one
 record per completed action through the same bridge. The browser is not a
 second runner.
@@ -69,7 +69,9 @@ from a script ignores SIGINT), or run `autonom canvas stop`, which finds the
 Canvas from its discovery file and asks it to stop. Stopping ends the scrcpy
 device server, removes its `adb forward`, and puts back the display size and
 density if the Canvas changed them (see `references/display-and-setup.md`); on
-iOS it sends Stop on the video stream and ends the Canvas's idb_companion.
+iOS it sends Stop on the video stream and detaches from the iOS device daemon,
+whose idb_companion stays until the daemon has been idle for 5 minutes. A
+companion the Canvas started for itself is ended.
 
 ## Workspace: several devices, tabs, automatic sessions
 
@@ -114,7 +116,7 @@ most 8 devices.
   when its session was stopped elsewhere. `autonom session list` shows every
   live session.
 - **Shared control.** A person's first input on a tile takes that device's
-  control lease, so agents on it are refused until Hand back or idle release
+  control lease, so agents on it are refused until it is released or idle
   (`--control-idle`, default 120 s); see `references/control-and-journal.md`.
 - **Focus.** One tile is focused (click it, or Ctrl+Alt+1..4; Ctrl+Alt+Left/Right
   switch tabs). It streams at full rate; the others drop to at most 30 fps and
@@ -145,7 +147,7 @@ most 8 devices.
 | --- | --- | --- |
 | `auto` | scrcpy when a scrcpy-server 4.1 is found, else `screenrecord` + ffmpeg, else `screencap`; `/status` `fallback_reason` names what was skipped and why | idb when idb_companion is found, else screenshots; `/status` `fallback_reason` says why |
 | `scrcpy` | the device's own H.264 from scrcpy-server 4.1, decoded in the page, with real-time input; refuses to start (`canvas.scrcpy`) without a usable server | refused |
-| `idb` | refused | the Simulator's H.264 from an idb_companion the Canvas owns, decoded in the page, with real-time input; refuses to start (`canvas.idb`) without idb_companion |
+| `idb` | refused | the Simulator's H.264 from an idb_companion (the iOS device daemon's, else the Canvas's own), decoded in the page, with real-time input; refuses to start (`canvas.idb`) without idb_companion |
 | `screenrecord` | device H.264 → ffmpeg → MJPEG; fails loudly when ffmpeg or device H.264 output is missing | refused |
 | `screencap` | multipart screenshots, at most 10 fps, no ffmpeg | `simctl` screenshots |
 
@@ -159,13 +161,14 @@ channel. All multipart pages of one Canvas share one capture loop.
 ### Frame rate, size and bit rate
 
 - `--fps` caps the multipart stream (default 15). It applies to scrcpy and idb
-  when given; otherwise they use 30 for software scrcpy encoders and 60 for
-  hardware or unknown encoders and idb (scrcpy sends frames when the screen
-  changes).
+  when given. Otherwise scrcpy is capped at 30 for software encoders and 60 for
+  hardware or unknown ones, and idb has no fixed rate. Both send frames when
+  the screen changes.
 - `--max-size` is the longer side of the scrcpy video and the width of the
-  MJPEG stream; `--max-size 0` is native size. idb always streams at full
-  resolution. The screenrecord stream keeps 1280 unless `--max-size` says
-  otherwise (0 there is 4096 wide).
+  MJPEG stream; `--max-size 0` is native size. The idb stream ignores it: its
+  size follows the largest visible tile, up to full resolution. The
+  screenrecord stream keeps 1280 unless `--max-size` says otherwise (0 there is
+  4096 wide).
 - Without `--max-size`, scrcpy follows the device's H.264 encoder. Before its
   first stream the Canvas runs the pushed scrcpy-server once per device with
   `list_encoders=true` (at most 3 s, the answer kept for restarts). Software
@@ -182,9 +185,8 @@ channel. All multipart pages of one Canvas share one capture loop.
   screenrecord stream is scaled to (null on any other transport), and the
   `state` message carries that width with `encoder` null, or nulls on
   screencap.
-- `--bit-rate` defaults to 12 Mbit/s (8 Mbit/s before), on idb and screenrecord
-  too: at 60 fps each frame gets about 90% of the bits it had at about 36 fps
-  and 8 Mbit/s (8 Mbit/s would leave 60%).
+- `--bit-rate` defaults to 12 Mbit/s, on idb and screenrecord too. A lower rate
+  leaves fewer bits for each frame at 60 fps.
 
 For frame-rate numbers and the `-gpu host` advice see `references/performance.md`.
 
@@ -234,7 +236,7 @@ round-trip time and transport.
 - **Dock.** The compact dock offers Back, Home, Recent apps, Screenshot,
   Start/Stop recording, Rotate and Power; iOS keeps its supported subset.
 - **Inspector.** It has a text field and Send, a volume row, a grid of device
-  actions, collapsed Input control, and Stream metrics with technical Details
+  actions, and Stream metrics with technical Details
   and Diagnostics. Device controls keep accessible names and check
   transport/lease availability.
 - **Narrow windows.** At 760 px and narrower, Tools, Device actions and
@@ -297,7 +299,7 @@ platform's shortcuts (10 on Android, 6 on iOS).
   HTTP input alike. A refused message gets an error naming the owner and does
   not reach the device. Between processes, each device has a control lease: a
   person's first input takes it and agent commands are refused `control_held`
-  until Hand back or idle release. If an agent run was interrupted, check
+  until it is released or idle. If an agent run was interrupted, check
   `autonom control status` and re-run once the device is free. Details in
   `references/control-and-journal.md`.
 

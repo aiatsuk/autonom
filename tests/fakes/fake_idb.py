@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic stand-in for `idb`, used by Autonom tests.
 
-The argv log this writes is the oracle for VER-004: it records what was
+The argv log this writes is what the tests check: it records what was
 *actually dispatched*, so a tap that the CLI reports as successful but sends to
 the wrong coordinates still fails the test.
 
@@ -65,7 +65,7 @@ UI_SUBCOMMANDS = frozenset({
     "key-sequence", "swipe",
 })
 
-# `idb ui quiet` exists in newer fb-idb (1.6.5 on the bench Mac) and not in
+# `idb ui quiet` exists in newer fb-idb (for example 1.6.5) and not in
 # 1.1.7 above, so it is off unless a test turns it on with `idb_quiet`:
 #   "quiet"    — prints settling, then quiet; exit 0
 #   "busy"     — prints busy (with `idb_quiet_signals`), then timed_out; exit 1

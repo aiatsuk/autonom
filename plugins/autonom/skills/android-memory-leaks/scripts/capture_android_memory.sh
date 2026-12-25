@@ -64,7 +64,11 @@ if ! command -v adb >/dev/null 2>&1; then
 fi
 
 if [[ -z "$serial" ]]; then
-  mapfile -t devices < <(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')
+  # A read loop, not mapfile: macOS ships bash 3.2.
+  devices=()
+  while IFS= read -r line; do
+    devices+=("$line")
+  done < <(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')
   if ((${#devices[@]} == 1)); then
     serial="${devices[0]}"
   elif ((${#devices[@]} == 0)); then

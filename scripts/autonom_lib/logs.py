@@ -692,11 +692,11 @@ def start_log_stream(target: Target, destination: Path, *, bundle_id: str | None
                      identity: dict[str, Any] | None = None) -> int | None:
     """Start a session-long `log stream` writing ndjson to the artifacts dir.
 
-    Returns the pid so `session stop` can reap it (INV-10). The stream runs
-    under `ios_simctl.start_log_stream`: filtered by `ios_simctl.log_predicate`
-    — the app's subsystem or its executable, so other apps with the same
-    executable name are written too and are dropped when the file is read
-    (`tail`, `ios_line_filter`, `recorded_line_filter`) — and capped on disk
+    Returns the pid so `session stop` can reap it. The stream runs under
+    `ios_simctl.start_log_stream`: filtered by `ios_simctl.log_predicate` — the
+    app's subsystem or its executable, so other apps with the same executable
+    name are written too and are dropped when the file is read (`tail`,
+    `ios_line_filter`, `recorded_line_filter`) — and capped on disk
     (AUTONOM_IOS_LOG_MAX_MB, one rotation), so a long session cannot fill
     the disk. The pid is the bounded writer's;
     stopping it stops the stream. With `record`, the writer is also entered in

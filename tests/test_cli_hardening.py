@@ -1,4 +1,4 @@
-"""CLI wiring and envelopes (CLI-001/002/004/005/006/009, FLOW-008/009, IOS-004, SEC-002).
+"""CLI wiring and envelopes.
 
 Every case drives the real CLI — as a subprocess against the fakes in
 `tests/fakes/`, or in process with the one library call that would reach a
@@ -189,7 +189,7 @@ class CliCase(EnvSandboxMixin, unittest.TestCase):
         return path
 
 
-# --- CLI-001: envelopes, never tracebacks ------------------------------------
+# --- envelopes, never tracebacks ---------------------------------------------
 
 
 class EnvelopeTests(CliCase):
@@ -265,7 +265,7 @@ class EnvelopeTests(CliCase):
         self.assertTrue(payload["hint"].startswith("usage: autonom ui tap"), payload["hint"])
 
 
-# --- CLI-002: session start ----------------------------------------------------
+# --- session start -------------------------------------------------------------
 
 
 class SessionStartTests(CliCase):
@@ -328,8 +328,8 @@ class SessionStartTests(CliCase):
 
 
 class StaleSessionTests(CliCase):
-    """CLI-011: a session whose emulator was killed (or simulator deleted)
-    must still be clearable, and the refusal to start another one must say
+    """A session whose emulator was killed (or simulator deleted) must
+    still be clearable, and the refusal to start another one must say
     which target holds it and that `session stop` clears it anyway."""
 
     def test_stop_with_the_android_target_gone_succeeds_with_a_warning(self) -> None:
@@ -348,8 +348,8 @@ class StaleSessionTests(CliCase):
         self.start_android()
 
     def test_a_gone_target_drops_the_helper_record_without_a_new_warning(self) -> None:
-        # AH-07: the helper and its forward went with the device; only the
-        # record is dropped, and the stale-target warning stays the only one.
+        # the helper and its forward went with the device; only the record is
+        # dropped, and the stale-target warning stays the only one.
         self.start_android()
         record = android_helper.record_path(SERIAL)
         record.parent.mkdir(parents=True, exist_ok=True)
@@ -489,7 +489,7 @@ class SessionVerbTests(CliCase):
         self.assertIn("pm list packages", payload["hint"])
 
 
-# --- ui verbs (CLI-004 / CLI-005) --------------------------------------------
+# --- ui verbs ----------------------------------------------------------------
 
 
 class UiTreeTests(CliCase):
@@ -714,7 +714,7 @@ class UiWaitTests(CliCase):
         self.assertGreaterEqual(payload["snapshots"], 2)
         self.assertEqual(payload["changes"], 0)
         self.assertIn("elapsed_ms", payload)
-        # AL-08: Android keeps polling, and never asks for an idb quiet signal
+        # Android keeps polling, and never asks for an idb quiet signal
         self.assertEqual(payload["method"], "poll")
         self.assertNotIn("quiet_fallback", payload)
 
@@ -730,7 +730,7 @@ class UiWaitTests(CliCase):
         self.assertEqual((code, payload["error_code"]), (2, "usage_error"))
 
     def test_settles_after_the_tree_stops_changing(self) -> None:
-        """CLI-005-S01, in process: a tree that changes twice then stays."""
+        """In process: a tree that changes twice then stays."""
         cli = load_cli()
         trees = [[{"role": "a"}], [{"role": "b"}], [{"role": "c"}], [{"role": "c"}]]
         calls = iter(trees + [trees[-1]] * 10)
@@ -765,7 +765,7 @@ class UiBackendTests(CliCase):
         self.assertEqual(code, 0, payload)
         self.assertEqual(payload["backend"], "axe")
         axe = self.calls("axe")
-        # AL-03: an AXe tap is a held touch, not `axe tap`
+        # an AXe tap is a held touch, not `axe tap`
         self.assertTrue(axe and axe[-1][:9] == ["touch", "-x", "20", "-y", "30", "--down",
                                                 "--up", "--delay", "0.12"], axe)
         self.assertFalse(any(argv[:2] == ["ui", "tap"] for argv in self.calls("idb")))
@@ -781,7 +781,6 @@ class UiBackendTests(CliCase):
         self.assertEqual(self.parse(completed)["error_code"], "usage_error")
 
     def test_idb_host_and_port_reach_every_idb_call(self) -> None:
-        """IOS-004 through the CLI flags."""
         code, payload = self.ios("--idb-host", "h.example", "--idb-port", "10999",
                                  "ui", "tree")
         self.assertEqual(code, 0, payload)
@@ -812,7 +811,7 @@ class SimulatorTests(CliCase):
         self.assertIn("set, reset", battery.stdout)
 
 
-# --- journal (SEC-002) --------------------------------------------------------
+# --- journal ------------------------------------------------------------------
 
 
 class JournalRedactionTests(CliCase):
@@ -840,7 +839,7 @@ class JournalRedactionTests(CliCase):
             self.assertNotIn(marker, text)
 
     def test_env_values_are_redacted_whatever_the_key(self) -> None:
-        """SEC-004: a key does not say whether its value is secret."""
+        """A key does not say whether its value is secret."""
         session = self.start_android()["session"]
         self.write("f.yaml", PASS_FLOW)
         self.write("s.yaml", PASS_FLOW + "- inputText:\n    value: ${CODE}\n"
@@ -941,12 +940,12 @@ class NetworkTests(CliCase):
         self.assertEqual(payload["attach_state"], "not_attached")
 
 
-# --- flow (FLOW-008 / FLOW-009) ----------------------------------------------
+# --- flow --------------------------------------------------------------------
 
 
 class FlowRunTests(CliCase):
     def test_dry_run_indexes_equal_runtime_indexes(self) -> None:
-        """FLOW-009-S01: runFlow then assertVisible."""
+        """runFlow then assertVisible."""
         self.write("sub/child.yaml", CHILD_FLOW)
         self.write("parent.yaml", PARENT_FLOW)
         self.start_android()
@@ -1042,7 +1041,7 @@ class ReportSuiteTests(CliCase):
                       f'failures="{counts["failures"]}" errors="{counts["errors"]}"', xml)
 
 
-# --- teach approve (FLOW-009, J) ---------------------------------------------
+# --- teach approve -----------------------------------------------------------
 
 
 class TeachApproveTests(CliCase):
@@ -1120,7 +1119,7 @@ class ProofAtlasTests(CliCase):
         self.assertTrue(self.parse(completed)["error_code"])
 
 
-# --- CLI-006 / CLI-009 -------------------------------------------------------
+# --- session lookup: journal, shots and logs ---------------------------------
 
 
 class SessionLookupTests(CliCase):
@@ -1166,7 +1165,6 @@ class SessionLookupTests(CliCase):
         self.assertIn("hello from the stream", completed.stdout)
 
     def test_android_device_follow_starts_now(self) -> None:
-        """CLI-009-S01."""
         self.write_state(logcat=["01-01 00:00:00.000 I/x: old line"])
         completed = self.raw("--adb", str(FAKE_ADB), "--serial", SERIAL, "logs", "follow",
                              "--source", "device", "--max-lines", "1", "--max-seconds", "5")
@@ -1186,7 +1184,7 @@ class SessionLookupTests(CliCase):
 
 
 
-# --- CAPST-003: a live status-bar pin is re-asserted before each capture ------
+# --- a live status-bar pin is re-asserted before each capture -----------------
 
 
 SHOT_FLOW = """schema: autonom.dev/flow/v1
@@ -1242,12 +1240,11 @@ class RepinCaptureTests(CliCase):
         self.assertNotIn("repinned", finished[-1]["payload"])
 
 
-# --- CLI-004 misc ------------------------------------------------------------
+# --- misc --------------------------------------------------------------------
 
 
 class InputValidationTests(CliCase):
     def test_record_name_cannot_escape(self) -> None:
-        """CLI-004-S01."""
         self.start_android()
         for name in ("../evil", "a/b", "..", ""):
             with self.subTest(name=name):

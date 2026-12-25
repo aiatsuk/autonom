@@ -43,9 +43,9 @@ SIGTERM) a running recording is stopped, its device file and partial file are
 removed, and nothing is saved.
 
 With a live session on this device, a screenshot is also filed in the
-session's `shots/` (`captures.file_in_session`, tp-017); the reply then has a
-`shot` with its session file, task and `mocks_active`. A failed session copy
-never loses the Downloads capture: the reply carries a `session_copy_failed`
+session's `shots/` (`captures.file_in_session`); the reply then has a `shot`
+with its session file, task and `mocks_active`. A failed session copy never
+loses the Downloads capture: the reply carries a `session_copy_failed`
 warning instead. Operations asked with the `human` origin run inside the
 pre-test guard's exemption (a person's own actions are never counted or
 refused); every other origin goes through the guard like the CLI's verbs.
@@ -90,7 +90,7 @@ MUTATING_OPS = ("permissions.set", "location.set", "location.clear", "simulate",
                 "network.start", "network.capture", "network.attach", "network.detach", "network.stop",
                 "mocks.add", "mocks.update", "mocks.enable", "mocks.disable",
                 "mocks.remove", "mocks.clear")
-# The Actions drawer (contract section 5.1): separate tuples, so the Tools lists stay pinned.
+# The Actions drawer: separate tuples, so the Tools lists stay pinned.
 ACTION_READ_OPS = ("captures.list", "record.status", "apps.candidates", "health", "frame.describe", "device.language.get")
 ACTION_DEVICE_OPS = ("capture.screenshot", "record.start", "record.stop", "app.install",
                      "app.launch", "app.open_url", "app.locale", "device.language.set")
@@ -102,8 +102,8 @@ OPS = (READ_OPS + MUTATING_OPS + ACTION_READ_OPS + ACTION_DEVICE_OPS + ACTION_LO
 # Ops answered without the journal: reads, the gallery's own deletes, the file lookup.
 UNJOURNALED_OPS = READ_OPS + ACTION_READ_OPS + ACTION_LOCAL_OPS + INTERNAL_OPS
 # The device ops admitted against the host-wide control lease before their
-# first device call (contract 4.3; the same set as the Node tools server's).
-# Reads, host-side work (`network.start`, `mocks.*`) and observation
+# first device call (the same set as the Node tools server's). Reads,
+# host-side work (`network.start`, `mocks.*`) and observation
 # (`capture.screenshot`, `record.*`, `captures.*`) never need a lease.
 LEASED_TOOLS_OPS = ("permissions.set", "location.set", "location.clear", "simulate",
                     "network.capture", "network.attach", "network.detach", "network.stop", "app.install",
@@ -378,7 +378,7 @@ class Tools:
         self.origin = "human"  # the origin of the request being answered
         self.last_recording: dict[str, Any] | None = None
         # The session id the request being dispatched is bound to (its
-        # envelope's `session_id`), or None for today's lookup.
+        # envelope's `session_id`), or None for the default lookup.
         self.bound_session_id: str | None = None
         self.handlers: dict[str, Callable[..., Any]] = {
             "context": self.context,
@@ -1032,10 +1032,9 @@ class Tools:
         """The device's screenshot into ``temp``: ``(source, fallback_reason)``.
 
         On iOS the picture comes through the device daemon's companion
-        (``source: companion``, CU-05), which is already connected, so no idb or
-        simctl process starts; when the daemon cannot serve it (turned off,
-        not running for this Simulator, a companion without screenshots, a
-        failed read) the
+        (``source: companion``), which is already connected, so no idb or simctl
+        process starts; when the daemon cannot serve it (turned off, not running
+        for this Simulator, a companion without screenshots, a failed read) the
         usual `simctl io screenshot` path takes it (``source: simctl``) and
         ``fallback_reason`` says why. A screenshot changes nothing on the
         device, so trying the second way after the first is always safe.
@@ -1067,7 +1066,7 @@ class Tools:
     def _file_in_session(self, result: dict[str, Any], path: Path, record: dict[str, Any],
                          created: float) -> None:
         """With a live session on this device, the capture is also session
-        evidence (tp-017): a copy in `shots/` with the provenance of `autonom
+        evidence: a copy in `shots/` with the provenance of `autonom
         screenshot`. The Downloads copy is already saved, so a failure here
         never loses it: it becomes a `session_copy_failed` warning."""
         try:
@@ -1335,7 +1334,7 @@ class Tools:
             roots=list(self.install_roots))
 
     def _install_path(self, payload: dict[str, Any]) -> str:
-        """The realpath of an allowed install path (rules of contract 5.1)."""
+        """The realpath of an allowed install path, or the refusal."""
         raw = payload.get("path")
         if not isinstance(raw, str) or not raw:
             raise _invalid("path is required (a non-empty string)")

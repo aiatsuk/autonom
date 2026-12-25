@@ -1,4 +1,4 @@
-"""Host-wide control lease per target (P2, contract section 2).
+"""Host-wide control lease per target.
 
 One lease file per target lives in the machine state store:
 
@@ -18,9 +18,9 @@ the file atomically (fsynced temporary file, `os.replace`), so lock-free
 readers (Node, `status`, admission) see the old or the new file, never a
 partial one. Reads never create the directory or any file; only a grant does.
 
-Admission (`admission`, contract 2.4) is the single rule every mutating route
-applies at execution. With no lease file for a target, every caller without a
-claim is admitted exactly as before the lease existed.
+Admission (`admission`) is the single rule every mutating route applies at
+execution. With no lease file for a target, every caller without a claim is
+admitted exactly as before the lease existed.
 
 This module is the only writer of lease files; the Canvas reaches it through
 the bridge ops `control-acquire`/`control-release`/`control-renew`.
@@ -256,7 +256,8 @@ def lease_state(lease: dict | None, now_ms: int) -> str:
 _HINTS = {
     errors.CONTROL_HELD: (
         "Wait until 'autonom control status --target {target}' shows it free, or ask the holder "
-        "to release it; a human can take over from the Canvas."),
+        "to release it; a person can replace it with "
+        "'autonom control acquire --kind human --takeover'."),
     errors.CONTROL_GENERATION_STALE: (
         "Your lease was replaced (generation {generation} now); acquire it again before driving "
         "the device; never replay an input whose outcome you did not see."),
@@ -312,8 +313,8 @@ def _refusal(code: str, lease: dict | None, claim: Claim | None, *,
 
 def admission(lease: dict | None, claim: Claim | None, now_ms: int, *,
               platform: str | None = None, target_id: str | None = None) -> dict | None:
-    """The admission rule (contract 2.4): None = admitted; else the refusal
-    `{"code", "message", "hint", **extras}`. The first matching row decides.
+    """The admission rule: None = admitted; else the refusal `{"code",
+    "message", "hint", **extras}`. The first matching row decides.
     `platform`/`target_id` only fill the refusal extras (else the lease's)."""
     lease = lease if lease is not None and _valid_lease(lease) else None
     state = lease_state(lease, now_ms)

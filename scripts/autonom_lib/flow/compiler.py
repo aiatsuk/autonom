@@ -1,9 +1,9 @@
-"""Session → Flow compiler (research doc §8): a verified journey becomes a
-repeatable flow file.
+"""Session → Flow compiler: a verified journey becomes a repeatable flow
+file.
 
 Input is the session's journal plus the per-action detail records the
 instrumented handlers write (``autonom_lib/actions.py``). The compiler is
-deliberately conservative — §8.4's "never silently" list is the contract:
+deliberately conservative, and these rules are the contract:
 
 - an action whose provenance is missing (a coordinate tap, a pre-0.23
   session without detail records) is **skipped with a named warning**, never
@@ -16,9 +16,9 @@ deliberately conservative — §8.4's "never silently" list is the contract:
   when it filled the focused field), ``eraseText`` and ``inputText``;
 - a selector that was proven unique during the session is reused verbatim;
   an explicit ``--index`` carries over as an explicit ``index`` (it was the
-  operator's stated choice, §7.9 item 6);
+  operator's stated choice);
 - the emitted file is parsed and built back before it is written, and the
-  quality report explains the risk (§8.5) instead of hiding it.
+  quality report explains the risk instead of hiding it.
 """
 from __future__ import annotations
 
@@ -172,7 +172,7 @@ def _selector_from_detail(detail: dict[str, Any]) -> FlowSelector | None:
 
 def _selector_from_node(node: dict[str, Any],
                         nodes: list[dict[str, Any]]) -> FlowSelector | None:
-    """§7.9 priority over the recorded tree: id, unique text, unique desc."""
+    """Selector priority over the recorded tree: id, unique text, unique desc."""
     def unique(key: str, value: str) -> bool:
         return sum(1 for other in nodes if other.get(key) == value) == 1
 
@@ -431,7 +431,7 @@ def compile_session(session: dict[str, Any], *, name: str | None = None,
             continue
 
     # a find that proved something visible right before the end becomes the
-    # closing assertion — the cheapest §8.3 "infer assertions" heuristic
+    # closing assertion — the cheapest "infer assertions" heuristic
     closing = None
     for path, detail in reversed(list(details.items())):
         if detail.get("kind") == "find" and detail.get("count", 0) >= 1:

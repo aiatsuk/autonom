@@ -78,10 +78,10 @@ answers ``method`` (``keys`` for printable ASCII, ``set_text`` for none of it,
 else ``mixed``), ``text_after`` (null for a password field) and ``complete``;
 ``no_focus``, ``not_editable``, and ``text_not_typable`` for text that needs
 set-text in a password field that is not known to be empty (it holds text,
-or its node exposes none). As in Input.java (owner decision ODA-002), any
-other field is typed into as it reads, and one whose node exposes no text
-counts as empty: the text replaces what it held. ``set_text`` replaces the
-text after checking ``expect_bounds`` (``fill_target_mismatch``).
+or its node exposes none). As in Input.java, any other field is typed into as
+it reads, and one whose node exposes no text counts as empty: the text
+replaces what it held. ``set_text`` replaces the text after checking
+``expect_bounds`` (``fill_target_mismatch``).
 Both settle and read only when the request asks (``settle``/``read_after``).
 
 Arguments are checked like ``Main.java`` checks them, before anything is

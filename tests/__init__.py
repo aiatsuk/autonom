@@ -6,8 +6,8 @@ this file never executes; ``tests/run_parallel.py`` puts the same default in
 every worker's environment, and ``test_aa_env_snapshot`` applies it for a
 plain discover run).
 
-The harness default (INV-5): Android UI verbs use uiautomator and adb input,
-never the on-device helper, unless a test asks for the helper itself.
+The harness default: Android UI verbs use uiautomator and adb input, never
+the on-device helper, unless a test asks for the helper itself.
 """
 import os
 

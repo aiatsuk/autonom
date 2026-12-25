@@ -1,5 +1,5 @@
-"""Canvas in a pre-test (tp-017, tp-006): captures as session evidence and
-human input that the guard never counts.
+"""Canvas in a pre-test: captures as session evidence and human input that
+the guard never counts.
 
 Fakes only: `fake_adb.py` (and a small idb script for the iOS volume buttons)
 record every argv they receive, so a refusal is proven to have sent nothing.
@@ -192,7 +192,7 @@ class CanvasPretestCase(EnvSandboxMixin, unittest.TestCase):
         return error
 
 
-# --- tp-017: Canvas screenshots as session evidence ---------------------------------
+# --- Canvas screenshots as session evidence -----------------------------------------
 
 
 class CaptureInSessionTests(CanvasPretestCase):
@@ -429,7 +429,7 @@ class FileInSessionRefusalTests(CanvasPretestCase):
         self.assertEqual((shots / "0001_000000_canvas.png").read_bytes(), b"older")
 
 
-# --- tp-006: human input is exempt, agent input is guarded ----------------------------
+# --- human input is exempt, agent input is guarded ------------------------------------
 
 
 class BridgeGuardTests(CanvasPretestCase):
@@ -479,7 +479,7 @@ class BridgeGuardTests(CanvasPretestCase):
         self.assertEqual(self.used(record), 3)
 
     def test_a_tap_from_a_client_without_an_origin_is_counted_as_agent(self) -> None:
-        # RISK-018: the Canvas forwards a tap whose client named no origin as `agent`
+        # the Canvas forwards a tap whose client named no origin as `agent`
         # (normalizeOrigin), so the guard counts it and can refuse it.
         record = self.start_pretest(max_actions=1)
         forwarded = {"id": 1, "op": "tap", "origin": "agent", "payload": {"x": 300, "y": 650}}
@@ -597,7 +597,7 @@ class BridgeGuardTests(CanvasPretestCase):
 
 
 class BridgeWithoutPretestTests(CanvasPretestCase):
-    """tp-028: without an active pre-test the bridge behaves exactly as before."""
+    """Without an active pre-test the bridge behaves exactly as before."""
 
     def test_agent_input_without_a_pretest_is_not_counted_and_unattributed(self) -> None:
         self.start_session()

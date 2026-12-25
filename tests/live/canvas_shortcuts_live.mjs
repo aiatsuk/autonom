@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Live check of the Canvas quick wins: keyboard shortcuts, the Display menu and the Setup
- * checklist (VER-003 on Android, VER-004 on iOS).
+ * Live check of the Canvas keyboard shortcuts, the Display menu and the Setup checklist, on
+ * an Android emulator or an iOS Simulator.
  *
  * Not part of `node --test tests/*.test.mjs`. Each run makes its own device, uses only that
  * device and deletes it again in a finally block:
@@ -10,7 +10,7 @@
  *   node tests/live/canvas_shortcuts_live.mjs --platform ios --create-simulator --evidence-dir DIR
  *
  * Android creates the AVD Autonom_Shortcuts_Live_API36 (android-36 google_apis_playstore arm64-v8a),
- * boots it headless on a free even port it picks (never 5554, 5580, 5584 or 5586, never a port
+ * boots it headless on a free even port it picks (never 5554 or 5580, never a port
  * another emulator or process holds), and at the end kills that emulator by its own port and
  * deletes the AVD. An AVD of that name that already exists is refused, never reused or deleted.
  * iOS creates the Simulator "Autonom shortcuts live <YYYYMMDD-HHMM>" (iPhone 17 Pro, iOS 27.0), boots
@@ -20,11 +20,11 @@
  *
  * The Canvas is this checkout's (android-emulator-browser.mjs) on --port 0 with a random token,
  * a temporary AUTONOM_HOME and a temporary captures folder. Chromium comes from Playwright,
- * resolved as tests/live/canvas_ios_live.mjs does: --playwright, AUTONOM_PLAYWRIGHT,
- * ~/pr/platform/node_modules/playwright, then a `playwright` package Node can resolve;
- * /opt/pw-browsers is the browser folder when it exists and PLAYWRIGHT_BROWSERS_PATH is not
- * set. It runs headed with its window off screen unless --headless is given. Chords are pressed
- * with Cmd on macOS and Ctrl elsewhere, as the page expects.
+ * resolved as tests/live/canvas_ios_live.mjs does: --playwright, AUTONOM_PLAYWRIGHT, then a
+ * `playwright` package Node can resolve. Set PLAYWRIGHT_BROWSERS_PATH when the browsers are
+ * not in Playwright's default folder. It runs headed with its window off screen unless
+ * --headless is given. Chords are pressed with Cmd on macOS and Ctrl elsewhere, as the page
+ * expects.
  *
  * Android (canvas-shortcuts-android.json), in order:
  *   checklist_missing  the Canvas streams with a copy of the real scrcpy-server
@@ -77,7 +77,7 @@
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { homedir, loadavg, tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
@@ -95,7 +95,7 @@ const AVD_DEVICE = "pixel_9";
 // live scripts use are never taken.
 const PORT_FIRST = 5560;
 const PORT_LAST = 5680;
-const RESERVED_PORTS = new Set([5554, 5580, 5584, 5586]);
+const RESERVED_PORTS = new Set([5554, 5580]);
 const SIM_NAME_PREFIX = "Autonom shortcuts live ";
 const SIM_DEVICE_TYPE = "iPhone 17 Pro";
 const SIM_RUNTIME = "iOS 27.0";
@@ -121,7 +121,7 @@ const USAGE = `usage: node tests/live/canvas_shortcuts_live.mjs --platform andro
        node tests/live/canvas_shortcuts_live.mjs --platform ios --create-simulator [options]
 
 Live check of the Canvas keyboard shortcuts, Display menu and Setup checklist on a device
-the run creates for itself and deletes at the end (VER-003, VER-004).
+the run creates for itself and deletes at the end.
 
   --platform android|ios   which case to run (required)
   --create-avd             Android: create, boot, use and delete AVD ${AVD_NAME}
@@ -133,7 +133,7 @@ the run creates for itself and deletes at the end (VER-003, VER-004).
   --evidence-dir DIR       where canvas-shortcuts-<platform>.json is written
                            (default: a new temporary folder)
   --playwright DIR         a node_modules/playwright folder (default: AUTONOM_PLAYWRIGHT,
-                           ~/pr/platform/node_modules/playwright, then the playwright package)
+                           then the playwright package)
   --headless               run Chromium headless (default: headed, window off screen)
   --python PATH            Python for the Canvas bridges (default: python3)
   --adb PATH               Android: adb (default: the SDK's platform-tools, then PATH)
@@ -342,7 +342,6 @@ const capturesDir = join(scratch, "captures");
 await mkdir(capturesDir, { recursive: true });
 
 const report = {
-  case: platform === "android" ? "VER-003" : "VER-004",
   platform,
   ok: false,
   setup: {},
@@ -398,11 +397,7 @@ async function step(name, work) {
 // --- Playwright and the page -----------------------------------------------------------------
 
 async function loadPlaywright() {
-  if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync("/opt/pw-browsers")) {
-    process.env.PLAYWRIGHT_BROWSERS_PATH = "/opt/pw-browsers";
-  }
-  const candidates = [args.playwright, process.env.AUTONOM_PLAYWRIGHT,
-    join(homedir(), "pr/platform/node_modules/playwright")].filter(Boolean);
+  const candidates = [args.playwright, process.env.AUTONOM_PLAYWRIGHT].filter(Boolean);
   for (const directory of candidates) {
     const entry = join(directory, "index.mjs");
     if (existsSync(entry)) return await import(pathToFileURL(entry).href);

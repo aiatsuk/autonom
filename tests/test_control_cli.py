@@ -1,4 +1,4 @@
-"""The control lease on the CLI (contract 5.1-5.4, 5.6).
+"""The control lease on the CLI.
 
 - `autonom control status|acquire|release|renew` round trips with `env` output;
 - every MUTATING verb (and every mutating BY ACTION action) is refused
@@ -62,8 +62,8 @@ RECORDED_UI_TAP_INDENTED = (
     '{\n  "ok": true,\n  "x": 1,\n  "y": 1,\n  "ref": null,\n  "backend": "adb",\n'
     '  "platform": "android",\n  "target_id": "emulator-5590",\n'
     '  "serial": "emulator-5590"\n}\n')
-# The same reply since every JSON reply is printed on one line (AL-10): the
-# same keys, values and order, compact.
+# The same reply since every JSON reply is printed on one line: the same
+# keys, values and order, compact.
 RECORDED_UI_TAP = (
     '{"ok":true,"x":1,"y":1,"ref":null,"backend":"adb","platform":"android",'
     '"target_id":"emulator-5590","serial":"emulator-5590"}\n')
@@ -777,9 +777,9 @@ class WarmupReplayControlTests(ControlCliCase):
 
 
 class AbbreviationTests(unittest.TestCase):
-    """No existing option changes meaning (contract 5.1): every spelling below
-    parses exactly as at 9acc89c (recorded) on the same interpreter, both after
-    the verb and before it."""
+    """No existing option changes meaning: every spelling below parses exactly
+    as at 9acc89c (recorded) on the same interpreter, both after the verb and
+    before it."""
 
     SPELLINGS = ("--o", "--ou", "--c", "--ca", "--co", "--con", "--cont", "--op", "--ope",
                  "--la", "--l", "--v", "--val", "--j", "--head", "--tok", "--to", "--ser",

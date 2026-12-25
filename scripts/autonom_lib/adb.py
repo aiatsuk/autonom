@@ -27,7 +27,7 @@ class Device:
     properties: dict[str, str]
 
     def as_dict(self) -> dict[str, object]:
-        # `serial` is permanent (DEC-004); `target_id` and `name` are additive.
+        # `serial` is permanent; `target_id` and `name` are additive.
         return {
             "serial": self.serial,
             "target_id": self.serial,
@@ -74,7 +74,7 @@ def run_adb(
         )
     except FileNotFoundError as exc:
         # An explicit --adb/AUTONOM_ADB pointing at nothing must still produce a
-        # machine-readable failure rather than a bare OS error (INV-08).
+        # machine-readable failure rather than a bare OS error.
         raise errors.tool_missing("adb") from exc
     if check and completed.returncode != 0:
         detail = completed.stdout if not binary else (completed.stderr or b"").decode("utf-8", "replace")

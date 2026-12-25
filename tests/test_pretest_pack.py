@@ -1,9 +1,9 @@
 """Ticket pre-test pack, summaries, review and pack verification.
 
-Module-level tests (tp-012..tp-016, tp-018) under a temporary ``AUTONOM_HOME``
-with a fake Android target: device reads (crash list, logcat, metrics) are
-patched, while the journal, screenshots, trees, action details, captured
-traffic and flow runs are real files in the temporary session.
+Module-level tests under a temporary ``AUTONOM_HOME`` with a fake Android
+target: device reads (crash list, logcat, metrics) are patched, while the
+journal, screenshots, trees, action details, captured traffic and flow runs
+are real files in the temporary session.
 """
 from __future__ import annotations
 
@@ -267,12 +267,11 @@ class PackBase(unittest.TestCase):
         return json.loads((pack / name).read_text(encoding="utf-8"))
 
 
-# --- tp-013 --------------------------------------------------------------------------
+# --- build, verify and re-pack -------------------------------------------------------
 
 
 class PackTests(PackBase):
     def test_pack_layout_verify_tamper_and_idempotent_repack(self) -> None:
-        """tp-013-S01."""
         ids = self.full_pretest()
         result = self.build()
         pack = Path(result["pack"])
@@ -334,7 +333,7 @@ class PackTests(PackBase):
         self.assertTrue(pack_mod.verify(pack)["ok"])
 
     def test_nested_bundle_tamper_is_reported_with_its_run(self) -> None:
-        """tp-013-S01 (nested): a changed byte inside runs/<id>/ fails both the
+        """A changed byte inside runs/<id>/ fails both the
         pack catalogue and the nested bundle's own verification."""
         run_id = self.flow_run("fr_nested")
         self.add_check("Flow", kind="regression", run_id=run_id)
@@ -378,7 +377,7 @@ class PackTests(PackBase):
         self.assertEqual(health["crashes"]["state"], "unavailable")
 
     def test_failed_pack_attempt_does_not_fix_the_end_time(self) -> None:
-        """Contract 12.6: ended_at and timing.wall_s come from the successful pack."""
+        """ended_at and timing.wall_s come from the successful pack."""
         self.add_check("Done")
         with mock.patch.object(view_mod, "render", side_effect=OSError("disk full")):
             with self.assertRaises(OSError):
@@ -562,7 +561,7 @@ class PackRefusalTests(PackBase):
         error = self.assert_code(errors.REPORT_BUNDLE_FINALIZED, self.build)
         self.assertTrue(error.extra["stale"])
         self.assertIn(differs, error.extra["differs"])
-        # fu-013: the same hint as every refusal about an existing pack
+        # the same hint as every refusal about an existing pack
         self.assertEqual(error.hint, pack_mod.FINALIZED_HINT)
         self.assertNotIn("again into", error.hint)
         self.assertEqual(tree_state(pack), before)
@@ -570,8 +569,8 @@ class PackRefusalTests(PackBase):
                          "active")
 
     def test_crash_then_symlink_in_pack_is_refused_before_reading(self) -> None:
-        """Contract 16: re-pack scans the crashed pack with lstat only before
-        its manifest or record is opened."""
+        """Re-pack scans the crashed pack with lstat only before its manifest
+        or record is opened."""
         pack, _before = self.crashed_pack()
         outside = self.root / "outside.json"
         outside.write_text("{}", encoding="utf-8")
@@ -638,8 +637,8 @@ class PackRefusalTests(PackBase):
         self.assert_stale_refusal(pack, before, "health.json")
 
     def test_crash_then_stop_still_adopts_the_matching_pack(self) -> None:
-        """Contract 13.4: a stop after the crash changes status and ended_at
-        only, so the sealed pack still matches and is adopted."""
+        """A stop after the crash changes status and ended_at only, so the
+        sealed pack still matches and is adopted."""
         self.add_check("Done")
         # the crash comes before the pack's end time reached the record
         with mock.patch.object(pack_mod, "_seal", side_effect=OSError("power cut")):
@@ -789,7 +788,7 @@ class VerifyTests(PackBase):
         (outside / "hidden.json").write_text("{}", encoding="utf-8")
         (pack / "linked-dir").symlink_to(outside, target_is_directory=True)
         (pack / "linked-file").symlink_to(pack / "summary.md")
-        # contract 16: the symlinks stop verification before anything is read
+        # the symlinks stop verification before anything is read
         failed = self.assert_code(errors.REPORT_INTEGRITY_FAILED, pack_mod.verify, pack)
         self.assertEqual(failed.extra["failures"],
                          [{"path": "linked-dir", "reason": "symlink"},
@@ -800,7 +799,7 @@ class VerifyTests(PackBase):
         failed = self.assert_code(errors.REPORT_INTEGRITY_FAILED, pack_mod.verify, pack)
         found = failed.extra["failures"]
         # this pack has no findings, so findings/ is a directory the catalogue
-        # does not cover: it is reported itself (contract 14.2)
+        # does not cover: it is reported itself
         for item in ({"path": "findings", "reason": "unlisted"},
                      {"path": "extra.txt", "reason": "unlisted"}):
             self.assertIn(item, found)
@@ -816,7 +815,6 @@ class VerifyTests(PackBase):
                          [{"path": "checks/chk-99.json", "reason": "unlisted"}])
 
     def test_os_metadata_files_are_ignored(self) -> None:
-        """Contract 12.3."""
         self.full_pretest()
         pack = Path(self.build()["pack"])
         run = next(child for child in (pack / "runs").iterdir() if child.is_dir())
@@ -827,7 +825,7 @@ class VerifyTests(PackBase):
             path.write_bytes(b"\x00metadata")
         self.assertTrue(pack_mod.verify(pack)["ok"])
         # any other unlisted file is still reported, also a hidden one and a
-        # metadata name in another letter case (contract 17: exact names)
+        # metadata name in another letter case (exact names)
         (pack / ".hidden").write_text("x", encoding="utf-8")
         (run / "DS_Store").write_text("x", encoding="utf-8")
         (pack / "checks" / "THUMBS.DB").write_text("x", encoding="utf-8")
@@ -850,11 +848,11 @@ class VerifyTests(PackBase):
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "no FIFOs on this host")
     def test_os_metadata_names_count_only_for_regular_files(self) -> None:
-        """Contract 13.3: a FIFO or directory named like OS metadata is reported."""
+        """A FIFO or directory named like OS metadata is reported."""
         self.add_check("Done")
         pack = Path(self.build()["pack"])
         os.mkfifo(pack / ".DS_Store")
-        # contract 16: a FIFO anywhere stops verification before anything is read
+        # a FIFO anywhere stops verification before anything is read
         failed = self.assert_code(errors.REPORT_INTEGRITY_FAILED, pack_mod.verify, pack)
         self.assertEqual(failed.extra["failures"],
                          [{"path": ".DS_Store", "reason": "not-a-regular-file"},
@@ -867,8 +865,8 @@ class VerifyTests(PackBase):
                          [{"path": "Thumbs.db", "reason": "unlisted"}])
 
     def test_malformed_nested_and_catalogue_data_is_an_autonom_error(self) -> None:
-        """Contract 13.2: non-object JSON in a nested bundle, a catalogue that
-        is not a list and other malformed data are refusals with a hint."""
+        """Non-object JSON in a nested bundle, a catalogue that is not a list
+        and other malformed data are refusals with a hint."""
         run_id = self.flow_run("fr_bad")
         self.add_check("Flow", kind="regression", run_id=run_id)
         pack = Path(self.build()["pack"])
@@ -919,7 +917,7 @@ class VerifyTests(PackBase):
                       failed.extra["failures"])
 
     def test_symlinked_integrity_or_finalized_is_reported(self) -> None:
-        """Contract 12.4: both must be regular files, even with the right bytes."""
+        """Both must be regular files, even with the right bytes."""
         self.add_check("Done")
         pack = Path(self.build()["pack"])
         for name in ("integrity.json", "finalized.json"):
@@ -943,8 +941,8 @@ class VerifyTests(PackBase):
                       failed.extra["failures"])
 
     def test_unlisted_directories_are_reported(self) -> None:
-        """Contract 14.2: any directory that holds no listed file, empty or
-        not, whatever its name, is reported; annotations/ is not."""
+        """Any directory that holds no listed file, empty or not, whatever
+        its name, is reported; annotations/ is not."""
         self.full_pretest()
         pack = Path(self.build()["pack"])
         # a fresh pack holds no empty directory (nested bundles are pruned)
@@ -1021,8 +1019,8 @@ class VerifyTests(PackBase):
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "no FIFOs on this host")
     def test_special_files_in_the_pack_are_never_opened(self) -> None:
-        """Contract 14.3: every file the pack reads is opened only after lstat
-        shows a regular file; a FIFO never blocks verify or review."""
+        """Every file the pack reads is opened only after lstat shows a
+        regular file; a FIFO never blocks verify or review."""
         self.fifos: list[Path] = []
         self.full_pretest()
         pack = Path(self.build()["pack"])
@@ -1041,7 +1039,7 @@ class VerifyTests(PackBase):
             self.assertTrue(pack_mod.verify(pack)["ok"])
 
         # manifest.json present but not a regular file: a damaged pack
-        # (report_integrity_failed, contract 15.1), never opened
+        # (report_integrity_failed), never opened
         self.fifo_in_place_of(pack / "manifest.json")
         self.assertFalse(self.no_hang(pack_mod.is_pack, pack))
         error = self.no_hang(pack_mod.verify, pack)
@@ -1105,7 +1103,7 @@ class VerifyTests(PackBase):
         blob_dir.unlink()
         moved.replace(blob_dir)
         self.assertTrue(pack_mod.verify(pack)["ok"])
-        # an unlisted FIFO stops verification too (contract 16): nothing is read
+        # an unlisted FIFO stops verification too: nothing is read
         self.fifo_in_place_of(pack / "stray")
         with mock.patch.object(pack_mod.bundle_writer_mod, "verify_tree") as tree:
             error = self.no_hang(pack_mod.verify, pack)
@@ -1115,7 +1113,7 @@ class VerifyTests(PackBase):
                           {"path": "integrity.json", "reason": "digests-not-checked"}])
         (pack / "stray").unlink()
         # a review file that is a FIFO: annotations/ is scanned as well, so
-        # status and write refuse the pack without blocking (contract 16)
+        # status and write refuse the pack without blocking
         review_mod.write(pack, "approve")
         self.fifo_in_place_of(pack / "annotations" / "review-2.json")
         for call in (lambda: review_mod.write(pack, "approve"),
@@ -1129,9 +1127,9 @@ class VerifyTests(PackBase):
         self.assertEqual([item["n"] for item in review_mod.status(pack)["decisions"]], [1])
 
     def test_non_regular_manifest_is_an_integrity_failure(self) -> None:
-        """Contract 15.1: a manifest.json that exists but is not a regular file
-        is report_integrity_failed; not_a_pretest_pack only when it is absent
-        or a regular file that is not a pre-test manifest."""
+        """A manifest.json that exists but is not a regular file is
+        report_integrity_failed; not_a_pretest_pack only when it is absent or a
+        regular file that is not a pre-test manifest."""
         self.add_check("Done")
         pack = Path(self.build()["pack"])
         manifest = pack / "manifest.json"
@@ -1167,8 +1165,8 @@ class VerifyTests(PackBase):
         self.assertTrue(pack_mod.verify(pack)["ok"])
 
     def test_nested_bundles_are_read_only_through_real_directories(self) -> None:
-        """Contract 15.2: runs/ and runs/<id>/ must lstat as directories before
-        a nested bundle is read; otherwise the run is reported, not read."""
+        """runs/ and runs/<id>/ must lstat as directories before a nested
+        bundle is read; otherwise the run is reported, not read."""
         self.full_pretest()
         pack = Path(self.build()["pack"])
         runs = pack / "runs"
@@ -1185,8 +1183,8 @@ class VerifyTests(PackBase):
                                   wraps=pack_mod._unsafe_entries) as walk:
             failed = self.assert_code(errors.REPORT_INTEGRITY_FAILED, pack_mod.verify, pack)
         spy.assert_not_called()
-        # only the up-front scan of the pack root ran (contract 16), never
-        # one below runs/
+        # only the up-front scan of the pack root ran, never one below
+        # runs/
         self.assertEqual([call.args[0] for call in walk.call_args_list], [pack])
         self.assertEqual(failed.extra["failures"],
                          [{"path": "runs", "reason": "symlink"},
@@ -1248,8 +1246,8 @@ class VerifyTests(PackBase):
         (pack / "finalized.json").write_text(json.dumps(finalized), encoding="utf-8")
 
     def test_catalogue_paths_are_normalized_before_comparison(self) -> None:
-        """Contract 15.3: ``./x`` and ``a//b`` match their real entries and get
-        the same symlink check, so no digest is read through a symlink."""
+        """``./x`` and ``a//b`` match their real entries and get the same
+        symlink check, so no digest is read through a symlink."""
         self.full_pretest()
         pack = Path(self.build()["pack"])
         original = {name: (pack / name).read_bytes()
@@ -1391,9 +1389,9 @@ class VerifyTests(PackBase):
         return watching()
 
     def test_upfront_scan_reads_nothing_when_anything_is_unsafe(self) -> None:
-        """Contract 16: one lstat-only walk of the whole pack, annotations/
-        included, before anything is opened or hashed; any symlink or special
-        file anywhere is report_integrity_failed and nothing else is read."""
+        """One lstat-only walk of the whole pack, annotations/ included,
+        before anything is opened or hashed; any symlink or special file
+        anywhere is report_integrity_failed and nothing else is read."""
         self.full_pretest()
         pack = Path(self.build()["pack"])
         self.assertTrue(pack_mod.verify(pack)["ok"])
@@ -1486,11 +1484,11 @@ class VerifyTests(PackBase):
         self.assert_code(errors.NOT_A_PRETEST_PACK, pack_mod.verify, plain)
 
     def test_catalogue_names_are_compared_exactly(self) -> None:
-        """Contract 17: catalogue paths are compared with names on disk
-        exactly on every volume type; a listed path spelled in another case
-        is missing and the real entry is unlisted, also where the volume would
-        open the file under the other spelling. A symlinked directory is
-        caught by the up-front scan."""
+        """Catalogue paths are compared with names on disk exactly on every
+        volume type; a listed path spelled in another case is missing and the
+        real entry is unlisted, also where the volume would open the file
+        under the other spelling. A symlinked directory is caught by the
+        up-front scan."""
         self.full_pretest()
         pack = Path(self.build()["pack"])
         blob = next(p for p in (pack / "blobs").rglob("*") if p.is_file())
@@ -1564,11 +1562,11 @@ class VerifyTests(PackBase):
                           pack_mod.manifest_failures({"record_digest": bad}))
 
 
-# --- tp-012 / tp-014 / tp-016 -------------------------------------------------------------
+# --- summaries ----------------------------------------------------------------------------
 
 
 def assert_summary_facts_and_no_host_paths(self: PackBase) -> None:
-    """tp-014-S01 body, shared by the default and the ``/tmp`` temp root."""
+    """Shared by the default and the ``/tmp`` temp root."""
     ids = self.full_pretest()
     temp = tempfile.gettempdir()
     kept = ("other paths /Users/someone/x, /etc/hosts and ~/notes.txt and routes /home "
@@ -1592,8 +1590,8 @@ def assert_summary_facts_and_no_host_paths(self: PackBase) -> None:
     summary = self.read(pack, "summary.json")
     markdown = (pack / "summary.md").read_text(encoding="utf-8")
     self.assertEqual(summary_mod.summary_failures(summary), [])
-    # no known machine root anywhere (contract section 13.1), also glued to a
-    # flag or inside a file:// URL; everything else stays as written
+    # no known machine root anywhere, also glued to a flag or inside a
+    # file:// URL; everything else stays as written
     for root in summary_mod.host_roots([self.artifacts, self.root]):
         self.assertNotIn(root, markdown)
     self.assertIn("-L<host-path> and", markdown)
@@ -1644,7 +1642,6 @@ def assert_summary_facts_and_no_host_paths(self: PackBase) -> None:
 
 class SummaryTests(PackBase):
     def test_unrun_check_prevents_pass(self) -> None:
-        """tp-012-S01."""
         self.add_check("Total updates")
         unrun = self.add_check("Empty cart message", begin=False)
         result = self.build()
@@ -1658,7 +1655,6 @@ class SummaryTests(PackBase):
         self.assertIn("Empty cart message", markdown)
 
     def test_summary_facts_match_and_no_host_paths(self) -> None:
-        """tp-014-S01."""
         assert_summary_facts_and_no_host_paths(self)
 
 
@@ -1719,7 +1715,6 @@ class SummaryTests(PackBase):
         self.assertIn("Open lib/home/screen.dart from app/Users/list", markdown)
 
     def test_kit_coverage_in_summary(self) -> None:
-        """tp-016-S01."""
         self.add_check("Offline banner", kind="edge", case="offline")
         self.add_check("500 shows retry", kind="edge", case="server-error", verdict="fail")
         summary = self.read(Path(self.build()["pack"]), "summary.json")
@@ -1772,7 +1767,7 @@ class SummaryTests(PackBase):
         self.assert_code(errors.INVALID_VALUE, summary_mod.render_markdown, {"schema": "x"})
 
     def test_strip_host_paths(self) -> None:
-        """Contract 13.1: substring replacement of the known roots only."""
+        """Substring replacement of the known roots only."""
         strip = summary_mod.strip_host_paths
         home, temp = str(Path.home()), tempfile.gettempdir()
         autonom_home = os.environ["AUTONOM_HOME"]
@@ -1804,8 +1799,8 @@ class SummaryTests(PackBase):
         self.assertEqual(strip(f"at {resolved}/x"), "at <host-path>")
 
     def test_bare_root_before_any_non_path_character_is_replaced(self) -> None:
-        """Contract 14.1: a known root is replaced whatever non-path character
-        follows it; only a path-name character continues the name."""
+        """A known root is replaced whatever non-path character follows it;
+        only a path-name character continues the name."""
         strip = summary_mod.strip_host_paths
         home, temp = str(Path.home()), tempfile.gettempdir()
         for root in (home, temp, "/srv/packs-x"):
@@ -1874,7 +1869,7 @@ class SummaryTests(PackBase):
 
 class FixRound3PackTests(PackBase):
     """Mocked screenshots, requests per check, Not covered notes and finding
-    steps cut at the evidence (fix round 3, items 2, 3, 15, 16)."""
+    steps cut at the evidence."""
 
     def mocked_shot(self, label: str, mocks) -> str:
         number = self.shot(label)
@@ -2248,7 +2243,7 @@ class SecretScanTests(PackBase):
                       and "type" in (e["label"] or ""))
         self.assertEqual(json.loads((pack / action["path"]).read_text("utf-8"))["text"],
                          "<redacted>")
-        # every typing kind is redacted, not only "type" (contract section 10)
+        # every typing kind is redacted, not only "type"
         details = {e["label"]: json.loads((pack / e["path"]).read_text("utf-8"))
                    for e in summary["evidence"] if e["kind"] == "action"}
         canvas = [d for label, d in details.items() if "canvas-text" in label]
@@ -2276,7 +2271,7 @@ class SecretScanTests(PackBase):
         self.assertEqual(redact_(["x"]), ["x"])
 
 
-# --- tp-015 round trip ---------------------------------------------------------------------
+# --- round trip ----------------------------------------------------------------------------
 
 
 class RoundTripTests(PackBase):
@@ -2284,7 +2279,6 @@ class RoundTripTests(PackBase):
               "created_at", "ended_at", "parent_pack", "kind", "target", "rerun_of")
 
     def test_every_consumed_field_survives_write_read_pack_summarize(self) -> None:
-        """tp-015-S01."""
         self.add_check("Remove item", kind="ticket")
         parent = Path(self.build()["pack"])
         flows = self.root / "flows-dir"
@@ -2382,7 +2376,7 @@ class RoundTripTests(PackBase):
                          set(summary_mod.EVIDENCE_KINDS))
 
 
-# --- tp-018 review ------------------------------------------------------------------------
+# --- review -------------------------------------------------------------------------------
 
 
 class ReviewTests(PackBase):
@@ -2395,7 +2389,6 @@ class ReviewTests(PackBase):
         return pack, ids
 
     def test_review_keeps_integrity(self) -> None:
-        """tp-018-S01."""
         pack, ids = self.packed()
         written = review_mod.write(pack, "return-to-dev", findings=[ids["finding"]],
                                    note="500 path missing")
@@ -2522,7 +2515,7 @@ class ReviewTests(PackBase):
         self.assertEqual(list((pack / "annotations").iterdir()), [])
 
     def test_annotations_mkdir_failure_is_an_autonom_error(self) -> None:
-        """Contract 12.5: creating annotations/ fails with path_forbidden."""
+        """Creating annotations/ fails with path_forbidden."""
         pack, _ids = self.packed()
         with mock.patch.object(Path, "mkdir", side_effect=PermissionError(13, "Permission denied")):
             error = self.assert_code(errors.PATH_FORBIDDEN, review_mod.write, pack, "approve")
@@ -2531,7 +2524,7 @@ class ReviewTests(PackBase):
         self.assertFalse((pack / "annotations").exists())
 
     def test_annotations_fallback_chmod_failure_is_an_autonom_error(self) -> None:
-        """Contract 12.5: the chmod used without follow_symlinks support."""
+        """The chmod used without follow_symlinks support."""
         pack, _ids = self.packed()
         real_chmod = os.chmod
 
@@ -2595,8 +2588,8 @@ class ReviewTests(PackBase):
         self.assertTrue(pack_mod.verify(pack)["ok"])
 
     def test_unencodable_review_text_leaves_no_partial_file(self) -> None:
-        """Contract 13.2: a write that fails half way (here a lone surrogate
-        that UTF-8 cannot store) is an AutonomError and leaves nothing."""
+        """A write that fails half way (here a lone surrogate that UTF-8
+        cannot store) is an AutonomError and leaves nothing."""
         pack, _ids = self.packed()
         error = self.assert_code(errors.OUTPUT_NOT_WRITABLE, review_mod.write, pack,
                                  "approve", note="bad \udcff text")
@@ -2610,7 +2603,7 @@ class ReviewTests(PackBase):
         self.assertEqual(review_mod.write(pack, "approve")["review_id"], "review-1")
 
     def test_review_of_malformed_pack_data_is_an_autonom_error(self) -> None:
-        """Contract 13.2: broken JSON anywhere in the pack is a refusal."""
+        """Broken JSON anywhere in the pack is a refusal."""
         pack, _ids = self.packed()
         self.assert_code(errors.NOT_A_PRETEST_PACK, review_mod.write, "bad\0path", "approve")
         self.assert_code(errors.NOT_A_PRETEST_PACK, review_mod.status, "bad\0path")
@@ -2630,14 +2623,14 @@ class ReviewTests(PackBase):
             self.assertIn(text, failures)
         self.assert_code(errors.INVALID_VALUE, review_mod.validate, {})
 
-# --- follow-ups: fu-013, fu-022, fu-021 (pack part) ----------------------------------
+# --- hints, write checks and repro commands ------------------------------------------
 
 
 ADB_PATH = "/opt/private-sdk/platform-tools/adb"
 
 
 class FollowupHintTests(PackBase):
-    """fu-013: refusals about an existing pack never say to pack again."""
+    """Refusals about an existing pack never say to pack again."""
 
     def cli(self, *argv: str):
         import subprocess
@@ -2701,7 +2694,7 @@ class FollowupHintTests(PackBase):
     def test_unmarked_tampered_pack_gives_the_finalized_hint(self) -> None:
         """A finalized pack whose record was never marked (crash) and that was
         changed since: ``_adopt`` uses the same hint as every other refusal
-        about an existing pack (contract B.1); a fresh pack into another
+        about an existing pack; a fresh pack into another
         --out still works, the hint just does not offer it."""
         self.add_check("Done")
         with mock.patch.object(store, "mark_packed", side_effect=OSError("power cut")):
@@ -2721,7 +2714,7 @@ class FollowupHintTests(PackBase):
 
 
 class FollowupWriteCheckTests(PackBase):
-    """fu-022: the output is checked before any check is closed."""
+    """The output is checked before any check is closed."""
 
     def open_check(self) -> str:
         return self.add_check("Still open", verdict=None)
@@ -2821,7 +2814,7 @@ class FollowupWriteCheckTests(PackBase):
 
 
 class FollowupAdbReproTests(PackBase):
-    """fu-021 (pack part): repro commands drop the --adb value."""
+    """Repro commands drop the --adb value."""
 
     def test_summary_and_index_hold_no_adb_path(self) -> None:
         from autonom_lib.pretest import repro as repro_mod

@@ -175,9 +175,9 @@ decided before the first event: the parts, and a refusal with
 field whose text cannot be read (an empty one, known by its hint or an
 empty text, gets the whole text in one set-text). Any other field is typed
 into as it reads; one whose node has no text at all (an empty field without
-a hint reports none) counts as empty (owner decision ODA-002; a custom field
-that hides its text from accessibility could have that text replaced). Each part must show up in
-the field before the next one is sent, within 1500 ms + 60 ms per character
+a hint reports none) counts as empty (a custom field that hides its text from
+accessibility could have that text replaced). Each part must show up in the
+field before the next one is sent, within 1500 ms + 60 ms per character
 of the part (at most 5000 ms), and all of a `type`'s waits end 6000 ms after
 it started. Key events that follow a set-text wait first until no
 accessibility event came for 200 ms after the set-text (at most 1000 ms): an
