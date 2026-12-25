@@ -1046,13 +1046,20 @@ function isEncoderProbe(args) {
   return args[2] === "shell" && Boolean(args[3]?.includes("list_encoders=true"));
 }
 
+/**
+ * The records of a JSON-lines log another process may be appending to while it is read. Only
+ * complete lines count: the last one can be half written, and a poll then reads it next time.
+ */
+function completeJsonLines(text) {
+  return text.split("\n").slice(0, -1).filter(Boolean).map((line) => JSON.parse(line));
+}
+
 async function adbCalls(world) {
-  return (await readFile(world.adbLog, "utf8")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  return completeJsonLines(await readFile(world.adbLog, "utf8"));
 }
 
 async function bridgeCalls(world, op) {
-  const lines = (await readFile(world.bridgeLog, "utf8")).trim().split("\n").filter(Boolean);
-  return lines.map((line) => JSON.parse(line)).filter((message) => !op || message.op === op);
+  return completeJsonLines(await readFile(world.bridgeLog, "utf8")).filter((message) => !op || message.op === op);
 }
 
 async function stopCanvas(canvas) {
@@ -4299,6 +4306,16 @@ test("journal: a connection refused for input past the held bound gets one key r
   await stopCanvas(canvas);
 });
 
+test("a log read while its last line is half written gives the complete lines, and that line once it is whole", () => {
+  const [first, second] = [{ op: "record", id: 1 }, { op: "record", id: 2 }];
+  const text = `${JSON.stringify(first)}\n${JSON.stringify(second)}\n`;
+  const firstEnd = text.indexOf("\n") + 1;
+  for (let cut = 0; cut <= text.length; cut += 1) {
+    const expected = cut === text.length ? [first, second] : cut >= firstEnd ? [first] : [];
+    assert.deepEqual(completeJsonLines(text.slice(0, cut)), expected, `cut at ${cut}`);
+  }
+});
+
 test("journal: a connection the bridge cannot keep up with is not read past 64 waiting records, nothing is refused, and every action is recorded in order", async (t) => {
   const { world, canvas, device, control } = await connectedControl(t);
   let pings = 0;
@@ -4822,7 +4839,7 @@ test("journal: a gesture with 102 downs and a wheel burst past 1e6 each get exac
   const journal = join(artifacts, "journal.ndjson");
   const entries = await waitFor(async () => {
     const text = await readFile(journal, "utf8").catch(() => "");
-    const found = text.split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    const found = completeJsonLines(text);
     return found.length >= 2 && found;
   }, 10_000, "the journal entries");
   await sleep(500);
@@ -5040,8 +5057,7 @@ async function wmCalls(world) {
 
 /** The same, read at once: for a check made the moment the device reads a message. */
 function wmCallsNow(world) {
-  return wmCallsIn(readFileSync(world.adbLog, "utf8").trim().split("\n").filter(Boolean)
-    .map((line) => JSON.parse(line)));
+  return wmCallsIn(completeJsonLines(readFileSync(world.adbLog, "utf8")));
 }
 
 /** Only the calls that change the display; the others read it. */
@@ -5059,8 +5075,8 @@ async function postDisplay(canvas, preset, origin = "agent") {
 }
 
 /** Ask for a preset on a control socket; resolves with its answer, a display or an error. */
-function wsDisplay(ws, preset) {
-  const answer = ws.reply((message) => message.t === "display" || (message.t === "error" && message.for === "display"));
+function wsDisplay(ws, preset, timeoutMs) {
+  const answer = ws.reply((message) => message.t === "display" || (message.t === "error" && message.for === "display"), timeoutMs);
   ws.send({ t: "display", preset });
   return answer;
 }
@@ -5290,8 +5306,9 @@ waitingTest("display: a socket that connects once the last reading is over 2 s o
 });
 
 waitingTest("display: while a change runs, /status and state messages never name its preset before both its commands took effect", async (t) => {
-  // Each wm command takes 1.5 s, so a /status reading falls between the two.
-  const { world, canvas, control } = await connectedControl(t, { env: { FAKE_WM_SET_MS: "1500" } });
+  // Each wm command takes 3 s, twice DISPLAY_WATCH_AGE_MS, so a whole /status reading falls
+  // between the two even when adb is slow.
+  const { world, canvas, control } = await connectedControl(t, { env: { FAKE_WM_SET_MS: "3000" } });
   await settledDisplay(control);
   await sleep(DISPLAY_READ_MAX_AGE_MS + 100);
   const tabletInEffect = () => {
@@ -5303,7 +5320,7 @@ waitingTest("display: while a change runs, /status and state messages never name
     if (message.json?.t === "state" && message.json.preset === "tablet" && !tabletInEffect()) early.push("state");
   });
   let answered = null;
-  wsDisplay(control, "tablet").then((answer) => { answered = answer; });
+  wsDisplay(control, "tablet", 15_000).then((answer) => { answered = answer; });
   const seen = [];
   while (!answered) {
     // A new connection per poll: a reused fetch connection can stall for seconds here.
@@ -5989,7 +6006,7 @@ async function displaySession(world) {
 /** The session's journal entries, [] before the first. */
 async function journalEntries(artifacts) {
   const text = await readFile(join(artifacts, "journal.ndjson"), "utf8").catch(() => "");
-  return text.split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  return completeJsonLines(text);
 }
 
 /** Each entry's preset, width, height, density and transport, from its detail file. */
@@ -6768,7 +6785,7 @@ async function iosWorld(t, { env = {}, companion = true } = {}) {
 }
 
 function idbEventsNow(world) {
-  return readFileSync(world.idbEvents, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  return completeJsonLines(readFileSync(world.idbEvents, "utf8"));
 }
 
 function idbControl(world, name, value) {
