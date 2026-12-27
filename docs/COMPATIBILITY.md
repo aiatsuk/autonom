@@ -122,9 +122,9 @@ strengthened, never silently weakened.
 - Simulator slimming (0.39.0) adds four codes, `slim_unsupported_runtime`,
   `slim_not_persisted`, `slim_profile_invalid` and
   `simulator_service_disabled`, and the warning codes `slim_not_started`,
-  `slim_core_kept`, `slim_universal_links_off` and `slim_push_off`; after
-  0.40.2 the warning codes `slim_pair_split` and `slim_protected_off` were
-  added; see [Simulator slimming](#simulator-slimming-0390).
+  `slim_core_kept`, `slim_universal_links_off` and `slim_push_off`; 0.41.0
+  adds the warning codes `slim_pair_split` and `slim_protected_off`; see
+  [Simulator slimming](#simulator-slimming-0390).
 - Push compose and Android delivery (0.39.0) add one code, `push_not_delivered`
   (`reason`: `no_root`, `no_receiver`, `not_received`, `rejected`, and on iOS
   `no_visible_content`), the warning codes `push_payload_large`,
@@ -873,7 +873,7 @@ by `tests/test_ios_slim_catalog.py`, `tests/test_ios_slim_legacy_state.py` and
 | Control lease | — | `presets`, `show`, `suggest` and `verify` are READONLY, as is `metrics simulator`; `apply`, `enable`, `disable` and `restore` are MUTATING |
 | State | — | `$AUTONOM_HOME/simulator-slim/<UDID>.json`, else `$XDG_STATE_HOME/autonom/simulator-slim/`, else `~/.local/state/autonom/simulator-slim/` (`status`, `profile`, `disabled`, `previous`, `written`, `pending`, `live`, `applied_at`) and `<UDID>.lock`, held by the one command that changes the simulator (a second one waits up to 30 s, then `backend_failed`); `session stop` and `cleanup` leave the file and the simulator's overrides alone |
 
-After 0.40.2 the service catalog was made anew from our own measurements. That
+In 0.41.0 the service catalog is made anew from our own measurements. That
 changes ids, what the presets switch off, and one reply. The keys of `simulator
 slim presets` that are renamed or dropped are an exception to the additive
 rule; no error code changes, and two warning codes are new.
