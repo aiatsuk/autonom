@@ -64,7 +64,7 @@ class ArtworkTests(unittest.TestCase):
         canvas = SKILLS / "android-emulator-browser/scripts/canvas-ui.mjs"
         library = ROOT / "scripts/autonom_lib/brand.py"
         with_mark = [ASSETS / f"autonom-{name}.svg" for name in
-                     ("mark", "logo", "logo-light", "logo-dark", "logo-vertical")]
+                     ("mark", "logo", "logo-light", "logo-dark", "logo-vertical", "favicon")]
         with_mark += [ASSETS / f"palettes/{name}.svg" for name in PALETTES]
         for path in [*with_mark, canvas, library]:
             with self.subTest(file=path.name):
@@ -88,6 +88,9 @@ class ArtworkTests(unittest.TestCase):
             with self.subTest(palette=name):
                 text = (ASSETS / f"palettes/{name}.svg").read_text(encoding="utf-8")
                 self.assertEqual(re.findall(r'fill="(#[^"]+)"', text), [background, foreground])
+        small = (ASSETS / "autonom-favicon.svg").read_text(encoding="utf-8")
+        for text in (small, unquote(brand.FAVICON)):
+            self.assertEqual(re.findall(r'fill="(#[^"]+)"', text), list(PALETTES["wine"][:2]))
 
     def test_plugin_icon_is_a_square_without_transparency(self) -> None:
         data = (ASSETS / "autonom.png").read_bytes()

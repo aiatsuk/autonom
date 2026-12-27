@@ -20,15 +20,16 @@ italic letters. The flower on its own is called the **mark**.
   mark takes the color of the text beside it.
 - **Clear space.** Keep a fifth of the mark's height free on every side.
 - **Smallest size.** 80 px wide for the horizontal logo, 64 px for the vertical
-  one, 14 px for the mark, 16 px for a tile. The favicon has its own tile with
-  rounded corners and a larger mark, because the star closes up in a small one.
+  one, 14 px for the mark, 16 px for a tile. Below 48 px use
+  `autonom-favicon.svg`: a tile with rounded corners and a larger mark, because
+  the star closes up in a small one.
 
 ## Six palettes, one for each chapter
 
 A palette is a pair: a background and the one color that stands on it. The
 documentation has six chapters, and each chapter owns a palette. A skill wears
-the tile of the chapter it belongs to. Wine is also the color of Autonom as a
-whole: the plugin icon and the favicon.
+the tile of the chapter closest to its work. Wine is also the color of Autonom
+as a whole: the plugin icon and the favicon.
 
 Contrast says how far apart the two colors are in brightness. Text needs at
 least 4.5; every pair here has more.
@@ -46,9 +47,9 @@ least 4.5; every pair here has more.
 palette. Cream is the exception: that background would vanish on a white page,
 so those skills name the foreground, `#B63319`.
 
-Reports use two of these colors for links and the selected filter: `#203ED1` on
-a light page and `#C5BEFF` on a dark one. Wine is left out there, because next
-to the red of a failure it would read as one.
+The pre-test page uses two of these colors for links and the selected filter:
+`#203ED1` on a light page and `#C5BEFF` on a dark one. Wine is left out there,
+because next to the red of a failure it would read as one.
 
 ## Files
 
@@ -60,6 +61,7 @@ The files are in `plugins/autonom/assets/`.
 | `autonom-mark.svg`, `autonom-wordmark.svg` | the mark alone, the name alone |
 | `autonom-logo-light.svg`, `autonom-logo-dark.svg` | the horizontal logo in a fixed color, for a light and for a dark page |
 | `palettes/<palette>.svg` | the six tiles, without rounded corners: the program that shows an icon rounds them |
+| `autonom-favicon.svg` | the wine tile for small sizes, with rounded corners and a larger mark |
 | `autonom.png` | the wine tile at 1024 × 1024, the icon of the plugin |
 
 The first four have no color of their own (`currentColor`), so they take the
