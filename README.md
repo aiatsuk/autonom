@@ -1,4 +1,9 @@
-# Autonom
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="plugins/autonom/assets/autonom-logo-dark.svg">
+    <img src="plugins/autonom/assets/autonom-logo-light.svg" alt="Autonom" width="340">
+  </picture>
+</h1>
 
 **Universal mobile test and debug harness for AI coding agents.**
 
@@ -221,7 +226,7 @@ in a new session. The default source follows the repository's default branch.
 Its matching release may not yet exist, in which case setup reports that and
 leaves the CLI intact until publication.
 
-For a reproducible **fresh** install, add `--ref v0.40.2` to the marketplace
+For a reproducible **fresh** install, add `--ref v0.41.0` to the marketplace
 registration command. A pinned tag stays pinned on upgrade. Changing an
 existing ref requires replacing the marketplace registration; adding the same
 marketplace with another ref is refused. Preserve installed options and scope
@@ -317,6 +322,7 @@ benchmark. Use a physical device plus native profilers for frame-rate review.
 - `docs/IOS_UI_RECOVERY.md` — the XCUITest fallback when idb cannot read an iOS app
 - `docs/CANVAS_UI.md` — Mobile Canvas page components and behaviour, for contributors
 - `docs/canvas-host-video.md` — optional macOS host video capture for Android emulators
+- `docs/BRAND.md` — the logo, the six palettes and where the files are
 - `CHANGELOG.md` — release history
 - `SECURITY.md` — the enforced security model (MITM, consent, redaction)
 - `AGENTS.md` — short operating contract for any consuming agent
@@ -338,5 +344,5 @@ MIT. See `LICENSE`.
 
 ## Terms and privacy
 
-See the [terms of service](https://autonom.yatsuk.me/docs/terms/)
+See the [terms of service](https://iatsuk.com/autonom/terms/)
 ([repository copy](TERMS.md)) and [privacy policy](PRIVACY.md).

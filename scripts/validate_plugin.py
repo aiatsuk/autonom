@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
+HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 
 
 @dataclass
@@ -70,6 +71,77 @@ def parse_frontmatter(path: Path, problems: list[Problem]) -> dict[str, str]:
     return result
 
 
+def check_icon(path: Path, base: Path, field: str, value: Any, problems: list[Problem]) -> None:
+    """An icon is a file the host reads from the installed skill or plugin.
+
+    A path that leaves ``base`` works in this checkout and breaks once the
+    directory is installed on its own (``install_skills.sh --copy`` copies one
+    skill directory at a time), so it has to be inside, not only to exist.
+    """
+    if not isinstance(value, str) or not value.startswith("./"):
+        problems.append(Problem(path, f"{field} must be a relative path that starts with ./"))
+        return
+    target = (base / value).resolve()
+    if not target.is_relative_to(base.resolve()):
+        problems.append(Problem(path, f"{field} points outside its own directory: {value}"))
+    elif not target.is_file():
+        problems.append(Problem(path, f"{field} names a file that does not exist: {value}"))
+
+
+def check_brand_color(path: Path, field: str, value: Any, problems: list[Problem]) -> None:
+    if not isinstance(value, str) or not HEX_COLOR.fullmatch(value):
+        problems.append(Problem(path, f"{field} must be a #RRGGBB color: {value!r}"))
+
+
+def parse_interface(text: str) -> dict[str, str]:
+    """The ``interface:`` block of an agents/openai.yaml, values as written."""
+    fields: dict[str, str] = {}
+    inside = False
+    for raw in text.splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        if not raw.startswith((" ", "\t")):
+            inside = raw.split(":", 1)[0].strip() == "interface"
+            continue
+        if not inside or ":" not in raw:
+            continue
+        key, value = raw.split(":", 1)
+        fields[key.strip()] = value.strip()
+    return fields
+
+
+def check_interface_look(path: Path, base: Path, raw: dict[str, str],
+                         problems: list[Problem]) -> None:
+    """The optional icons and color of an agents/openai.yaml, if it names any."""
+    for key in ("icon_small", "icon_large"):
+        if key in raw:
+            check_icon(path, base, f"interface.{key}", raw[key].strip("\"'"), problems)
+    if "brand_color" in raw:
+        value = raw["brand_color"]
+        # Unquoted, " #9E1938" starts a YAML comment and the color is lost.
+        if value.startswith("#"):
+            problems.append(Problem(path, "interface.brand_color must be quoted"))
+        check_brand_color(path, "interface.brand_color", value.strip("\"'"), problems)
+
+
+def check_codex_look(plugin_root: Path, manifest_path: Path, manifest: dict[str, Any],
+                     problems: list[Problem]) -> None:
+    """Icons and color of the plugin itself: the manifest and agents/openai.yaml."""
+    interface = manifest.get("interface")
+    if isinstance(interface, dict):
+        for key in ("composerIcon", "logo"):
+            if key in interface:
+                check_icon(manifest_path, plugin_root, f"interface.{key}", interface[key],
+                           problems)
+        if "brandColor" in interface:
+            check_brand_color(manifest_path, "interface.brandColor", interface["brandColor"],
+                              problems)
+    agent_path = plugin_root / "agents/openai.yaml"
+    if agent_path.is_file():
+        raw = parse_interface(agent_path.read_text(encoding="utf-8"))
+        check_interface_look(agent_path, plugin_root, raw, problems)
+
+
 def check_agent_interface(skill_dir: Path, problems: list[Problem]) -> None:
     """Every skill carries Codex interface metadata, and it has to stay true.
 
@@ -87,18 +159,9 @@ def check_agent_interface(skill_dir: Path, problems: list[Problem]) -> None:
         problems.append(Problem(path, "skill is missing agents/openai.yaml"))
         return
 
-    fields: dict[str, str] = {}
-    inside = False
-    for raw in text.splitlines():
-        if not raw.strip() or raw.lstrip().startswith("#"):
-            continue
-        if not raw.startswith((" ", "\t")):
-            inside = raw.split(":", 1)[0].strip() == "interface"
-            continue
-        if not inside or ":" not in raw:
-            continue
-        key, value = raw.split(":", 1)
-        fields[key.strip()] = value.strip().strip("\"'")
+    raw = parse_interface(text)
+    fields = {key: value.strip("\"'") for key, value in raw.items()}
+    check_interface_look(path, skill_dir, raw, problems)
 
     for key in ("display_name", "short_description"):
         if not fields.get(key):
@@ -208,6 +271,7 @@ def validate(root: Path) -> list[Problem]:
             problems.append(
                 Problem(manifest_path, f"version {version} does not match library {lib_version}")
             )
+        check_codex_look(plugin_root, manifest_path, manifest, problems)
         skills_rel = manifest.get("skills", "./skills/")
         if not isinstance(skills_rel, str):
             problems.append(Problem(manifest_path, "skills must be a relative path string"))
@@ -283,6 +347,8 @@ def validate(root: Path) -> list[Problem]:
                 problems.append(
                     Problem(manifest_path, f"version {version} does not match library {lib_version}")
                 )
+            if "icon" in manifest:
+                check_icon(manifest_path, plugin_root, "icon", manifest["icon"], problems)
 
     stale_markers = (
         "Verified stable baseline",

@@ -1,4 +1,7 @@
 interface:
   display_name: "iOS Project Setup"
   short_description: "Resolve what an iOS repository actually builds — workspace vs project, schemes, configurations, bundle ids, destinations, and the built .app — without assuming any version."
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#203ED1"
   default_prompt: "Inspect this iOS project and report its real schemes, configurations, bundle identifiers, and simulator destinations."

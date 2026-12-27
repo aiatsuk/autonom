@@ -16,10 +16,12 @@
 7. Keep `LICENSE` accurate for this repository’s license terms.
 8. When renaming packaging surfaces, update Codex marketplace metadata,
    `scripts/install_skills.sh`, docs, and tests together.
-9. Releasing: bump the three version files in one commit
-   (`scripts/autonom_lib/__init__.py`, both `plugins/autonom/.*-plugin/plugin.json`),
-   add the `CHANGELOG.md` section, check version-anchored prose
-   (`docs/CAPABILITIES.md`'s history notes and the `--ref v<version>` example
-   in `README.md` and `docs/INSTALL.md`), then tag `v<version>` and push the
-   tag — the `release` workflow validates tag↔version agreement, re-runs
-   checks, and publishes the tarball with `SHA256SUMS`.
+9. A new skill takes the icon and the color of its chapter (`docs/BRAND.md`);
+   `tests/test_brand.py` holds the list of skills by chapter.
+10. Releasing: bump the three version files in one commit
+    (`scripts/autonom_lib/__init__.py`, both `plugins/autonom/.*-plugin/plugin.json`),
+    add the `CHANGELOG.md` section, check version-anchored prose
+    (`docs/CAPABILITIES.md`'s history notes and the `--ref v<version>` example
+    in `README.md` and `docs/INSTALL.md`), then tag `v<version>` and push the
+    tag — the `release` workflow validates tag↔version agreement, re-runs
+    checks, and publishes the tarball with `SHA256SUMS`.

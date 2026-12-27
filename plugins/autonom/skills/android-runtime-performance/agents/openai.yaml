@@ -1,3 +1,6 @@
 interface:
   display_name: "Android Runtime Performance"
   short_description: "Capture Android runtime performance with Macrobenchmark, Baseline Profiles, Perfetto, Simpleperf, and gfxinfo on comparable device flows."
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#C5BEFF"

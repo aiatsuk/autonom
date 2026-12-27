@@ -5,7 +5,7 @@ testing toolkit, maintained by Andrei Iatsuk. Effective October 20, 2026.
 
 ## Scope and software license
 
-The documentation website is [autonom.yatsuk.me](https://autonom.yatsuk.me/).
+The documentation website is [iatsuk.com/autonom](https://iatsuk.com/autonom/).
 The source code is available in the
 [Autonom repository](https://github.com/aiatsuk/autonom).
 

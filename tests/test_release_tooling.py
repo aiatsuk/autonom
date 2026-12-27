@@ -112,10 +112,10 @@ class BundlePreflightTests(unittest.TestCase):
         plugin = ROOT / "plugins/autonom"
         manifest = json.loads((plugin / ".codex-plugin/plugin.json").read_text())
         interface = manifest["interface"]
-        self.assertEqual(manifest["homepage"], "https://autonom.yatsuk.me/")
+        self.assertEqual(manifest["homepage"], "https://iatsuk.com/autonom/")
         self.assertEqual(interface["websiteURL"], manifest["homepage"])
         self.assertEqual(interface["termsOfServiceURL"],
-                         "https://autonom.yatsuk.me/docs/terms/")
+                         "https://iatsuk.com/autonom/terms/")
         self.assertTrue((ROOT / "TERMS.md").is_file())
         self.assertIn("MIT license", (ROOT / "TERMS.md").read_text())
 

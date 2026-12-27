@@ -7,6 +7,8 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-27
+
 ### Fixed
 
 - **Canvas closes a downloaded capture once.** Each download of a screenshot or
@@ -38,6 +40,20 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ### Changed
 
+- **Autonom has a new logo and new colors.** A flower with a star cut out
+  replaces the robot as the plugin's icon, and the brand color in the Codex
+  manifest is now `#9E1938` instead of `#00C2A8`. The icon keeps its file name,
+  `assets/autonom.png`.
+- **The pre-test page shows links and the selected filter in blue**
+  (`#203ED1`, and the light violet `#C5BEFF` on a dark page) instead of the old
+  teal. The colors of the verdicts are the same. The number in the selected
+  filter is no longer faded: it had too little contrast.
+- **The plugin links to <https://iatsuk.com/autonom/>**, the present address of
+  the documentation, in both manifests, the READMEs and the terms.
+- **The privacy and security texts name every copy of a request or response
+  body that capture saves**: the preview, the redacted copy of a text body up
+  to 4 MiB (since 0.37.0), and the full, unredacted one that only
+  `--capture-bodies` adds.
 - **iOS: an auto session returns from XCUITest to idb.** One empty idb tree used
   to move the session to the slower XCUITest runner until it ended. An empty tree
   is now read once more before the fallback, and afterwards the first read of a
@@ -117,6 +133,19 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ### Added
 
+- **Every skill has an icon.** The 25 skills are sorted into the six chapters
+  of the documentation, and each chapter has its own pair of colors. A host
+  that reads `agents/openai.yaml` finds the icon and the color there
+  (`icon_small`, `icon_large`, `brand_color`).
+- **Canvas pages and flow reports have a favicon**, so you can find their
+  browser tabs. The logo's flower also stands beside the name Autonom in the
+  Canvas workspace, on the pre-test page and at the foot of a flow report.
+- **`docs/BRAND.md` explains the logo and the colors**: which file to use, the
+  smallest size, the six palettes and what not to do. The SVG files are in
+  `plugins/autonom/assets/`.
+- **`validate_plugin.py` checks icons and colors.** An icon that a manifest or
+  a skill names has to be a file inside that plugin or skill, and a brand color
+  has to be written as `#RRGGBB`, in quotes in a YAML file.
 - **`doctor` says when Node 22+ is missing for the iOS device daemon.** Without
   it every iOS read and input silently uses the slower idb process. The new
   `optional_tools.node` entry reports the version and path, and the warning

@@ -1,4 +1,7 @@
 interface:
   display_name: "Autonom Setup"
   short_description: "Install, update, or transfer the Autonom harness"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#9E1938"
   default_prompt: "Use $autonom-setup to check for Autonom updates, install a newer version if needed, and verify the plugin and CLI."

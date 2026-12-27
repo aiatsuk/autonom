@@ -17,6 +17,9 @@ Rules the document keeps (design brief):
   pack-relative path (``blobs/sha256/…``); any other path is shown as text,
   never linked. No ``scheme://`` sequence appears in the output: in text it is
   written ``:&#47;&#47;`` (renders the same), in the embedded JSON ``:\\/\\/``.
+  The CSP allows no ``data:`` image, so the page has no favicon.
+- One ``<svg>``: the Autonom mark, a constant in the top line. Any other
+  would come from data.
 - Untrusted data: every string goes through ``html.escape`` (text and
   attributes); class names and ids come from fixed tables or a strict
   pattern, never from data. The summary is embedded as
@@ -56,7 +59,7 @@ import json
 import re
 from typing import Any, Iterable
 
-from .. import errors
+from .. import brand, errors
 from .summary import drop_host_flags, incomplete_text, repro_steps
 
 SUMMARY_SCHEMA = "autonom.pretest-summary/v1"
@@ -522,7 +525,7 @@ def _chev() -> str:
 
 
 def _topline(s: dict[str, Any]) -> str:
-    parts = ['<span>Autonom \u00b7 Pre-test pack</span>']
+    parts = [f'<span class="brand">{brand.MARK_SVG}Autonom \u00b7 Pre-test pack</span>']
     pid = _str(s.get("pretest_id"))
     if pid:
         parts.append(f'<code class="pid">{_e(pid)}</code>')
@@ -1014,7 +1017,7 @@ def _timing(model: _Model) -> str:
 
 _CSS = """
 :root{color-scheme:light dark;
---bg:#fbfbfd;--text:#1d1d1f;--text2:#6a6a6f;--accent:#007563;--surface:#fff;--field:#f2f2f5;
+--bg:#fbfbfd;--text:#1d1d1f;--text2:#6a6a6f;--accent:#203ed1;--surface:#fff;--field:#f2f2f5;
 --line:rgb(0 0 0/.09);--mono-bg:#f2f2f5;
 --pass:#1a7f37;--fail:#b42318;--blocked:#8a5a00;--nc:#6a6a6f;--inc:#6e40c9;
 --r1:22px;--r2:14px;--r3:8px;
@@ -1022,7 +1025,7 @@ _CSS = """
 --t-body:1rem;--t-sub:.875rem;--t-foot:.8125rem;--t-cap:.75rem;
 --mono:ui-monospace,SFMono-Regular,Menlo,monospace;--sans:system-ui,-apple-system,"Segoe UI",sans-serif}
 @media (prefers-color-scheme:dark){:root{
---bg:#000;--text:#f5f5f7;--text2:#a1a1a6;--accent:#00c2a8;--surface:#161617;--field:#232326;
+--bg:#000;--text:#f5f5f7;--text2:#a1a1a6;--accent:#c5beff;--surface:#161617;--field:#232326;
 --line:rgb(255 255 255/.16);--mono-bg:#161617;
 --pass:#3fb950;--fail:#ff7b72;--blocked:#d29922;--nc:#a1a1a6;--inc:#b392f0}
 .shots img{filter:brightness(.85)}
@@ -1047,6 +1050,7 @@ p{margin:0}
 .wrap{max-width:1200px;margin:0 auto;padding:0 16px}
 .topline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;border-bottom:1px solid var(--line);font-size:var(--t-foot);color:var(--text2)}
 .topline code{color:var(--text)}
+.brand{display:inline-flex;align-items:center;gap:6px}
 .s-pass{--v:var(--pass)}.s-fail{--v:var(--fail)}.s-blocked{--v:var(--blocked)}.s-nc{--v:var(--nc)}.s-inc{--v:var(--inc)}
 .hero{border-top:3px solid var(--v);margin-top:24px;padding-top:24px}
 .eyebrow{font-size:var(--t-sub);color:var(--text2);margin-bottom:8px;overflow-wrap:anywhere}
@@ -1109,6 +1113,7 @@ details[open]>summary .chev{transform:rotate(45deg)}
 .filters button{min-height:44px;border:0;border-radius:999px;padding:0 16px;background:var(--field);color:var(--text);font:inherit;font-size:var(--t-sub);cursor:pointer}
 .filters button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
 .cnt{font-variant-numeric:tabular-nums;opacity:.8}
+.filters button[aria-pressed=true] .cnt{opacity:1}
 .lists{margin:0 0 12px}
 .list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r2)}
 .row+.row{border-top:1px solid var(--line)}

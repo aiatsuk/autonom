@@ -1,6 +1,6 @@
 import { deviceLanguageMarkup, deviceLanguageScript } from "./canvas-device-language.mjs";
 import { deviceFrameStyles, deviceFrameScript } from "./canvas-device-frame.mjs";
-import { canvasIcon as icon, canvasIconButton as iconButton } from "./canvas-ui.mjs";
+import { CANVAS_FAVICON, canvasIcon as icon, canvasIconButton as iconButton } from "./canvas-ui.mjs";
 import { CanvasDropdown } from "./canvas-dropdown.mjs";
 import { displayMenuMarkup, displayMenuScript, displayMenuStyles } from "./canvas-display-menu.mjs";
 /** The device page, rendered as self-contained HTML with inline styles and scripts. */
@@ -93,7 +93,7 @@ function renderPage(context, { base = "", embed = false } = {}) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Autonom Canvas · ${serial}</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="${CANVAS_FAVICON}">
 ${themeHead()}
 <style>
 ${themeStyles()}
