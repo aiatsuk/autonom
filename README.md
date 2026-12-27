@@ -1,4 +1,9 @@
-# Autonom
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="plugins/autonom/assets/autonom-logo-dark.svg">
+    <img src="plugins/autonom/assets/autonom-logo-light.svg" alt="Autonom" width="340">
+  </picture>
+</h1>
 
 **Universal mobile test and debug harness for AI coding agents.**
 

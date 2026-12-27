@@ -41,6 +41,7 @@ import {
   actionsStyles,
 } from "./canvas-actions-page.mjs";
 import { createActivityApiRoute, createCommandLog } from "./canvas-activity.mjs";
+import { CANVAS_FAVICON, canvasIcon } from "./canvas-ui.mjs";
 import { StructuredError } from "./ios-idb-companion.mjs";
 import {
   FRAME_DESTINATIONS,
@@ -1850,10 +1851,11 @@ function renderBuiltinWorkspacePage(model) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Autonom Canvas</title>
-<style>:root{color-scheme:light dark}body{font:15px/1.5 -apple-system,system-ui,sans-serif;margin:16px;background:Canvas;color:CanvasText}</style>
+<link rel="icon" href="${CANVAS_FAVICON}">
+<style>:root{color-scheme:light dark}body{font:15px/1.5 -apple-system,system-ui,sans-serif;margin:16px;background:Canvas;color:CanvasText}h1{display:flex;align-items:center;gap:10px}h1 svg{width:1em;height:1em;flex:none}</style>
 </head>
 <body>
-<h1>Autonom Canvas</h1>
+<h1>${canvasIcon("mark")}Autonom Canvas</h1>
 <p id="workspace-status">Loading the workspace…</p>
 <script>
 "use strict";

@@ -49,6 +49,10 @@ polling, validation and destructive confirmation remain domain behavior.
 - DOM factories use textContent for device/user text. Markup helper attributes
   and panel bodies are trusted source strings only.
 - Add icons to the registry, not inline SVG or independently encoded data URIs.
+- The Autonom mark is the registry's `mark` icon, and `CANVAS_FAVICON` is the
+  favicon of every Canvas page; both come from one path in canvas-ui.mjs. The
+  mark takes the text color. The Canvas keeps its neutral palette: brand
+  colors appear in the favicon only (see `docs/BRAND.md`).
 - Add variants centrally. Page CSS may arrange components, but should not
   override their base geometry or interaction states.
 

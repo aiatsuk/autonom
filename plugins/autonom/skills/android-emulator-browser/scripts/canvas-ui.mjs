@@ -1,9 +1,13 @@
 /** Shared Canvas primitives. Dependency-free; browser helpers serialize into inline pages. */
+
+/** The Autonom mark, as in assets/autonom-mark.svg: 380 units wide, centred on 0 0. Never redraw it. */
+const BRAND_MARK = "M148.5409 -58.43651A63 63 0 0 1 148.5409 58.43651A4 4 0 0 0 146.35513 63.71343A63 63 0 0 1 63.71343 146.35513A4 4 0 0 0 58.43651 148.5409A63 63 0 0 1 -58.43651 148.5409A4 4 0 0 0 -63.71343 146.35513A63 63 0 0 1 -146.35513 63.71343A4 4 0 0 0 -148.5409 58.43651A63 63 0 0 1 -148.5409 -58.43651A4 4 0 0 0 -146.35513 -63.71343A63 63 0 0 1 -63.71343 -146.35513A4 4 0 0 0 -58.43651 -148.5409A63 63 0 0 1 58.43651 -148.5409A4 4 0 0 0 63.71343 -146.35513A63 63 0 0 1 146.35513 -63.71343A4 4 0 0 0 148.5409 -58.43651ZM152.80049 -40.76896A136.88 136.88 0 0 0 41.76896 117.80049A136.88 136.88 0 0 0 -116.80049 6.76896A136.88 136.88 0 0 0 -5.76896 -151.80049A136.88 136.88 0 0 0 152.80049 -40.76896Z";
+
 export const CANVAS_ICONS = Object.freeze({
   edit: '<path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7"/>',
   record: '<g class="record-start"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></g><rect class="record-stop" x="6" y="6" width="12" height="12" rx="2"/>',
-  mark: '<path d="M12 3 4 20h4l4-9 4 9h4z"/>',
+  mark: '<path transform="translate(12 12) scale(.063)" fill="currentColor" fill-rule="evenodd" stroke="none" d="' + BRAND_MARK + '"/>',
   settings: '<path d="m9 3-.5 2-2 .8-1.8-.5-2 3.4 1.4 1.5v2.3L2.7 14l2 3.4 2-.5 1.8 1L9 20h4l.5-2 2-1 1.8.5 2-3.4-1.4-1.5v-2.3l1.4-1.5-2-3.4-2 .5-1.8-.8L13 3z"/><circle cx="11" cy="11.5" r="3"/>',
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   phoneLandscape: '<rect x="2.5" y="7" width="19" height="10" rx="2.5"/><path d="M18.5 11v2"/>',
@@ -200,6 +204,11 @@ input.ui-switch:disabled{opacity:.45;cursor:default}
 @media (forced-colors:active){[role=menuitem]:focus-visible{outline:2px solid CanvasText}}
 `;
 }
+
+/** The small brand tile, for the <link rel="icon"> of every Canvas page (the CSP allows data: images). */
+export const CANVAS_FAVICON = "data:image/svg+xml," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#9E1938"/>' +
+  '<path transform="translate(32 32) scale(.144)" fill="#FFE5E7" fill-rule="evenodd" d="' + BRAND_MARK + '"/></svg>');
 
 /** CSS masks and native select fallback use the same icon paths as buttons. */
 export function canvasIconData(name) {

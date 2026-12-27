@@ -56,7 +56,7 @@
     "defaultPrompt": [
       "Use Autonom to test, debug, profile, or validate this application with evidence-backed findings."
     ],
-    "brandColor": "#00C2A8",
+    "brandColor": "#9E1938",
     "composerIcon": "./assets/autonom.png",
     "logo": "./assets/autonom.png",
     "screenshots": [],

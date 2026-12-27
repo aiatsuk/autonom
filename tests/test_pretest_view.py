@@ -22,7 +22,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from autonom_lib import errors  # noqa: E402
+from autonom_lib import brand, errors  # noqa: E402
 from autonom_lib.pretest import view  # noqa: E402
 
 BLOB_A = "blobs/sha256/ab/" + "ab" * 32
@@ -186,7 +186,9 @@ class ViewTestBase(unittest.TestCase):
 
     def assert_safe(self, document: str) -> Page:
         """No element, attribute or URL in the page comes from data."""
-        page = parse(document)
+        # The mark is a constant of the page and its only <svg>: without it none is left.
+        self.assertEqual(document.count(brand.MARK_SVG), 1)
+        page = parse(document.replace(brand.MARK_SVG, ""))
         self.assertNotRegex(document.lower(), r"[a-z][a-z0-9+.-]*://")
         for tag, attrs in page.tags:
             self.assertNotIn(tag, ("iframe", "object", "embed", "svg", "math", "form",

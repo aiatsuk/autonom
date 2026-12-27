@@ -1,4 +1,4 @@
-import { CANVAS_ICONS, canvasIcon, canvasDomScript } from "./canvas-ui.mjs";
+import { CANVAS_FAVICON, CANVAS_ICONS, canvasIcon, canvasDomScript } from "./canvas-ui.mjs";
 import { setupChecklistScript, setupChecklistStyles } from "./canvas-actions-page.mjs";
 import { themeControl, themeHead, themeStyles } from "./canvas-theme-page.mjs";
 
@@ -113,8 +113,7 @@ a{color:inherit}
 .ws-bar{position:relative;z-index:4;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"brand tabs layout menu";
   align-items:center;gap:12px;min-height:52px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--surface)}
 .ws-brand{grid-area:brand;display:flex;align-items:center;gap:10px;min-width:0}
-.ws-mark{width:22px;height:22px;border-radius:6px;background:var(--text);color:var(--bg);display:grid;place-items:center;flex:none}
-.ws-mark svg{width:14px;height:14px;stroke-width:2}
+.ws-mark{display:grid;flex:none;margin-right:-4px}
 .ws-brand b{font-weight:600;font-size:14px}
 .ws-name{color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:14ch}
 .ws-tabbar{grid-area:tabs;display:flex;align-items:center;gap:4px;min-width:0}
@@ -213,7 +212,7 @@ ${setupChecklistStyles()}
   body{display:block;height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto}
   .ws-bar{position:sticky;top:0;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand tabs menu" "layout layout layout";
     gap:8px 10px;padding:env(safe-area-inset-top) 16px 8px;min-height:calc(52px + env(safe-area-inset-top))}
-  .ws-brand b,.ws-name{display:none}
+  .ws-mark,.ws-brand b,.ws-name{display:none}
   .ws-layouts{justify-self:end}
   .ws-tab-close{opacity:1}
   .ws-stage{display:block;padding:16px;overflow:visible}
@@ -233,7 +232,7 @@ export function workspaceMarkup(model) {
     `<button type="button" class="ws-icon" data-layout-choice="${value}" aria-pressed="false" aria-label="${LAYOUT_LABELS[value]}" title="${LAYOUT_LABELS[value]}">${svg(`layout${value}`)}</button>`).join("");
   const icons = Object.keys(CANVAS_ICONS).map((name) => svg(name, ` data-icon="${name}"`)).join("");
   return `<header class="ws-bar">
-  <div class="ws-brand"><button type="button" class="ws-icon" id="ws-settings-toggle" aria-label="Canvas settings" aria-expanded="false" aria-controls="ws-settings" title="Canvas settings">${svg("settings")}</button><b>Autonom</b><span class="ws-name" id="ws-name" title="Workspace">${escapeHtml(workspace)}</span></div>
+  <div class="ws-brand"><button type="button" class="ws-icon" id="ws-settings-toggle" aria-label="Canvas settings" aria-expanded="false" aria-controls="ws-settings" title="Canvas settings">${svg("settings")}</button><span class="ws-mark">${svg("mark")}</span><b>Autonom</b><span class="ws-name" id="ws-name" title="Workspace">${escapeHtml(workspace)}</span></div>
   <div class="ws-tabbar">
     <div class="ws-tabs" id="ws-tabs" role="tablist" aria-label="Canvas tabs"></div>
     <button type="button" class="ws-icon" id="ws-new-tab" aria-label="New tab" title="New tab">${svg("plus")}</button>
@@ -879,7 +878,7 @@ export function renderWorkspacePage(model) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${escapeHtml(normalized.title)}</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="${CANVAS_FAVICON}">
 ${themeHead()}
 <style>
 ${workspaceStyles()}

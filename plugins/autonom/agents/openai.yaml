@@ -3,4 +3,5 @@ interface:
   short_description: "Test and debug mobile apps"
   icon_small: "./assets/autonom.png"
   icon_large: "./assets/autonom.png"
+  brand_color: "#9E1938"
   default_prompt: "Use Autonom to test, debug, profile, or validate this application with evidence-backed findings."
