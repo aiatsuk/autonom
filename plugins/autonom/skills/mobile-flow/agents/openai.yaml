@@ -1,4 +1,7 @@
 interface:
   display_name: "Mobile Flow"
   short_description: "Author, validate, and run repeatable Flow v1 files: strict YAML flows with exact selectors, polling assertions, single-fire mutations, and per-run event evidence under ~/.autonom/sessions/."
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#113D39"
   default_prompt: "Turn the journey we just verified into a Flow v1 file, run `flow check` on it, then execute it with `flow run` and report the summary."

@@ -1,4 +1,7 @@
 interface:
   display_name: "Mobile Session"
   short_description: "Explicit Android and iOS Simulator sessions for agent test/debug"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#9E1938"
   default_prompt: "Start an Autonom device session on one explicit target, install or launch the app if needed, and keep artifacts and the journal under ~/.autonom/sessions/."

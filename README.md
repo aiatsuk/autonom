@@ -322,6 +322,7 @@ benchmark. Use a physical device plus native profilers for frame-rate review.
 - `docs/IOS_UI_RECOVERY.md` — the XCUITest fallback when idb cannot read an iOS app
 - `docs/CANVAS_UI.md` — Mobile Canvas page components and behaviour, for contributors
 - `docs/canvas-host-video.md` — optional macOS host video capture for Android emulators
+- `docs/BRAND.md` — the logo, the six palettes and where the files are
 - `CHANGELOG.md` — release history
 - `SECURITY.md` — the enforced security model (MITM, consent, redaction)
 - `AGENTS.md` — short operating contract for any consuming agent

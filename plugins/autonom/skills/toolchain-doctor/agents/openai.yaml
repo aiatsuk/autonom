@@ -1,3 +1,6 @@
 interface:
   display_name: "Toolchain Doctor"
   short_description: "Inspect Flutter, Dart, Gradle, AGP, Kotlin, SDK levels, Java, and adb without claiming any version is “latest”."
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#9E1938"

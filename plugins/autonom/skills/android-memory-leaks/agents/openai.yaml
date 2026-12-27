@@ -1,3 +1,6 @@
 interface:
   display_name: "Android Memory Leaks"
   short_description: "Investigate managed and native Android memory with repeatable flows, meminfo, heap dumps, retaining paths, and heapprofd — growth is a lead, not proof."
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#C5BEFF"

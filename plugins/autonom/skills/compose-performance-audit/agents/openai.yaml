@@ -1,3 +1,6 @@
 interface:
   display_name: "Compose Performance Audit"
   short_description: "Audit Compose performance from code and runtime evidence: invalidation, stability, lazy identity, effects, layout, draw, and images."
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#C5BEFF"

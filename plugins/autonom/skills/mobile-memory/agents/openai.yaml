@@ -1,4 +1,7 @@
 interface:
   display_name: "Mobile Memory"
   short_description: "Reuse and record per-app device knowledge under ~/.autonom/apps/ so a flow worked out once is replayed, not re-derived."
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#113D39"
   default_prompt: "Read what is already known about this app before driving the device, and save any durable, evidence-backed flow you work out."
