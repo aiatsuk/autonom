@@ -7,11 +7,11 @@
     "name": "Andrei Iatsuk",
     "url": "https://github.com/aiatsuk"
   },
-  "homepage": "https://autonom.yatsuk.me/",
+  "homepage": "https://iatsuk.com/autonom/",
   "repository": "https://github.com/aiatsuk/autonom",
   "license": "MIT",
   "icon": "./assets/autonom.png",
-  "documentationUrl": "https://autonom.yatsuk.me/docs/",
+  "documentationUrl": "https://iatsuk.com/autonom/",
   "supportUrl": "https://github.com/aiatsuk/autonom/issues",
   "privacyPolicyUrl": "https://github.com/aiatsuk/autonom/blob/main/PRIVACY.md",
   "keywords": [

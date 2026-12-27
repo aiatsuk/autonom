@@ -9,11 +9,11 @@ same device loop as tools served by one long-lived process. It needs the CLI
 on the host's `PATH`; the skills work without it.
 
 The Autonom CLI is installed separately. Follow the
-[installation guide](https://autonom.yatsuk.me/docs/install/) to install the CLI
+[installation guide](https://iatsuk.com/autonom/install/) to install the CLI
 and the device tools for your platform. Python 3.11+ is required; the iOS
 Simulator also requires macOS and Xcode. Run `autonom doctor` to check which
 capabilities are available before starting device work.
 
-See the [documentation](https://autonom.yatsuk.me/docs/) for usage and platform
+See the [documentation](https://iatsuk.com/autonom/) for usage and platform
 limits, and the [source repository](https://github.com/aiatsuk/autonom) for
 installation, development, and the MIT license.

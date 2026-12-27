@@ -344,5 +344,5 @@ MIT. See `LICENSE`.
 
 ## Terms and privacy
 
-See the [terms of service](https://autonom.yatsuk.me/docs/terms/)
+See the [terms of service](https://iatsuk.com/autonom/terms/)
 ([repository copy](TERMS.md)) and [privacy policy](PRIVACY.md).
