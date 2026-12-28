@@ -23,7 +23,7 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 - **`mcp serve` returns to the fast iOS route after one failed read.** It used
   to run a slower `idb` process per call until it was restarted. Now it asks the
   device daemon again at the next command, or after 60 s when the daemon had
-  stayed silent or took over a second to refuse.
+  stayed silent, ended during a read or took over a second to refuse.
 - **Android returns to the on-device helper after a failed start.** One start
   that took over 5 s, on an emulator still booting for example, kept every call
   on the slower `uiautomator` until the device rebooted. The helper is now tried

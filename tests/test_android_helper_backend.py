@@ -1667,6 +1667,18 @@ class SettleTests(BackendCase):
         self.assertGreater(payload["elapsed_ms"], 2000 + 1500, "the real time is reported")
         self.assertIn("did not answer hello", payload["quiet_fallback"]["error"])
 
+    def test_ending_a_helper_that_lost_the_read_is_not_charged_either(self) -> None:
+        """A running helper drops the read twice, and slow adb calls end it
+        before the dump."""
+        self.running_helper()
+        self.helper.drop_after = {"read": -1}
+        self.update_device(call_delay_s=0.3)
+        code, payload = self.cli("ui", "wait", "--settled", "--timeout-ms", "1500",
+                                 "--quiet-ms", "0")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["method"], payload["settled"], payload["snapshots"]),
+                         ("poll", True, 2))
+
     def test_a_read_the_helper_answered_with_an_error_is_charged(self) -> None:
         """The helper waited for quiet first: the screen had that time."""
         self.helper.failing_reads = 1

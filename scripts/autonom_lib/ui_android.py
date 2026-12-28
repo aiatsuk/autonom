@@ -714,22 +714,22 @@ def invocation_fallback() -> dict[str, Any]:
     return {}
 
 
-def fall_back(target: Any, reason: str, hint: str | None, *, took_s: float = 0.0) -> None:
+def fall_back(target: Any, reason: str, hint: str | None, *, answered: bool = True) -> None:
     """Auto mode: the rest of this invocation reads with uiautomator and sends
-    with adb, and each of those calls says why. ``took_s`` is how long the
-    call took of a helper that did not start or answer (`fallback_took_s`)."""
+    with adb, and each of those calls says why. ``answered`` is False for a
+    helper that did not start or answer (`helper_answered`)."""
     state = _state(target)
     state["fallback_reason"] = str(reason)
     state["fallback_hint"] = str(hint) if hint else None
     state["fallen_back"] = True
     state["fallen_back_at"] = time.monotonic()
-    state["fallback_took_s"] = took_s
+    state["helper_answered"] = answered
 
 
-def fallback_took_s(target: Any) -> float:
-    """The seconds the latest fallback lost to a helper that did not start or
-    answer; 0.0 when the helper answered (with an error) or nothing fell back."""
-    return float(_state(target).get("fallback_took_s") or 0.0)
+def helper_answered(target: Any) -> bool:
+    """False when the latest fallback was for a helper that did not start or
+    answer, True when it answered (with an error) or nothing fell back."""
+    return bool(_state(target).get("helper_answered", True))
 
 
 def new_request() -> None:
@@ -741,7 +741,7 @@ def new_request() -> None:
     for state in _STATE.values():
         if state.get("fallen_back") and now - state["fallen_back_at"] >= FALLBACK_HOLD_S:
             for key in ("fallen_back", "fallen_back_at", "fallback_reason", "fallback_hint",
-                        "fallback_took_s"):
+                        "helper_answered"):
                 state.pop(key, None)
 
 
@@ -778,7 +778,6 @@ def _helper_call(target: Any, op: str, *, wait_ms: int | None = None,
     if chosen == "auto" and state.get("fallen_back"):
         return None
     helper = _helper_module()
-    began = time.monotonic()
     try:
         return helper.request(target, op, force=chosen == HELPER,
                               timeout=_timeout(op, args, wait_ms), **args)
@@ -792,7 +791,7 @@ def _helper_call(target: Any, op: str, *, wait_ms: int | None = None,
     except helper.HelperUnavailable as exc:
         if chosen == HELPER:
             raise
-        fall_back(target, exc.reason, exc.hint, took_s=time.monotonic() - began)
+        fall_back(target, exc.reason, exc.hint, answered=False)
         return None
 
 

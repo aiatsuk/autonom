@@ -685,12 +685,14 @@ def settle(
                 # the helper attempt and the stop before it are no forecast
                 # of the next dump
                 dumped = ui_android.last_dump(target)
+                asked = began
                 if dumped is not None:
                     began = max(began, now - max(0.0, dumped[1] - dumped[0]))
-                # what a helper took that did not start or answer is not the
-                # screen's time: without it back, a short budget ends here and a
-                # still screen counts as not settled
-                deadline += ui_android.fallback_took_s(target)
+                # the time of a helper that did not start or answer, its stop
+                # included, is not the screen's: without it back, a short budget
+                # ends here and a still screen counts as not settled
+                if not ui_android.helper_answered(target):
+                    deadline += began - asked
                 seed = (nodes, began, now)
                 break
             reads += 1
