@@ -20,7 +20,8 @@
  *   (see liveIdbCompanion). Otherwise the daemon runs `idb connect <UDID>` under the
  *   companion environment allowlist (with idb-companion-simulators.sh as its
  *   `--companion-path`, so idb's target listing does not wait 5 s for a physical
- *   iPhone; plain when that fails), so every `idb` process reuses the same companion,
+ *   iPhone; plain when that fails, or for a client pinned with AUTONOM_IDB), so every
+ *   `idb` process reuses the same companion,
  *   finds the companion it started the same way, and marks it owned only when the scan
  *   before `idb connect` worked and did not list it (after a failed `ps`, the companion
  *   idb connect may have reused is used, not owned; a companion that serves only TCP,

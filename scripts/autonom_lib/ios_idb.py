@@ -426,10 +426,17 @@ def xcuitest_session(udid: str) -> bool:
 
 def _daemon_may_serve(udid: str, companion: str | None) -> bool:
     """Would `run_idb` put the next daemon verb of ``udid`` to the device
-    daemon, whatever the idb client itself can do?"""
+    daemon, whatever the idb client itself can do? Finds or starts the
+    daemon, as that call would."""
     from . import ios_daemon
 
-    return not companion and ios_daemon.may_serve(udid) and not xcuitest_session(udid)
+    if companion or xcuitest_session(udid):
+        return False
+    try:
+        ios_daemon.ensure(udid)
+    except ios_daemon.Unavailable:
+        return False
+    return True
 
 
 def _via_daemon(args: Sequence[str], udid: str, timeout: float | None,
@@ -476,7 +483,7 @@ def _via_daemon(args: Sequence[str], udid: str, timeout: float | None,
     except ios_daemon.Unavailable as exc:
         quick = time.monotonic() - sent_at < ios_daemon.QUICK_REFUSAL_S
         if exc.stage == ios_daemon.AFTER_SEND and is_input:
-            if not quick:  # silent for the whole budget: the next input would be too
+            if exc.silent:  # for the whole budget: the next input would wait as long
                 ios_daemon.remember(udid, exc.reason)
             _note_transport(udid, args, TRANSPORT_DAEMON)
             raise _after_send_error(args, exc.message) from exc
@@ -702,9 +709,9 @@ def run_idb(
 
 
 def _simulator_companion() -> list[str]:
-    """`--companion-path` with the script that starts the `idb_companion` on
-    PATH and makes its target listing simulators only, as the device daemon
-    does for `idb connect`. Nothing for a pinned client (flag or
+    """`--companion-path` with the script that starts the companion idb itself
+    would take and makes its target listing simulators only, as the device
+    daemon does for `idb connect`. Nothing for a pinned client (flag or
     AUTONOM_IDB), which may not pair with the companion on PATH, or when
     either program is missing."""
     if (idb_is_overridden() or not shutil.which("idb_companion")

@@ -115,17 +115,20 @@ _UNAVAILABLE: dict[tuple[str, str], _Remembered] = {}
 
 class Unavailable(Exception):
     """The daemon did not serve a request: ``reason`` (a REASONS entry),
-    ``stage`` (BEFORE_SEND or AFTER_SEND) and, when the daemon answered,
-    its ``code`` and ``hint``."""
+    ``stage`` (BEFORE_SEND or AFTER_SEND), ``silent`` (it took the request
+    and let the whole time pass) and, when the daemon answered, its ``code``
+    and ``hint``."""
 
     def __init__(self, reason: str, message: str, *, stage: str = BEFORE_SEND,
-                 code: str | None = None, hint: str | None = None) -> None:
+                 code: str | None = None, hint: str | None = None,
+                 silent: bool = False) -> None:
         super().__init__(message)
         self.reason = reason
         self.message = message
         self.stage = stage
         self.code = code
         self.hint = hint
+        self.silent = silent
 
 
 def reset() -> None:
@@ -149,11 +152,6 @@ def _remembered(key: tuple[str, str]) -> str | None:
         _UNAVAILABLE.pop(key, None)
         return None
     return held.reason
-
-
-def may_serve(udid: str) -> bool:
-    """Would the next request for ``udid`` be put to the daemon?"""
-    return not disabled() and _remembered((str(state_base()), udid)) is None
 
 
 def disabled() -> bool:
@@ -467,7 +465,7 @@ def request(socket_path: str, payload: dict[str, Any], *, timeout_s: float,
             if remaining <= 0:
                 raise Unavailable(DAEMON_UNREACHABLE,
                                   f"the iOS device daemon did not answer {payload.get('op')} "
-                                  f"within {timeout_s:g} s", stage=AFTER_SEND)
+                                  f"within {timeout_s:g} s", stage=AFTER_SEND, silent=True)
             client.settimeout(remaining)
             try:
                 chunk = client.recv(1 << 20)

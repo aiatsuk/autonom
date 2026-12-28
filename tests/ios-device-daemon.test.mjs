@@ -999,6 +999,8 @@ function daemonProcesses(base) {
 }
 
 const SIMULATOR_COMPANION = join(dirname(DAEMON_SCRIPT), "idb-companion-simulators.sh");
+// The script takes idb's bundled companion first: with one installed, the fake is not run.
+const BUNDLED = existsSync("/opt/facebook/idb/bin/idb_companion") && "idb's bundled companion is installed";
 
 /** One temporary world: state base, fakes, their logs, and cleanup of every process it started. */
 function harness(t, config = {}, { idleMs = 60_000 } = {}) {
@@ -1280,7 +1282,7 @@ test("idb connect runs under the companion environment allowlist only", async (t
   assert.ok(!connect.env.includes("AUTONOM_IOSD_IDLE_MS"));
 });
 
-test("idb connect lists simulators only, so it does not wait for a physical iPhone, and registers the companion itself", async (t) => {
+test("idb connect lists simulators only, so it does not wait for a physical iPhone, and registers the companion itself", { skip: BUNDLED }, async (t) => {
   const world = harness(t);
   const status = await world.start();
   const [connect] = world.idbCalls();
@@ -1314,7 +1316,7 @@ test("a client pinned with AUTONOM_IDB keeps its own companion: plain idb connec
   assert.match(readFileSync(daemonPaths(world.paths.base, UDID).log, "utf8"), /"event":"idb_connect","code":0,.*"simulators_only":false/);
 });
 
-test("idb-companion-simulators.sh adds its filter to an unfiltered listing only", (t) => {
+test("idb-companion-simulators.sh adds its filter to an unfiltered listing only", { skip: BUNDLED }, (t) => {
   const dir = mkdtempSync(join(tmpdir(), "iosd-companion-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   script(join(dir, "idb_companion"), '#!/bin/sh\nfor word in "$@"; do printf "[%s]" "$word"; done\n');

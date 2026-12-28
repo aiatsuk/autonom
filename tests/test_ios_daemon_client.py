@@ -745,20 +745,32 @@ class LongLivedProcessTests(DaemonCase):
                             "code": "daemon_unreachable", "stage": "before_send",
                             "message": "The companion is being restarted."}}})
 
-    def test_a_daemon_silent_after_an_input_is_left_alone(self) -> None:
+    def after_a_lost_key(self, timeout_s: float, **config: Any) -> str | None:
+        """Why the command after a key without a reply leaves the daemon alone."""
         self.addCleanup(ios_daemon.reset)
-        self.start_daemon()
-        target = Target(IOS, UDID, str(FAKE_SIMCTL))
-        silence = ios_daemon.Unavailable(ios_daemon.DAEMON_UNREACHABLE, "no reply",
-                                         stage=ios_daemon.AFTER_SEND)
-        for limit, serves in ((60.0, True), (0.0, False)):  # quick, then not
-            with mock.patch.object(ios_daemon, "request", side_effect=silence), \
-                    mock.patch.object(ios_daemon, "QUICK_REFUSAL_S", limit):
-                with self.assertRaises(errors.AutonomError):
-                    ios_idb.key(target, "41", idb_path=str(FAKE_IDB))
-            ios_idb.new_command()
-            self.assertIs(ios_daemon.may_serve(UDID), serves)
+        ios_daemon.reset()
+        self.start_daemon(**config)
+        request = ios_daemon.request
+
+        def limited(path: str, payload: dict[str, Any], **_: Any) -> dict[str, Any]:
+            return request(path, payload, timeout_s=timeout_s)
+
+        with mock.patch.object(ios_daemon, "request", limited), \
+                self.assertRaises(errors.AutonomError):
+            ios_idb.key(Target(IOS, UDID, str(FAKE_SIMCTL)), "41", idb_path=str(FAKE_IDB))
+        ios_idb.new_command()
+        self.assertEqual(len(self.daemon_requests("key")), 1)
         self.assertEqual(self.idb_calls("ui"), [], "never sent again")
+        return ios_daemon._remembered((str(ios_daemon.state_base()), UDID))
+
+    def test_a_daemon_silent_after_an_input_is_left_alone(self) -> None:
+        self.assertEqual(self.after_a_lost_key(0.5, delay_on={"key": 3.0}),
+                         ios_daemon.DAEMON_UNREACHABLE)
+
+    def test_a_daemon_that_ended_during_an_input_is_asked_again(self) -> None:
+        # it closed the connection: the next command finds or starts a new one
+        self.assertIsNone(self.after_a_lost_key(
+            30.0, delay_on={"key": ios_daemon.QUICK_REFUSAL_S + 0.2}, close_on=["key"]))
 
     def test_the_quiet_wait_returns_to_the_daemon_with_a_client_that_has_none(self) -> None:
         for forget in (ios_daemon.reset, ios_idb.reset_quiet_support):
@@ -774,6 +786,18 @@ class LongLivedProcessTests(DaemonCase):
         self.assertEqual(len(self.idb_calls("ui", "quiet")), 1)
         ios_idb.new_command()
         self.assertTrue(ios_idb.ui_quiet(target, 1000, 300, idb_path=str(FAKE_IDB))["quiet"])
+        self.assertEqual(len(self.idb_calls("ui", "quiet")), 1)
+
+    def test_a_client_without_quiet_is_not_asked_again_when_no_daemon_can_serve(self) -> None:
+        for forget in (ios_daemon.reset, ios_idb.reset_quiet_support):
+            forget()
+            self.addCleanup(forget)
+        target = Target(IOS, UDID, str(FAKE_SIMCTL))
+        with mock.patch.dict(os.environ, {"AUTONOM_NODE": str(self.root / "no-node")}):
+            for _ in range(2):
+                with self.assertRaises(errors.AutonomError):
+                    ios_idb.ui_quiet(target, 1000, 300, idb_path=str(FAKE_IDB))
+                ios_daemon.reset()  # as after UNAVAILABLE_TTL_S
         self.assertEqual(len(self.idb_calls("ui", "quiet")), 1)
 
     def test_steps_after_a_tap_that_found_nothing_read_their_own_screen(self) -> None:

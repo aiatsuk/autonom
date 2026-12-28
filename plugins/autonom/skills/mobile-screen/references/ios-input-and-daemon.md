@@ -43,8 +43,8 @@ Each iOS reply on the idb route says how it was served:
   `node_missing`, `daemon_start_failed`, `companion_too_old` (the companion
   is older than 1.6.4) or `daemon_unreachable`. The call still worked; only
   the speed differs, and `autonom mcp serve` goes back to the daemon by
-  itself (at the next call, after a minute when the daemon had gone silent, or
-  after 10 minutes when it could not start).
+  itself (at the next call, after a minute when the daemon had gone silent or
+  took over a second to refuse, or after 10 minutes when it could not start).
 - `ax_backend` — which accessibility read made the tree: `ax` (native
   screens), or `axbridge` for web content (Safari, a web view, or a native
   read that covered too little of the screen). Web page text shows up only

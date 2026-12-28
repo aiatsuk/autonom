@@ -23,6 +23,7 @@ State keys (all optional):
 ``ui_dump_not_idle`` number of dumps that print uiautomator's never-idle refusal
                     (``ERROR: could not get idle state.``, exit 0) first; counted
                     before ``ui_dump_incomplete``
+``call_delay_s``   seconds every adb call takes before it does anything (a loaded host)
 ``ui_dump_delay_s`` seconds every ``uiautomator dump`` takes before it answers
                     (an emulator dump takes about 2 s; default 0)
 ``battery_level``   level ``dumpsys battery`` reports (``set level`` updates it)
@@ -594,6 +595,7 @@ def _push_shell(words: list[str], state: dict) -> int | None:
 def main(argv: list[str]) -> int:
     record(argv)
     state = load_state()
+    time.sleep(float(state.get("call_delay_s", 0) or 0))
 
     for prefix, outcome in (state.get("fail") or {}).items():
         if " ".join(argv).startswith(prefix):

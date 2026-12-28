@@ -14,9 +14,9 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   `idb connect` before the first screen, and with no iPhone attached each listing
   waited 5 s for one. Autonom now has it look for simulators only. The same wait
   is gone from `doctor`, when a lost companion is replaced, and from a single
-  `idb` call that finds no companion running. With `--idb` or `AUTONOM_IDB` only
-  the listing at the start and in `doctor` changes: such a client may have a
-  companion of its own.
+  `idb` call that finds no companion running. With `--idb` or `AUTONOM_IDB` the
+  listing that `idb` itself makes when it starts a companion stays as it was:
+  such a client may have a companion of its own.
 - **`ui do` and the MCP tool `steps` no longer answer with an older screen on
   iOS.** After a tap that found no node, the next command in the same
   `mcp serve` process could report the screen from before its last steps.
