@@ -7,6 +7,8 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ## [Unreleased]
 
+## [0.41.1] - 2026-12-28
+
 ### Fixed
 
 - **iOS: a flow no longer changes to the slower XCUITest runner because a sheet is
@@ -24,7 +26,7 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   ended the first runner and then failed too. The second is now refused before
   anything is built or started, with `ui_bridge_in_use`, `runner_pid` and
   `runner_home`; the first keeps working. A runner that nobody uses still ends by
-  itself after five minutes.
+  itself after five minutes. Two starts at the same moment can still collide.
 - **`xcuitest_start_failed` says what happened.** The message and the new keys
   `runner_exited`, `exit_status` and `waited_s` tell a runner that exited from one
   that was not ready in time, and after how long.
