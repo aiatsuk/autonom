@@ -1589,15 +1589,16 @@ export class IosDeviceDaemon {
    * `idb connect <UDID>`. idb lists every target before it starts a companion, and with no
    * iPhone attached that listing waits 5 s, on each start and each companion replacement.
    * SIMULATOR_COMPANION makes the listing simulators only; all else stays idb's own (its
-   * registry, lock and log). Without idb_companion on PATH, or without the script, idb
-   * runs plain; so it does once more when the first try failed quickly (an idb that
-   * does not take the option, say). Resolves to `{ code, simulatorsOnly, companion }`,
+   * registry, lock and log). Without idb_companion on PATH or without the script, and for
+   * a client pinned with AUTONOM_IDB (it may name a companion of its own), idb runs plain;
+   * so it does once more when the first try failed quickly (an idb that does not take the
+   * option, say). Resolves to `{ code, simulatorsOnly, companion }`,
    * `companion` being the scan after the last call.
    */
   async #idbConnect() {
     const connect = (options) => run(this.#tools.idb, [...options, "connect", this.udid],
       { env: companionEnvironment(this.#env), timeoutMs: IDB_CONNECT_TIMEOUT_MS });
-    if (which("idb_companion", this.#env) && isExecutable(SIMULATOR_COMPANION)) {
+    if (!this.#env.AUTONOM_IDB && which("idb_companion", this.#env) && isExecutable(SIMULATOR_COMPANION)) {
       const t0 = performance.now();
       const { code } = await connect(["--companion-path", SIMULATOR_COMPANION]);
       const companion = await this.#findCompanion();

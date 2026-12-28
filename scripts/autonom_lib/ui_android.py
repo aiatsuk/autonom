@@ -568,6 +568,8 @@ HINT_HELPER_READ = ("The helper answered but could not read this screen; Android
 
 _FLAG: str | None = None
 _STATE: dict[str, dict[str, Any]] = {}
+# How long a fallback holds in a process that serves many requests (`new_request`).
+FALLBACK_HOLD_S = 60.0
 _GEOMETRY: dict[str, dict[str, Any]] = {}
 _LOCAL = threading.local()
 
@@ -719,6 +721,24 @@ def fall_back(target: Any, reason: str, hint: str | None) -> None:
     state["fallback_reason"] = str(reason)
     state["fallback_hint"] = str(hint) if hint else None
     state["fallen_back"] = True
+    state["fallen_back_at"] = time.monotonic()
+
+
+def new_request() -> None:
+    """A request starts in a process that serves many without `reset` (the
+    Mobile Canvas bridge): a device that fell back FALLBACK_HOLD_S ago or
+    earlier may use the helper again. Its record still decides whether a
+    failed start is due for another try."""
+    now = time.monotonic()
+    for state in _STATE.values():
+        if state.get("fallen_back") and now - state["fallen_back_at"] >= FALLBACK_HOLD_S:
+            for key in ("fallen_back", "fallen_back_at", "fallback_reason", "fallback_hint"):
+                state.pop(key, None)
+
+
+def start_budget_s() -> float:
+    """How long a start of the helper that gets no answer takes."""
+    return float(_helper_module().START_BUDGET_S)
 
 
 def helper_serves_reads(target: Any) -> bool:

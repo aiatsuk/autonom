@@ -1044,7 +1044,7 @@ function harness(t, config = {}, { idleMs = 60_000 } = {}) {
     },
     env: {
       PATH: `${bin}${delimiter}${process.env.PATH}`, HOME: process.env.HOME ?? root, TMPDIR: tmpdir(),
-      AUTONOM_IDB: paths.idb, AUTONOM_IDB_COMPANION_BIN: paths.companion,
+      AUTONOM_IDB_COMPANION_BIN: paths.companion,
       AUTONOM_SIMCTL: paths.xcrun, AUTONOM_IOSD_IDLE_MS: String(idleMs), DEVELOPER_DIR: developer,
       CUSTOM_SECRET: "synthetic-secret", [HOST_LOAD_FILE_ENV]: paths.load,
     },
@@ -1303,6 +1303,15 @@ test("an idb that refuses --companion-path is asked once more without it", async
   const log = readFileSync(daemonPaths(world.paths.base, UDID).log, "utf8");
   assert.match(log, /"event":"idb_connect_simulators_failed","code":2/);
   assert.match(log, /"event":"idb_connect","code":0,.*"simulators_only":false/);
+});
+
+test("a client pinned with AUTONOM_IDB keeps its own companion: plain idb connect", async (t) => {
+  const world = harness(t);
+  world.env.AUTONOM_IDB = world.paths.idb;
+  const status = await world.start();
+  assert.equal(status.status, "serving");
+  assert.deepEqual(world.idbCalls().map((c) => [c.argv[0], c.companionPath]), [["connect", null]]);
+  assert.match(readFileSync(daemonPaths(world.paths.base, UDID).log, "utf8"), /"event":"idb_connect","code":0,.*"simulators_only":false/);
 });
 
 test("idb-companion-simulators.sh adds its filter to an unfiltered listing only", (t) => {

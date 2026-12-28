@@ -6,8 +6,10 @@
 # `idb connect` has no option to leave physical devices out. This adds
 # `--only simulator` to a listing that names no filter and runs everything else as it
 # came. `exec` keeps the pid, so idb registers the companion itself, and the process
-# table shows it as if idb had started it directly.
-companion=$(command -v idb_companion) || {
+# table shows it as if idb had started it directly. The companion is the one idb itself
+# would take: its bundled one where that is installed, else the one on PATH.
+companion=/opt/facebook/idb/bin/idb_companion
+[ -x "$companion" ] || companion=$(command -v idb_companion) || {
   echo "idb_companion is not on PATH" >&2
   exit 127
 }

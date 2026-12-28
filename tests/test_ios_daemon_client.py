@@ -730,6 +730,52 @@ class LongLivedProcessTests(DaemonCase):
         self.assertEqual(len(self.daemon_requests("tree")), 2)
         self.assertEqual(len(self.idb_calls("ui", "describe-all")), 1)
 
+    def left_alone(self, **config: Any) -> None:
+        self.start_daemon(**config)
+        for _ in range(2):
+            self.assertEqual(self.tree()["transport"], "subprocess")
+        self.assertEqual(len(self.daemon_requests("tree")), 1)
+
+    def test_a_daemon_that_took_a_read_without_a_reply_is_left_alone(self) -> None:
+        self.left_alone(close_on=["tree"])
+
+    def test_a_daemon_that_was_slow_to_refuse_is_left_alone(self) -> None:
+        self.left_alone(delay_on={"tree": ios_daemon.QUICK_REFUSAL_S + 0.2},
+                        first_replies={"tree": {"ok": False, "error": {
+                            "code": "daemon_unreachable", "stage": "before_send",
+                            "message": "The companion is being restarted."}}})
+
+    def test_a_daemon_silent_after_an_input_is_left_alone(self) -> None:
+        self.addCleanup(ios_daemon.reset)
+        self.start_daemon()
+        target = Target(IOS, UDID, str(FAKE_SIMCTL))
+        silence = ios_daemon.Unavailable(ios_daemon.DAEMON_UNREACHABLE, "no reply",
+                                         stage=ios_daemon.AFTER_SEND)
+        for limit, serves in ((60.0, True), (0.0, False)):  # quick, then not
+            with mock.patch.object(ios_daemon, "request", side_effect=silence), \
+                    mock.patch.object(ios_daemon, "QUICK_REFUSAL_S", limit):
+                with self.assertRaises(errors.AutonomError):
+                    ios_idb.key(target, "41", idb_path=str(FAKE_IDB))
+            ios_idb.new_command()
+            self.assertIs(ios_daemon.may_serve(UDID), serves)
+        self.assertEqual(self.idb_calls("ui"), [], "never sent again")
+
+    def test_the_quiet_wait_returns_to_the_daemon_with_a_client_that_has_none(self) -> None:
+        for forget in (ios_daemon.reset, ios_idb.reset_quiet_support):
+            forget()
+            self.addCleanup(forget)
+        self.start_daemon(first_replies={"quiet": {"ok": False, "error": {
+            "code": "daemon_unreachable", "stage": "before_send",
+            "message": "The companion is being restarted."}}})
+        target = Target(IOS, UDID, str(FAKE_SIMCTL))
+        for _ in range(2):  # the second is not tried: the daemon is off for this command
+            with self.assertRaises(errors.AutonomError):
+                ios_idb.ui_quiet(target, 1000, 300, idb_path=str(FAKE_IDB))
+        self.assertEqual(len(self.idb_calls("ui", "quiet")), 1)
+        ios_idb.new_command()
+        self.assertTrue(ios_idb.ui_quiet(target, 1000, 300, idb_path=str(FAKE_IDB))["quiet"])
+        self.assertEqual(len(self.idb_calls("ui", "quiet")), 1)
+
     def test_steps_after_a_tap_that_found_nothing_read_their_own_screen(self) -> None:
         self.start_daemon()
         self.assertIn("session ", self.tool("session_start", udid=UDID))

@@ -9,22 +9,27 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
 
 ### Fixed
 
-- **A session on an iOS simulator starts about 10 s sooner.** `idb` was asked
-  for its devices twice, the second time by `idb connect`, and with no iPhone
-  attached each listing waited 5 s for one. Autonom now has it look for
-  simulators only. The same wait is gone from `doctor`, when a lost companion is
-  replaced, and from a single `idb` call that finds no companion running.
+- **A session on an iOS simulator and its first screen are ready about 10 s
+  sooner.** `idb` was asked for its devices twice, at the session's start and by
+  `idb connect` before the first screen, and with no iPhone attached each listing
+  waited 5 s for one. Autonom now has it look for simulators only. The same wait
+  is gone from `doctor`, when a lost companion is replaced, and from a single
+  `idb` call that finds no companion running. With `--idb` or `AUTONOM_IDB` only
+  the listing at the start and in `doctor` changes: such a client may have a
+  companion of its own.
 - **`ui do` and the MCP tool `steps` no longer answer with an older screen on
   iOS.** After a tap that found no node, the next command in the same
   `mcp serve` process could report the screen from before its last steps.
 - **`mcp serve` returns to the fast iOS route after one failed read.** It used
   to run a slower `idb` process per call until it was restarted. Now it asks the
   device daemon again at the next command, or after 60 s when the daemon had
-  stayed silent.
+  stayed silent or took over a second to refuse.
 - **Android returns to the on-device helper after a failed start.** One start
   that took over 5 s, on an emulator still booting for example, kept every call
   on the slower `uiautomator` until the device rebooted. The helper is now tried
-  again after a minute, then every 10 minutes.
+  again after a minute, then every 10 minutes, also by an open Mobile Canvas.
+  `ui wait --settled` no longer counts such a failed start against its
+  `--timeout-ms`, so a still screen is not reported as unsettled.
 
 ## [0.41.1] - 2026-12-28
 

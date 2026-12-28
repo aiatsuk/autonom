@@ -686,6 +686,11 @@ def settle(
                 dumped = ui_android.last_dump(target)
                 if dumped is not None:
                     began = max(began, now - max(0.0, dumped[1] - dumped[0]))
+                # what the helper took to fail (a start without an answer takes its
+                # whole start budget) is no time the screen had to settle: without
+                # it back, a short budget ends here and a still screen counts as
+                # not settled
+                deadline += min(began - started, ui_android.start_budget_s())
                 seed = (nodes, began, now)
                 break
             reads += 1

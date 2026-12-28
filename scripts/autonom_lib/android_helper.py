@@ -11,9 +11,10 @@ Device record
     (the host side of ``adb forward``), ``pid`` (the device process),
     ``build``, ``started_at``, ``last_request_at`` (epoch seconds of the last
     hello this host sent), and, for a device where the helper cannot run, an
-    ``unavailable`` entry (below). Every start and stop of one serial runs
-    under an exclusive ``flock`` on ``devices/<serial>.lock``. ``<state>`` is
-    the Autonom state base (``android_helper_build.state_base``).
+    ``unavailable`` entry (below) with ``start_failures`` (the boot id, how
+    many starts in a row failed and when the next is due). Every start and
+    stop of one serial runs under an exclusive ``flock`` on
+    ``devices/<serial>.lock``. ``<state>`` is the Autonom state base (``android_helper_build.state_base``).
 
 Use lock (`use`)
     A process talks to the helper of a device only while it holds the
@@ -1054,12 +1055,18 @@ def _remember(record: dict[str, Any], target: Any, code: str, reason: str, hint:
         if boot is None:
             entry["until"] = time.time() + NO_BOOT_ID_TTL_S
         if retry:
+            now = time.time()
             earlier = record.get("start_failures")
-            count = earlier.get("count") if isinstance(earlier, dict) \
-                and earlier.get("boot_id") == boot else None
-            failures = count + 1 if isinstance(count, int) else 1
-            record["start_failures"] = {"boot_id": boot, "count": failures}
-            entry["until"] = time.time() + START_RETRY_S[min(failures, len(START_RETRY_S)) - 1]
+            if not isinstance(earlier, dict) or earlier.get("boot_id") != boot \
+                    or not isinstance(earlier.get("count"), int):
+                earlier = {"count": 0}
+            failures, until = earlier["count"], earlier.get("until")
+            # a forced try inside the wait (HINT_NOT_STARTED offers one) keeps that wait
+            if not isinstance(until, (int, float)) or until <= now:
+                failures += 1
+                until = now + START_RETRY_S[min(failures, len(START_RETRY_S)) - 1]
+            record["start_failures"] = {"boot_id": boot, "count": failures, "until": until}
+            entry["until"] = until
     else:
         entry["until"] = time.time() + BUSY_TTL_S
     record["unavailable"] = entry
@@ -1082,8 +1089,11 @@ def _remembered_for_boot(record: dict[str, Any], target: Any) -> dict[str, Any] 
     if not isinstance(entry, dict) or not entry.get("boot_id"):
         return None
     until = entry.get("until")
-    if isinstance(until, (int, float)) and until <= time.time():
-        return None  # a failed start, long enough ago to try once more
+    if isinstance(until, (int, float)):
+        if until <= time.time():
+            return None  # a failed start, long enough ago to try once more
+    elif entry.get("code") in ("start_timeout", "uiautomation_failed"):
+        return None  # kept without a time by 0.41.1 and earlier
     return entry if _boot_id(target) == entry["boot_id"] else None
 
 

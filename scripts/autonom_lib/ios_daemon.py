@@ -21,7 +21,8 @@ daemon's files and protocol:
   `node_missing`, `daemon_start_failed`, `companion_too_old` or
   `daemon_unreachable`. A reason is remembered, so a daemon that cannot
   start is not started again per call: for UNAVAILABLE_TTL_S, or only for
-  the current command when the daemon refused quickly (`remember`).
+  the current command when the daemon refused within QUICK_REFUSAL_S
+  (`remember`).
   A process that serves many commands (`mcp serve`) thus returns to the
   daemon.
 
@@ -97,6 +98,9 @@ _REQUEST_IDS = itertools.count(1)
 UNAVAILABLE_TTL_S = 60.0
 # A start that failed may have taken all of START_TIMEOUT_S: tried again less often.
 START_FAILED_TTL_S = 600.0
+# A refusal this quick costs a command next to nothing: the next one asks again.
+# (While its companion is being replaced the daemon refuses after 6 s.)
+QUICK_REFUSAL_S = 1.0
 
 
 class _Remembered(NamedTuple):
@@ -145,6 +149,11 @@ def _remembered(key: tuple[str, str]) -> str | None:
         _UNAVAILABLE.pop(key, None)
         return None
     return held.reason
+
+
+def may_serve(udid: str) -> bool:
+    """Would the next request for ``udid`` be put to the daemon?"""
+    return not disabled() and _remembered((str(state_base()), udid)) is None
 
 
 def disabled() -> bool:
@@ -411,8 +420,9 @@ def ensure(udid: str, *, timeout_s: float = START_TIMEOUT_S) -> dict[str, Any]:
 
 def remember(udid: str, reason: str, *, this_command: bool = False) -> None:
     """Use no daemon for ``udid`` for UNAVAILABLE_TTL_S (START_FAILED_TTL_S
-    after a failed start), or, with ``this_command`` (it refused quickly, so asking again is cheap), at most
-    until the next command starts."""
+    after a failed start), or, with ``this_command`` (it refused within
+    QUICK_REFUSAL_S, so asking again is cheap), at most until the next
+    command starts."""
     ttl = START_FAILED_TTL_S if reason == DAEMON_START_FAILED else UNAVAILABLE_TTL_S
     _UNAVAILABLE[(str(state_base()), udid)] = _Remembered(
         reason, time.monotonic() + ttl, this_command)

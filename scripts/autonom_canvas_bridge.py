@@ -58,7 +58,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from autonom_lib import actions, control, errors, ios_idb, journal, session, ui  # noqa: E402
+from autonom_lib import actions, control, errors, ios_idb, journal, session, ui, ui_android  # noqa: E402
 from autonom_lib.platform import ANDROID, IOS, Target  # noqa: E402
 from autonom_lib.pretest import guard  # noqa: E402
 
@@ -587,6 +587,7 @@ def main() -> int:
     for line in request_stream():
         try:
             message = json.loads(line)
+            ui_android.new_request()
             result = dispatch(target, message)
             response = {"id": message.get("id"), "ok": True, "result": result}
         except errors.AutonomError as exc:

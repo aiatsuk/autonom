@@ -1652,6 +1652,19 @@ class SettleTests(BackendCase):
         self.assertGreaterEqual(payload["elapsed_ms"], 4000)
         self.assertLess(payload["dump_ms"], 4000, payload)
 
+    def test_a_start_that_fails_is_not_charged_to_the_settles_budget(self) -> None:
+        """The start takes longer than --timeout-ms: the poll still gets its
+        second snapshot, so a still screen is not called unsettled."""
+        self.helper.eof_on_hello = 10_000
+        with mock.patch.object(helper_mod, "START_BUDGET_S", 2.5):
+            code, payload = self.cli("ui", "wait", "--settled", "--timeout-ms", "2000",
+                                     "--quiet-ms", "0")
+        self.assertEqual(code, 0, payload)
+        self.assertEqual((payload["method"], payload["settled"], payload["snapshots"]),
+                         ("poll", True, 2))
+        self.assertGreaterEqual(payload["elapsed_ms"], 2500, "the real time is reported")
+        self.assertIn("did not answer hello", payload["quiet_fallback"]["error"])
+
     def test_a_long_budget_is_spent_over_reads_one_request_can_wait_for(self) -> None:
         code, payload = self.cli("ui", "wait", "--settled", "--timeout-ms", "90000")
         self.assertEqual(code, 0, payload)
@@ -1907,6 +1920,16 @@ class SharedSizeLookupTests(BackendCase):
         self.assert_helper_untouched()
         self.assertFalse(helper_mod.has_record(SERIAL))
         self.assertEqual(ui_android.provenance(SERIAL), {})
+
+    def test_an_open_canvas_returns_to_the_helper_after_a_failed_start(self) -> None:
+        """The bridge serves every action of a Canvas in one process."""
+        ui_android.fall_back(self.target, "no hello", None)
+        fell_back = ui_android._state(self.target)["fallen_back_at"]
+        for passed, serves in ((59, False), (60, True)):
+            with mock.patch.object(ui_android.time, "monotonic", lambda: fell_back + passed):
+                ui_android.new_request()
+            self.assertIs(ui_android.helper_serves_reads(self.target), serves)
+        self.assertNotIn("fallback_reason", ui_android._state(self.target))
 
     def test_a_running_helper_is_neither_asked_nor_waited_for(self) -> None:
         """An agent's call holds the use lock (a settle, a first-use build):

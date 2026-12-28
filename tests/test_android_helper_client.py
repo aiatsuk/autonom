@@ -593,11 +593,54 @@ class StartTests(HelperCase):
         with self.assertRaises(helper_mod.HelperUnavailable) as caught:
             helper_mod.ensure(self.target)
         self.assertIn("uiautomation_failed", caught.exception.reason)
-        self.assertEqual(self.record()["unavailable"]["code"], "uiautomation_failed")
+        entry = self.record()["unavailable"]
+        self.assertEqual(entry["code"], "uiautomation_failed")
+        self.assertAlmostEqual(entry["until"], time.time() + 60, delta=5)
         self.clear_calls()
         with self.assertRaises(helper_mod.HelperUnavailable):
             helper_mod.ensure(self.target)
         self.assertFalse(any(call[:1] == ["push"] for call in self.calls()))
+        # a minute later it is started again
+        clock = time.time() + 61
+        with mock.patch.object(helper_mod.time, "time", lambda: clock):
+            self.assertTrue(self.ensure().started)
+
+    def test_a_forced_try_inside_the_wait_does_not_make_it_longer(self) -> None:
+        self.helper.eof_on_hello = 10_000
+        clock = time.time()
+        with mock.patch.object(helper_mod.time, "time", lambda: clock):
+            with mock.patch.object(helper_mod, "START_BUDGET_S", 0.3):
+                for forced in (False, True):
+                    with self.assertRaises(helper_mod.HelperUnavailable) as caught:
+                        helper_mod.ensure(self.target, force=forced)
+                    self.assertFalse(caught.exception.reason.startswith("remembered: "))
+                    clock += 5
+            self.helper.eof_on_hello = 0
+            clock += 51  # 61 s after the first failure
+            self.assertTrue(self.ensure().started)
+
+    def kept_by_an_earlier_version(self, code: str) -> None:
+        """0.41.1 kept a failed start with the boot id and no time."""
+        helper_mod._save_record({"serial": SERIAL, "unavailable": {
+            "code": code, "reason": "no hello", "hint": None, "at": "2026-12-28T00:00:00Z",
+            "boot_id": "5f3c2a10-0000-4000-8000-000000000001"}}, None)
+
+    def test_a_start_timeout_kept_by_an_earlier_version_is_tried_again(self) -> None:
+        self.kept_by_an_earlier_version("start_timeout")
+        self.assertTrue(self.ensure().started)
+        self.assertNotIn("unavailable", self.record())
+
+    def test_a_uiautomation_failure_kept_by_an_earlier_version_is_tried_again(self) -> None:
+        self.kept_by_an_earlier_version("uiautomation_failed")
+        self.assertTrue(self.ensure().started)
+        self.assertNotIn("unavailable", self.record())
+
+    def test_an_api_too_low_kept_by_an_earlier_version_still_holds(self) -> None:
+        self.kept_by_an_earlier_version("api_too_low")
+        with self.assertRaises(helper_mod.HelperUnavailable) as caught:
+            helper_mod.ensure(self.target)
+        self.assertTrue(caught.exception.reason.startswith("remembered: "))
+        self.assertEqual(self.starts(), [])
 
     def test_a_device_below_api_26_is_remembered_and_gets_nothing(self) -> None:
         self.update_device(getprop={"ro.build.version.sdk": "25"})

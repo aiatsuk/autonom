@@ -424,6 +424,14 @@ def xcuitest_session(udid: str) -> bool:
         return True
 
 
+def _daemon_may_serve(udid: str, companion: str | None) -> bool:
+    """Would `run_idb` put the next daemon verb of ``udid`` to the device
+    daemon, whatever the idb client itself can do?"""
+    from . import ios_daemon
+
+    return not companion and ios_daemon.may_serve(udid) and not xcuitest_session(udid)
+
+
 def _via_daemon(args: Sequence[str], udid: str, timeout: float | None,
                 binary: bool, spent: dict[str, Any] | None = None,
                 ) -> subprocess.CompletedProcess | None:
@@ -466,7 +474,10 @@ def _via_daemon(args: Sequence[str], udid: str, timeout: float | None,
     try:
         reply = ios_daemon.request(str(registry["socket"]), request, timeout_s=budget)
     except ios_daemon.Unavailable as exc:
+        quick = time.monotonic() - sent_at < ios_daemon.QUICK_REFUSAL_S
         if exc.stage == ios_daemon.AFTER_SEND and is_input:
+            if not quick:  # silent for the whole budget: the next input would be too
+                ios_daemon.remember(udid, exc.reason)
             _note_transport(udid, args, TRANSPORT_DAEMON)
             raise _after_send_error(args, exc.message) from exc
         # nothing was written, or only a read was: the idb process, once
@@ -475,9 +486,11 @@ def _via_daemon(args: Sequence[str], udid: str, timeout: float | None,
             spent["message"] = exc.message
         # one that took the request and stayed silent cost the call its budget:
         # later commands leave it alone for a while too
-        ios_daemon.remember(udid, exc.reason, this_command=exc.stage == ios_daemon.BEFORE_SEND)
+        ios_daemon.remember(udid, exc.reason,
+                            this_command=quick and exc.stage == ios_daemon.BEFORE_SEND)
         _note_transport(udid, args, TRANSPORT_SUBPROCESS, reason=exc.reason)
         return None
+    quick = time.monotonic() - sent_at < ios_daemon.QUICK_REFUSAL_S
     error = reply.get("error") if isinstance(reply.get("error"), dict) else {}
     if reply.get("ok") is not True:
         code = str(error.get("code") or errors.BACKEND_FAILED)
@@ -508,9 +521,10 @@ def _via_daemon(args: Sequence[str], udid: str, timeout: float | None,
             raise _after_send_error(args, message)
         reason = (ios_daemon.COMPANION_TOO_OLD if code == ios_daemon.COMPANION_TOO_OLD
                   else ios_daemon.DAEMON_UNREACHABLE)
-        # it answered (its companion is being replaced, say): the next command asks again
+        # it refused at once: the next command asks again. A refusal that took long
+        # (its companion cannot be replaced, say) would cost each command that wait
         ios_daemon.remember(udid, reason,
-                            this_command=reason == ios_daemon.DAEMON_UNREACHABLE)
+                            this_command=quick and reason == ios_daemon.DAEMON_UNREACHABLE)
         _note_transport(udid, args, TRANSPORT_SUBPROCESS, reason=reason)
         return None
     if act:
@@ -1038,7 +1052,8 @@ def ui_quiet(target: Target, timeout_ms: int, quiet_ms: int, *,
     first; ``state`` is the last state idb reported (``busy``, ``settling``,
     ``quiet``) and ``signals`` the busy signals it named. Raises
     ``unsupported_on_platform`` when this idb or its companion has no such
-    command (remembered for the process), and the usual idb errors
+    command (remembered for the process, for calls the device daemon does
+    not serve), and the usual idb errors
     (``backend_failed``, ``idb_companion_unavailable``) for any other failure,
     including a call that outlives its timeout by more than QUIET_GRACE_S.
     A dead companion is pruned and the call retried once like any read
@@ -1053,7 +1068,7 @@ def ui_quiet(target: Target, timeout_ms: int, quiet_ms: int, *,
     idb = find_idb(idb_path)
     companion = target_companion(target)
     known = (idb, companion)
-    if known in _QUIET_UNSUPPORTED:
+    if known in _QUIET_UNSUPPORTED and not _daemon_may_serve(target.target_id, companion):
         raise _quiet_unsupported("it refused the command earlier in this process")
     window = str(max(int(quiet_ms), 0))
     # what the last call carried: idb's own timeout and the process timeout

@@ -388,11 +388,12 @@ screen take one round trip.
 
 **Device record and locks.** `<state>/android-helper/devices/<serial>.json`
 holds `serial`, `port`, `pid`, `build`, `started_at`, `last_request_at` and a
-remembered failure (`unavailable`, with the device's boot id), written under
-a per-serial lock. A process talks to the helper only while it holds the
-device's use lock (an exclusive `flock` on `<serial>.use.lock`, its pid in
-`<serial>.use.owner`) for the whole conversation. Another process holding it
-means busy: wait up to 20 s, then `helper_busy`, with nothing sent, stopped
+remembered failure (`unavailable`, with the device's boot id;
+`start_failures`: how many starts in a row failed in that boot and when the
+next is due), written under a per-serial lock. A process talks to the helper
+only while it holds the device's use lock (an exclusive `flock` on
+`<serial>.use.lock`, its pid in `<serial>.use.owner`) for the whole
+conversation. Another process holding it means busy: wait up to 20 s, then `helper_busy`, with nothing sent, stopped
 or dumped. No hello while this process holds it means stuck: the verified
 pid is stopped and the helper started once. The lock is per state directory;
 a second state directory forwarding to the same device's socket is noticed

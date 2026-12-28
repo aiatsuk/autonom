@@ -576,6 +576,9 @@ class DeadCompanionCliTests(CliBase):
                 self.assertEqual(code, 0, payload)
                 self.assertGreaterEqual(payload["count"], 3)
                 self.assertEqual(self.count("ui", "describe-all"), 2)
+                # without the filter this listing waits 5 s for an iPhone
+                self.assertIn(["list-targets", "--only", "simulator"],
+                              [argv[:3] for argv in self.argv_log("idb")])
                 self.assertEqual(self.count("list-targets"), 1)
                 self.assertEqual(json.loads(self.registry.read_text(encoding="utf-8")), [])
 
