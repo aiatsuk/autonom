@@ -412,6 +412,7 @@ class BackendRecoveryTests(unittest.TestCase):
             with self.assertRaises(errors.AutonomError) as caught:
                 ios_xctest._ensure(TARGET, Path(self.tmp.name))
         self.assertEqual(caught.exception.code, "ui_bridge_in_use")
+        self.assertIn("s_other", caught.exception.hint)  # all that a text reply shows of the ID
         build.assert_not_called()
 
 
@@ -846,6 +847,8 @@ class RunnerLifecycleTests(unittest.TestCase):
         self.assertEqual(reply["error_code"], errors.UI_BRIDGE_IN_USE)
         self.assertEqual((reply["runner_pid"], reply["runner_home"]), (4300, home))
         self.assertNotIn("Select its session ID", reply["hint"])
+        # Its home may be gone, and then nobody can stop it there.
+        self.assertIn("(process 4300) ends by itself after 5 minutes", reply["hint"])
         self.assertNotIn("session_id", reply)
 
     def test_a_runner_of_another_home_is_not_fought_over_the_simulator(self):
@@ -874,10 +877,16 @@ class RunnerLifecycleTests(unittest.TestCase):
             self._runner_line(linked),  # and the same home by another path
             self._runner_line("/other", other),
             self._runner_line("/other", simulator=TARGET.target_id + "-2"),
+            self._runner_line("/other", other, simulator=TARGET.target_id),  # not a line Autonom writes
+            # 0.41.0 and before kept a relative home as it was: whose it is cannot be told.
+            self._runner_line("relative home"),
             "grep " + self._runner_line("/other"),
             self._runner_line("/other").replace("/xcuitest/", "/tests/"),
             f"xcodebuild test -destination platform=iOS Simulator,id={TARGET.target_id}",
         ]
+        cased = self.tmp.name.swapcase()
+        if os.path.exists(cased):  # a disk that ignores letter case
+            harmless.append(self._runner_line(cased))
         with self._running(harmless, harmless) as (_, popen):
             with self.assertRaises(OSError):
                 ios_xctest.request(TARGET, "snapshot")

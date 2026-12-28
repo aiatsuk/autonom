@@ -14,14 +14,17 @@ semver as enforced by `scripts/validate_plugin.py` (the library version in
   little more than the app for up to 0.7 s. The device daemon then asked `axbridge`
   at once, whose answer has no usable screen frame, so the command started the
   XCUITest runner. The daemon now makes a nearly empty `ax` read again for up to 1 s
-  (0.4 s when it holds more than the app), also for an app that has just started. A
-  screen that stays so is waited for once, until the next input. Safari and other
-  web pages are read as before.
+  (0.4 s once it holds more than the app; longer when idb itself answers slowly), also
+  for an app that has just started. A screen that stays so, such as a map or a web form
+  inside an app, costs this wait once and not at every tap, until `ax` lists a full
+  screen again. Safari, and a screen whose `ax` read names a web view, are read as
+  before.
 - **iOS: two Autonom homes no longer fight over one simulator.** When a session of
   another `AUTONOM_HOME` had its XCUITest runner on the simulator, a second start
   ended the first runner and then failed too. The second is now refused before
   anything is built or started, with `ui_bridge_in_use`, `runner_pid` and
-  `runner_home`; the first keeps working.
+  `runner_home`; the first keeps working. A runner that nobody uses still ends by
+  itself after five minutes.
 - **`xcuitest_start_failed` says what happened.** The message and the new keys
   `runner_exited`, `exit_status` and `waited_s` tell a runner that exited from one
   that was not ready in time, and after how long.

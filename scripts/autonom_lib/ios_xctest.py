@@ -182,6 +182,13 @@ def _test_entry(configuration: dict) -> dict:
                               f"Delete the cached builds under {root() / 'builds'} and retry.")
 
 
+def _same_home(one: str, other: Path) -> bool:
+    try:
+        return os.path.samefile(one, other)  # also in other letter case
+    except OSError:  # one of them is gone
+        return os.path.realpath(one) == os.path.realpath(other)
+
+
 def _refuse_foreign_runner(target: Target) -> None:
     """Refuse to start beside a runner of another Autonom home.
 
@@ -190,21 +197,23 @@ def _refuse_foreign_runner(target: Target) -> None:
     The process list shows them all. A live `xcodebuild` counts on its own,
     also before its runner wrote `ready.json` and while it is ending: a start
     would break it then too. Files a dead one left in the simulator do not
-    count. Nothing is ever sent to the other runner.
+    count, nor does a home that is not an absolute path (0.41.0 and before):
+    it may be this one. Nothing is ever sent to the other runner.
     """
     own = state_dir(target, create=False)
     runner = re.compile(
         r"(?:/.*/)?xcodebuild test-without-building "
-        rf"-xctestrun (.+)/xcuitest/{own.name}/runner\.xctestrun "
+        rf"-xctestrun (/.+)/xcuitest/{own.name}/runner\.xctestrun "
         rf"-destination platform=iOS Simulator,id={re.escape(target.target_id)}(?: |$)")
     for pid, command in processes._running_processes():  # noqa: SLF001
         found = runner.match(command)
-        if found and os.path.realpath(found[1]) != os.path.realpath(own.parents[1]):
+        if found and not _same_home(found[1], own.parents[1]):
             raise errors.AutonomError(
                 errors.UI_BRIDGE_IN_USE,
                 f"The XCUITest runner of another Autonom home ({found[1]}) is using this simulator",
                 "Its session cannot be selected from this home. Stop it in its own home "
-                "(runner_home), or use --ui-backend idb or another simulator here.",
+                "(runner_home), or use --ui-backend idb or another simulator here. A runner that "
+                f"is not used (process {pid}) ends by itself after 5 minutes.",
                 runner_pid=pid, runner_home=found[1])
 
 

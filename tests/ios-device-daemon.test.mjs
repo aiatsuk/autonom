@@ -146,6 +146,8 @@ const SAFARI_AXBRIDGE = JSON.stringify([
 // screen has an unnamed kind of element, "Other", where the app belongs.
 const SHEET = JSON.parse(readFileSync(new URL("./fixtures/idb_axbridge_without_app_root.json", import.meta.url), "utf8"));
 const [APP_ROOT] = SHEET.ax;
+// An app that has just started.
+const NO_FRAME = JSON.stringify([element("Application", "Example App", { x: 0, y: 0, width: 0, height: 0 })]);
 
 // ---------------------------------------------------------------------------
 // Constants and pure rules
@@ -1688,52 +1690,69 @@ test("a native screen is read once with ax; a web page is read again with axbrid
 
 test("an ax tree that is nearly empty between two screens is read again, not replaced by the covered page", async (t) => {
   const alone = JSON.stringify(SHEET.ax);
-  const started = JSON.stringify([element("Application", "Example App", { x: 0, y: 0, width: 0, height: 0 })]);
   const few = JSON.stringify([...SHEET.ax, element("Button", "Close", { x: 340, y: 80, width: 44, height: 44 })]);
   const covered = JSON.stringify(SHEET.axbridge_interactable);
-  for (const [why, AX] of [["the app alone", [alone, alone, SETTINGS]], ["a few elements", [few, SETTINGS]], ["an app that just started", [started, started, SETTINGS]]]) {
+  // Eight pauses are AX_REFILL_PART_MS: the time for "a few elements" starts with the first of them.
+  const late = [...Array(8).fill(alone), few, SETTINGS];
+  for (const [why, AX] of [["the app alone", [alone, alone, SETTINGS]], ["a few elements", [few, SETTINGS]], ["an app that just started", [NO_FRAME, NO_FRAME, SETTINGS]], ["the app alone, then a few elements", late], ["a repeat that fails", [alone, { error: "The application did not respond." }, SETTINGS]]]) {
     const world = harness(t, { ax: { AX, AXBRIDGE: covered } });
-    const tree = await requestDaemon((await world.start()).socket, { id: "t", op: "tree" });
+    const tree = await requestDaemon((await world.start()).socket, { id: "t", op: "tree", filter: "interactable" });
     assert.deepEqual([tree.ax_backend, tree.json], ["ax", SETTINGS], why);
-    assert.deepEqual(world.reads().map((r) => r.backend), AX.map(() => "AX"), why);
+    assert.deepEqual(world.reads().map((r) => [r.backend, r.filter]), AX.map(() => ["AX", "INTERACTABLE"]), why);
   }
 });
 
-test("a screen ax never lists is waited for once, then read at once", async (t) => {
-  const alone = JSON.stringify(SHEET.ax);
-  const world = harness(t, { ax: { AX: alone, AXBRIDGE: JSON.stringify(SHEET.axbridge_interactable) } });
-  const client = await world.connect(await world.start());
-  const started = performance.now();
-  assert.equal((await client.request({ op: "tree" })).ax_backend, "axbridge");
-  assert.ok(performance.now() - started >= AX_REFILL_MS);
-  const before = world.reads().length;
-  assert.equal((await client.request({ op: "tree" })).ax_backend, "axbridge");
-  assert.deepEqual(world.reads().slice(before).map((r) => r.backend), ["AX", "AXBRIDGE"]);
+test("a screen ax never lists is waited for once, also when it is tapped or changes", async (t) => {
+  const page = JSON.stringify(SHEET.axbridge_interactable);
+  // A web form inside an app, as ax answered on iOS 27.3: nothing in it names the web view.
+  const form = [
+    APP_ROOT,
+    element("Heading", "Example App", { x: 149, y: 74, width: 104, height: 21 }),
+    element("StaticText", "Orders of today", { x: 16, y: 122, width: 119, height: 20 }),
+    element("Button", "Half", { x: 33, y: 803, width: 54, height: 38 }),
+    element("Button", "More", { x: 331, y: 803, width: 38, height: 38 }),
+  ];
+  const changing = Array.from({ length: 40 }, (_, i) => JSON.stringify([...form, ...Array(i).fill(form[3])]));
+  const blinking = Array.from({ length: 60 }, (_, i) => JSON.stringify(i % 2 ? form : SHEET.ax));
+  await Promise.all([["the app alone", JSON.stringify(SHEET.ax), AX_REFILL_MS], ["a web form in an app", JSON.stringify(form), AX_REFILL_PART_MS], ["other elements at every read", changing, AX_REFILL_PART_MS], ["no frame", NO_FRAME, AX_REFILL_MS], ["elements that come and go", blinking, AX_REFILL_PART_MS, 2]].map(async ([why, AX, wait, most = 1]) => {
+    const world = harness(t, { ax: { AX, AXBRIDGE: page } });
+    const client = await world.connect(await world.start());
+    const axReads = async (request) => {
+      const before = world.reads().length;
+      await client.request(request);
+      return world.reads().slice(before).filter((r) => r.backend === "AX").length;
+    };
+    const started = performance.now();
+    const reads = await axReads({ op: "tree" });
+    assert.ok(performance.now() - started >= wait, why);
+    assert.ok(reads > 1 && reads <= wait / AX_REFILL_POLL_MS + 2, `${why}: ${reads} reads, with a pause between them`);
+    assert.ok(await axReads({ op: "tree" }) <= most, why);
+    await client.request({ op: "tap", x: 50, y: 400 });
+    assert.ok(await axReads({ op: "tree" }) <= most, `${why}, after a tap`);
+    assert.ok(await axReads({ op: "act", input: { op: "tap", x: 50, y: 400 }, timeout_ms: 3000 }) <= most, `${why}, an observed tap`);
+  }));
 });
 
-test("a screen ax never lists is waited for again after a full read, another app or an input", async (t) => {
+test("a nearly empty ax tree is waited for again after a full read, in another app and when it holds less", async (t) => {
   const alone = JSON.stringify(SHEET.ax);
+  const few = JSON.stringify([APP_ROOT, element("Button", "Close", { x: 340, y: 80, width: 44, height: 44 })]);
   const page = JSON.stringify(SHEET.axbridge_interactable);
-  const world = harness(t, { ax: { AX: alone, AXBRIDGE: page } });
+  const world = harness(t, { ax: { AX: few, AXBRIDGE: page } });
   const client = await world.connect(await world.start());
-  const axReads = async () => {
+  const axReads = async (AX) => {
+    world.setTree({ AX, AXBRIDGE: page });
     const before = world.reads().length;
     await client.request({ op: "tree" });
     return world.reads().slice(before).filter((r) => r.backend === "AX").length;
   };
-  assert.ok(await axReads() > 1);
-  assert.equal(await axReads(), 1, "remembered");
-  await client.request({ op: "tap", x: 50, y: 400 });
-  assert.ok(await axReads() > 1, "a tap may have opened a sheet");
-  assert.equal(await axReads(), 1);
-  await client.request({ op: "act", input: { op: "tap", x: 50, y: 400 }, read: false });
-  assert.ok(await axReads() > 1, "so may an observed one");
-  world.setTree({ AX: SETTINGS, AXBRIDGE: page });
-  assert.equal(await axReads(), 1);
-  world.setTree({ AX: alone, AXBRIDGE: page });
-  assert.ok(await axReads() > 1, "ax had listed the screen again");
-  world.setTree({ AX: JSON.stringify([{ ...APP_ROOT, pid: 99 }]), AXBRIDGE: page });
-  assert.ok(await axReads() > 1, "another app");
+  assert.ok(await axReads(few) > 1);
+  assert.equal(await axReads(few), 1, "remembered");
+  assert.ok(await axReads(alone) > 1, "a sheet opens over the screen with a few elements");
+  assert.equal(await axReads(alone), 1);
+  assert.equal(await axReads(few), 1);
+  assert.equal(await axReads(SETTINGS), 1);
+  assert.ok(await axReads(alone) > 1, "ax had listed a screen again");
+  assert.ok(await axReads(JSON.stringify([{ ...APP_ROOT, pid: 99 }])) > 1, "another app");
 });
 
 test("how long a sparse ax tree is waited for: less when it lists more than the app, not at all when ax is asked for", async (t) => {
@@ -1748,31 +1767,26 @@ test("how long a sparse ax tree is waited for: less when it lists more than the 
   assert.ok(took >= AX_REFILL_PART_MS && took < AX_REFILL_MS, `${Math.round(took)} ms`);
 });
 
-test("an app without a frame is still starting: every read of it waits", async (t) => {
-  const started = JSON.stringify([element("Application", "Example App", { x: 0, y: 0, width: 0, height: 0 })]);
-  const world = harness(t, { ax: { AX: started, AXBRIDGE: "[]" } });
-  const client = await world.connect(await world.start());
-  for (let i = 0; i < 2; i += 1) {
-    const since = performance.now();
-    assert.equal((await client.request({ op: "tree" })).json, started);
-    assert.ok(performance.now() - since >= AX_REFILL_MS);
-  }
-});
-
-test("a repeated ax read that fails or hangs leaves the read before it, as if it was not made", async (t) => {
+test("repeated ax reads that fail or hang leave the read before them, as if they were not made", async (t) => {
   const alone = JSON.stringify(SHEET.ax);
   const page = JSON.stringify(SHEET.axbridge_interactable);
-  for (const [why, repeat] of [["fails", { error: "The application did not respond to an accessibility request." }], ["hangs", null]]) {
-    const world = harness(t, { ax: { AX: [alone, repeat], AXBRIDGE: page } });
-    const tree = await requestDaemon((await world.start()).socket, { id: "t", op: "tree" });
+  const unlit = { error: "Cannot read the accessibility of a display that is not lit yet" };
+  await Promise.all([["fail", [{ error: "The application did not respond to an accessibility request." }]], ["hang", [null]], ["hang once the display is lit", [unlit, null]]].map(async ([why, repeats]) => {
+    const world = harness(t, { ax: { AX: [alone, ...repeats], AXBRIDGE: page } });
+    const client = await world.connect(await world.start());
+    const started = performance.now();
+    const tree = await client.request({ op: "tree" });
+    const took = performance.now() - started;
     assert.deepEqual([tree.ax_backend, tree.ax_reason, tree.json], ["axbridge", "low_coverage", page], why);
-    assert.deepEqual(world.reads().map((r) => r.backend), ["AX", "AX", "AXBRIDGE"], why);
-  }
+    assert.ok(took < AX_REFILL_MS + AX_REFILL_READ_MS + 1500, `${why}: ${Math.round(took)} ms`);
+    if (repeats.includes(null)) assert.deepEqual(world.reads().map((r) => r.backend), ["AX", ...repeats.map(() => "AX"), "AXBRIDGE"], why);
+  }));
 });
 
 test("a web page and an empty list are not waited for", async (t) => {
   const page = JSON.stringify([...JSON.parse(SETTINGS).slice(0, 2), element("WebView", null, { x: 0, y: 100, width: 402, height: 300 })]);
-  for (const [why, AX, backends] of [["Safari", SAFARI_AX, ["AX", "AXBRIDGE"]], ["a web view", page, ["AX", "AXBRIDGE"]], ["an empty list", "[]", ["AX"]]]) {
+  const starting = JSON.stringify([element("Application", "Safari", { x: 0, y: 0, width: 0, height: 0 })]);
+  for (const [why, AX, backends] of [["Safari", SAFARI_AX, ["AX", "AXBRIDGE"]], ["Safari without a frame", starting, ["AX", "AXBRIDGE"]], ["a web view", page, ["AX", "AXBRIDGE"]], ["an empty list", "[]", ["AX"]]]) {
     const world = harness(t, { ax: { AX, AXBRIDGE: SAFARI_AXBRIDGE } });
     await requestDaemon((await world.start()).socket, { id: "t", op: "tree" });
     assert.deepEqual(world.reads().map((r) => r.backend), backends, why);

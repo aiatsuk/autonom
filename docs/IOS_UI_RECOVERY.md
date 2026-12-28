@@ -14,10 +14,15 @@ more after 0.3 s before the runner takes over; an idb error is not.
 
 A nearly empty read is not always a reason to change. While a sheet opens, closes or
 changes page, and right after an app started, `ax` lists little more than the app for up
-to 0.7 s. The device daemon therefore makes such a read again for up to 1 s (0.4 s when
-it holds more than the app) before it asks `axbridge`. A screen that stays so is waited
-for once, until the next input or a fuller `ax` read. An app that takes longer to start
-can still go to the runner.
+to 0.7 s. The device daemon therefore makes such a read again for up to 1 s (0.4 s once
+it holds more than the app) before it asks `axbridge`. The wait is longer only when idb
+itself answers slowly: a repeat may take 2 s.
+
+Some screens stay so: a map, a game, a web form inside an app. The daemon remembers what
+was left after a whole wait (no frame, the app alone, or a few elements) and does not wait
+for that again in this app, also not after a tap, until an `ax` read covers enough of a
+screen. So a sheet that opens over a screen where `ax` lists the app alone can still go to
+the runner, and so can an app that takes longer than a second to start.
 
 XCUITest then serves the session until idb answers again. The first read of a
 command asks idb when a probe is due: 5 s after the fallback, then after twice as
@@ -124,10 +129,13 @@ One Simulator takes one runner, also across Autonom homes: a second one would en
 the first and then fail itself. So before a runner is built, and again right before
 it starts, the process list is searched for a live runner of another home on the
 same Simulator. If there is one, the request is refused with `ui_bridge_in_use`,
-`runner_pid` and `runner_home`. Files that a dead runner left do not count, and the
-other runner is never signalled. A start that fails for another reason answers
-`xcuitest_start_failed` with `runner_exited`, `exit_status` and `waited_s`. What the
-runner printed is never part of the error: it can hold typed text.
+`runner_pid` and `runner_home`. Files that a dead runner left do not count, nor does a
+runner that version 0.41.0 or older started from a relative `AUTONOM_HOME`. The other
+runner is never signalled. If its home is gone, nothing can stop it from there: it ends
+by itself after five idle minutes, and `runner_pid` names its process. A start that
+fails for another reason answers `xcuitest_start_failed` with `runner_exited`,
+`exit_status` and `waited_s`. What the runner printed is never part of the error: it can
+hold typed text.
 
 Before its first teardown step, `session stop` writes the stopping mark on the
 session record: `stopping_at` (when the first active stop began) and

@@ -332,12 +332,13 @@ export const NO_TRANSLATION_MESSAGE = /no translation object/i;
  * How long an `ax` read that covers too little is made again before `axbridge` is asked.
  * While a sheet opens, closes or changes page, `ax` answers the app alone for up to 0.7 s,
  * or a few elements for up to 0.15 s (measured on iOS 27.3), and is then complete. For up
- * to 0.75 s after its start an app is alone too, without a frame.
+ * to 0.75 s after its start an app is alone too, without a frame. AX_REFILL_PART_MS counts
+ * from the first read that holds more than the app.
  */
 export const AX_REFILL_MS = 1000;
 export const AX_REFILL_PART_MS = 400;
 export const AX_REFILL_POLL_MS = 50;
-/** One such repeat; past it the read before it stands. */
+/** One such repeat; a longer one is given up. */
 export const AX_REFILL_READ_MS = 2000;
 /** Wait for a client's start lock, and for a starting daemon's registry. */
 export const LOCK_TIMEOUT_MS = 20_000;
@@ -635,6 +636,17 @@ export function chooseReadBackend(elements) {
   if (webView) return { axbridge: true, reason: "web_view", coverage };
   if (coverage !== null && coverage < COVERAGE_THRESHOLD) return { axbridge: true, reason: "low_coverage", coverage };
   return { axbridge: false, reason: null, coverage };
+}
+
+/**
+ * The app and how little of it an `ax` read holds (no frame, the app alone, a few elements),
+ * or null for a read that is not waited for: one that covers enough, an empty list, or web
+ * content that the read itself names.
+ */
+function sparseAx({ elements, reason }) {
+  const noFrame = reason === null && Array.isArray(elements) && elements.length > 0 && !elements.some(frameOf);
+  if (!noFrame && reason !== "low_coverage") return null;
+  return `${elements[0]?.pid} ${noFrame ? "no frame" : elements.length > 1 ? "few" : "alone"}`;
 }
 
 function finiteNumber(value, name, { min = 0 } = {}) {
@@ -1302,8 +1314,8 @@ export class IosDeviceDaemon {
   #targetTimer = null;
   #targetPolling = false;
   #targetPolls = 0;
-  /** The screen whose `ax` read stayed below COVERAGE_THRESHOLD (#refilledAx), until the next input, or null. */
-  #sparse = null;
+  /** What `ax` still answered after a whole wait (sparseAx), until a read covers enough. */
+  #sparse = new Set();
   #targetReadAt = -Infinity;
   /** The last number given to a `describe`, in the order they were sent. */
   #describesSent = 0;
@@ -2711,34 +2723,33 @@ export class IosDeviceDaemon {
   }
 
   /**
-   * `#readAx`, made again while it covers too little or its app has no frame (AX_REFILL_MS,
-   * or AX_REFILL_PART_MS when it holds more than the app): between two screens, and right
-   * after an app started, `ax` is nearly empty for a moment. A screen that stays so is
-   * remembered by its app and the kinds of its elements and not waited for again, until a
-   * read covers enough or an input is sent, which may open a sheet over it. A read without
-   * a frame is of an app that still starts, and is not remembered. When a repeat fails or
-   * takes longer than AX_REFILL_READ_MS, the read before it stands.
+   * `#readAx`, made again while it is nearly empty (sparseAx) for up to AX_REFILL_MS, or
+   * AX_REFILL_PART_MS when it holds a few elements: between two screens, and right after an
+   * app started, `ax` is so for a moment. A map, a game or a web form in an app stays so, also
+   * when it is tapped. What is left after a whole wait is therefore remembered and not waited
+   * for until `ax` has covered a screen again. A repeat that fails or takes longer than
+   * AX_REFILL_READ_MS leaves the read before it.
    */
   async #refilledAx(filter, counter) {
     const since = performance.now();
     let read = await this.#readAx(filter, counter);
+    let fewSince = null;
     for (;;) {
-      const starting = Array.isArray(read.elements) && read.elements.length > 0 && !read.elements.some(frameOf);
-      if (!starting && read.reason !== "low_coverage") {
-        this.#sparse = null;
-        return read;
-      }
-      const screen = JSON.stringify([read.elements[0]?.pid, ...read.elements.map((element) => element?.type)]);
-      if (screen === this.#sparse) return read;
-      if (performance.now() - since >= (read.elements.length > 1 ? AX_REFILL_PART_MS : AX_REFILL_MS)) {
-        if (!starting) this.#sparse = screen;
+      const sparse = sparseAx(read);
+      if (!sparse) this.#sparse.clear();
+      if (!sparse || this.#sparse.has(sparse)) return read;
+      const now = performance.now();
+      const few = read.elements.length > 1;
+      if (few) fewSince ??= now;
+      if (now - since >= AX_REFILL_MS || (few && now - fewSince >= AX_REFILL_PART_MS)) {
+        this.#sparse.add(sparse);
         return read;
       }
       await sleep(AX_REFILL_POLL_MS);
       try {
         read = await this.#readAx(filter, counter, AX_REFILL_READ_MS);
       } catch {
-        return read;
+        // The next one may succeed.
       }
     }
   }
@@ -2938,7 +2949,6 @@ export class IosDeviceDaemon {
    * later) and fails with input_unconfirmed, stage after_send.
    */
   async #sendInput(input, track) {
-    this.#sparse = null;
     const deadline = track.deadline ?? performance.now() + hidWaitLimit(this.#env) + inputDurationMs(input);
     if ((input.op === "tap" || input.op === "swipe") && this.#quietStuck()) await this.#checkStuckBeforeTouch(input, deadline);
     // A companion being replaced is waited for within the deadline only (it holds the
