@@ -18,6 +18,7 @@ autonom doctor                # are the JDK and Android SDK it is built from fou
 | `javac not found`, no SDK, a failed build | Install a JDK (11 or newer) and the Android SDK build-tools, or set `JAVA_HOME` / `ANDROID_HOME`. The helper builds itself on the next call. |
 | Another UiAutomation user holds the device (`uiautomation_busy`) | One tool at a time can hold UiAutomation. Appium, uiautomator2 or an instrumentation test is running on this device: stop it if it is yours, or ask its owner. Autonom tries the helper again after 60 s. |
 | The helper did not answer, or could not read this screen | `autonom ui helper stop`, then repeat the command: a fresh helper starts. |
+| The helper did not start on this device | It was still booting or under load. Autonom tries again after a minute, then every 10 minutes; `--ui-backend helper` on one command tries now. |
 | The helper cannot run on this device | Old or unusual image. Work on the slow path, or use another emulator. |
 
 Never stop another person's Appium or test run to get the fast path back: say

@@ -605,7 +605,8 @@ def settle(
     settled (``snapshots`` counts them); a quiet window above it is polled.
     When the read fell back to uiautomator, the tree is polled as below
     within what is left of the budget (``quiet_fallback``), starting from
-    the uiautomator read the fallback already made. uiautomator, the
+    the uiautomator read the fallback already made; the time of a helper
+    that did not start or answer is not counted against the budget. uiautomator, the
     XCUITest route and a zero budget always poll. The quiet signal (and the
     helper's) is used when the caller reads through the default ``snapshot``
     (``ui wait --settled``, observe); a caller with its own `snapshot_fn`
@@ -684,8 +685,14 @@ def settle(
                 # the helper attempt and the stop before it are no forecast
                 # of the next dump
                 dumped = ui_android.last_dump(target)
+                asked = began
                 if dumped is not None:
                     began = max(began, now - max(0.0, dumped[1] - dumped[0]))
+                # the time of a helper that did not start or answer, its stop
+                # included, is not the screen's: without it back, a short budget
+                # ends here and a still screen counts as not settled
+                if not ui_android.helper_answered(target):
+                    deadline += began - asked
                 seed = (nodes, began, now)
                 break
             reads += 1

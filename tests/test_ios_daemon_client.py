@@ -681,6 +681,158 @@ class InputBudgetTests(DaemonCase):
 # --- observed actions are one act ----------------------------------------------------------
 
 
+class LongLivedProcessTests(DaemonCase):
+    """`mcp serve` runs many commands in one process: what one of them armed
+    or could not reach is not the next one's."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.server: subprocess.Popen[str] | None = None
+        self.sent = 0
+
+    def rpc(self, method: str, **params: Any) -> dict[str, Any]:
+        if self.server is None:
+            self.server = subprocess.Popen(
+                [sys.executable, str(CLI), "--simctl", str(FAKE_SIMCTL), "--idb", str(FAKE_IDB),
+                 "mcp", "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, text=True, cwd=str(self.root),
+                env={**self.env, "AUTONOM_SIMCTL": str(FAKE_SIMCTL), "AUTONOM_IDB": str(FAKE_IDB)})
+
+            def stop() -> None:
+                self.server.stdin.close()
+                self.server.wait(timeout=20)
+                self.server.stdout.close()
+
+            self.addCleanup(stop)
+            self.rpc("initialize", protocolVersion="2025-06-18", capabilities={},
+                     clientInfo={"name": "test", "version": "0"})
+        self.sent += 1
+        self.server.stdin.write(json.dumps(
+            {"jsonrpc": "2.0", "id": self.sent, "method": method, "params": params}) + "\n")
+        self.server.stdin.flush()
+        return json.loads(self.server.stdout.readline())
+
+    def tool(self, name: str, **arguments: Any) -> str:
+        result = self.rpc("tools/call", name=name, arguments=arguments)["result"]
+        return "".join(item.get("text", "") for item in result["content"])
+
+    def tree(self) -> dict[str, Any]:
+        return json.loads(self.tool("autonom", args=["--udid", UDID, "ui", "tree"]))
+
+    def test_the_daemon_is_asked_again_by_the_next_command(self) -> None:
+        self.start_daemon(first_replies={"tree": {"ok": False, "error": {
+            "code": "daemon_unreachable", "stage": "before_send",
+            "message": "The companion is being restarted."}}})
+        first, second = self.tree(), self.tree()
+        self.assertEqual((first["transport"], first["transport_reason"]),
+                         ("subprocess", "daemon_unreachable"))
+        self.assertEqual(second["transport"], "daemon", second)
+        self.assertEqual(len(self.daemon_requests("tree")), 2)
+        self.assertEqual(len(self.idb_calls("ui", "describe-all")), 1)
+
+    def left_alone(self, **config: Any) -> None:
+        self.start_daemon(**config)
+        for _ in range(2):
+            self.assertEqual(self.tree()["transport"], "subprocess")
+        self.assertEqual(len(self.daemon_requests("tree")), 1)
+
+    def test_a_daemon_that_took_a_read_without_a_reply_is_left_alone(self) -> None:
+        self.left_alone(close_on=["tree"])
+
+    def test_a_daemon_that_was_slow_to_refuse_is_left_alone(self) -> None:
+        self.left_alone(delay_on={"tree": ios_daemon.QUICK_REFUSAL_S + 0.2},
+                        first_replies={"tree": {"ok": False, "error": {
+                            "code": "daemon_unreachable", "stage": "before_send",
+                            "message": "The companion is being restarted."}}})
+
+    def after_a_lost_key(self, timeout_s: float, **config: Any) -> str | None:
+        """Why the command after a key without a reply leaves the daemon alone."""
+        self.addCleanup(ios_daemon.reset)
+        ios_daemon.reset()
+        self.start_daemon(**config)
+        request = ios_daemon.request
+
+        def limited(path: str, payload: dict[str, Any], **_: Any) -> dict[str, Any]:
+            return request(path, payload, timeout_s=timeout_s)
+
+        with mock.patch.object(ios_daemon, "request", limited), \
+                self.assertRaises(errors.AutonomError):
+            ios_idb.key(Target(IOS, UDID, str(FAKE_SIMCTL)), "41", idb_path=str(FAKE_IDB))
+        ios_idb.new_command()
+        self.assertEqual(len(self.daemon_requests("key")), 1)
+        self.assertEqual(self.idb_calls("ui"), [], "never sent again")
+        return ios_daemon._remembered((str(ios_daemon.state_base()), UDID))
+
+    def test_a_daemon_silent_after_an_input_is_left_alone(self) -> None:
+        self.assertEqual(self.after_a_lost_key(0.5, delay_on={"key": 3.0}),
+                         ios_daemon.DAEMON_UNREACHABLE)
+
+    def test_a_daemon_that_ended_during_an_input_is_asked_again(self) -> None:
+        # it closed the connection: the next command finds or starts a new one
+        self.assertIsNone(self.after_a_lost_key(
+            30.0, delay_on={"key": ios_daemon.QUICK_REFUSAL_S + 0.2}, close_on=["key"]))
+
+    def test_the_quiet_wait_returns_to_the_daemon_with_a_client_that_has_none(self) -> None:
+        for forget in (ios_daemon.reset, ios_idb.reset_quiet_support):
+            forget()
+            self.addCleanup(forget)
+        self.start_daemon(first_replies={"quiet": {"ok": False, "error": {
+            "code": "daemon_unreachable", "stage": "before_send",
+            "message": "The companion is being restarted."}}})
+        target = Target(IOS, UDID, str(FAKE_SIMCTL))
+        for _ in range(2):  # the second is not tried: the daemon is off for this command
+            with self.assertRaises(errors.AutonomError):
+                ios_idb.ui_quiet(target, 1000, 300, idb_path=str(FAKE_IDB))
+        self.assertEqual(len(self.idb_calls("ui", "quiet")), 1)
+        ios_idb.new_command()
+        self.assertTrue(ios_idb.ui_quiet(target, 1000, 300, idb_path=str(FAKE_IDB))["quiet"])
+        self.assertEqual(len(self.idb_calls("ui", "quiet")), 1)
+
+    def test_a_client_without_quiet_is_not_asked_again_when_no_daemon_can_serve(self) -> None:
+        for forget in (ios_daemon.reset, ios_idb.reset_quiet_support):
+            forget()
+            self.addCleanup(forget)
+        target = Target(IOS, UDID, str(FAKE_SIMCTL))
+        with mock.patch.dict(os.environ, {"AUTONOM_NODE": str(self.root / "no-node")}):
+            for _ in range(2):
+                with self.assertRaises(errors.AutonomError):
+                    ios_idb.ui_quiet(target, 1000, 300, idb_path=str(FAKE_IDB))
+                ios_daemon.reset()  # as after UNAVAILABLE_TTL_S
+        self.assertEqual(len(self.idb_calls("ui", "quiet")), 1)
+
+    def test_steps_after_a_tap_that_found_nothing_read_their_own_screen(self) -> None:
+        self.start_daemon()
+        self.assertIn("session ", self.tool("session_start", udid=UDID))
+        self.assertIn("no_matching_node", self.tool("tap", text="No such row"))
+        reply = self.tool("steps", steps=[{"tapOn": {"visibleText": "General"}}])
+        self.assertIn("ui do passed", reply)
+        # An `act` here would be the one the failed tap armed: its screen is
+        # the one right after the first step, handed on as the final one.
+        self.assertEqual(self.daemon_requests("act"), [])
+        self.assertEqual(len(self.daemon_requests("tap")), 1)
+
+    def test_a_silent_daemon_is_left_alone_for_a_minute(self) -> None:
+        self.addCleanup(ios_daemon.reset)
+        key = (str(ios_daemon.state_base()), UDID)
+        clock = 1000.0
+        with mock.patch.object(ios_daemon.time, "monotonic", lambda: clock):
+            ios_daemon.remember(UDID, ios_daemon.DAEMON_UNREACHABLE)
+            ios_daemon.new_command()
+            clock += 59
+            self.assertEqual(ios_daemon._remembered(key), ios_daemon.DAEMON_UNREACHABLE)
+            clock += 1
+            self.assertIsNone(ios_daemon._remembered(key))
+            ios_daemon.remember(UDID, ios_daemon.DAEMON_START_FAILED)
+            clock += 599
+            self.assertEqual(ios_daemon._remembered(key), ios_daemon.DAEMON_START_FAILED)
+            clock += 1
+            self.assertIsNone(ios_daemon._remembered(key))
+            ios_daemon.remember(UDID, ios_daemon.DAEMON_UNREACHABLE, this_command=True)
+            self.assertEqual(ios_daemon._remembered(key), ios_daemon.DAEMON_UNREACHABLE)
+            ios_daemon.new_command()
+            self.assertIsNone(ios_daemon._remembered(key))
+
+
 class ObservedActTests(DaemonCase):
     def test_observed_tap_is_one_act(self) -> None:
         self.start_daemon()

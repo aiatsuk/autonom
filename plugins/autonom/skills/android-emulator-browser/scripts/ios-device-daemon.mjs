@@ -18,7 +18,10 @@
  *   idb's own files: an `idb_companion` whose arguments are `--udid <UDID>` and
  *   `--grpc-domain-sock <dir>/<UDID>_companion.sock`, the way `idb connect` starts one
  *   (see liveIdbCompanion). Otherwise the daemon runs `idb connect <UDID>` under the
- *   companion environment allowlist, so every `idb` process reuses the same companion,
+ *   companion environment allowlist (with idb-companion-simulators.sh as its
+ *   `--companion-path`, so idb's target listing does not wait 5 s for a physical
+ *   iPhone; plain when that fails, or for a client pinned with AUTONOM_IDB), so every
+ *   `idb` process reuses the same companion,
  *   finds the companion it started the same way, and marks it owned only when the scan
  *   before `idb connect` worked and did not list it (after a failed `ps`, the companion
  *   idb connect may have reused is used, not owned; a companion that serves only TCP,
@@ -108,8 +111,8 @@
 import { execFile as nodeExecFile, spawn as nodeSpawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  appendFileSync, chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync,
-  renameSync, rmSync, statSync, truncateSync, unlinkSync, writeFileSync, writeSync,
+  accessSync, appendFileSync, chmodSync, closeSync, constants as fsConstants, existsSync, lstatSync, mkdirSync,
+  openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, truncateSync, unlinkSync, writeFileSync, writeSync,
 } from "node:fs";
 import { connect as netConnect, createServer as netCreateServer } from "node:net";
 import { cpus, homedir, loadavg, tmpdir } from "node:os";
@@ -344,6 +347,10 @@ export const AX_REFILL_READ_MS = 2000;
 export const LOCK_TIMEOUT_MS = 20_000;
 export const START_TIMEOUT_MS = 40_000;
 const IDB_CONNECT_TIMEOUT_MS = 30_000;
+/** A simulators-only `idb connect` that failed within this is tried once more without the wrapper. */
+const IDB_CONNECT_RETRY_MS = 5000;
+/** idb_companion without the 5 s wait for physical devices (see the script). */
+const SIMULATOR_COMPANION = join(dirname(DAEMON_SCRIPT), "idb-companion-simulators.sh");
 const IDB_DISCONNECT_TIMEOUT_MS = 10_000;
 const TOOL_TIMEOUT_MS = 5000;
 const LOG_MAX_BYTES = 1024 * 1024;
@@ -827,6 +834,15 @@ function which(name, env = process.env) {
     }
   }
   return null;
+}
+
+function isExecutable(path) {
+  try {
+    accessSync(path, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function run(file, args, { env, timeoutMs = TOOL_TIMEOUT_MS } = {}) {
@@ -1570,6 +1586,31 @@ export class IosDeviceDaemon {
     };
   }
 
+  /**
+   * `idb connect <UDID>`. idb lists every target before it starts a companion, and with no
+   * iPhone attached that listing waits 5 s, on each start and each companion replacement.
+   * SIMULATOR_COMPANION makes the listing simulators only; all else stays idb's own (its
+   * registry, lock and log). Without idb_companion on PATH or without the script, and for
+   * a client pinned with AUTONOM_IDB (it may name a companion of its own), idb runs plain;
+   * so it does once more when the first try failed quickly (an idb that does not take the
+   * option, say). Resolves to `{ code, simulatorsOnly, companion }`,
+   * `companion` being the scan after the last call.
+   */
+  async #idbConnect() {
+    const connect = (options) => run(this.#tools.idb, [...options, "connect", this.udid],
+      { env: companionEnvironment(this.#env), timeoutMs: IDB_CONNECT_TIMEOUT_MS });
+    if (!this.#env.AUTONOM_IDB && which("idb_companion", this.#env) && isExecutable(SIMULATOR_COMPANION)) {
+      const t0 = performance.now();
+      const { code } = await connect(["--companion-path", SIMULATOR_COMPANION]);
+      const companion = await this.#findCompanion();
+      const quick = performance.now() - t0 < IDB_CONNECT_RETRY_MS;
+      if (code === 0 || companion.entry || !quick || this.#stopping) return { code, simulatorsOnly: true, companion };
+      this.log("idb_connect_simulators_failed", { code });
+    }
+    const { code } = await connect([]);
+    return { code, simulatorsOnly: false, companion: await this.#findCompanion() };
+  }
+
   /** A companion this UDID's previous daemon (or this one, before a restart) started. */
   #ownsAlready(pid) {
     return Boolean(this.#inherited && this.#inherited.pid === pid) || Boolean(this.#companion?.owned && this.#companion.pid === pid);
@@ -1594,10 +1635,10 @@ export class IosDeviceDaemon {
     } else {
       if (!this.#tools.idb) throw new DaemonError(CODE.DAEMON_START_FAILED, "The idb client was not found (AUTONOM_IDB or PATH).", { reason: "idb_missing" });
       const t0 = performance.now();
-      const result = await run(this.#tools.idb, ["connect", this.udid], { env: companionEnvironment(this.#env), timeoutMs: IDB_CONNECT_TIMEOUT_MS });
-      const after = await this.#findCompanion();
+      const result = await this.#idbConnect();
+      const after = result.companion;
       entry = after.entry;
-      this.log("idb_connect", { code: result.code, ms: Math.round(performance.now() - t0), registered: Boolean(entry) });
+      this.log("idb_connect", { code: result.code, ms: Math.round(performance.now() - t0), registered: Boolean(entry), simulators_only: result.simulatorsOnly });
       if (!entry && !after.ok) {
         throw new DaemonError(CODE.DAEMON_START_FAILED,
           `The process scan (ps) failed after idb connect ${this.udid} (exit ${result.code}), so the daemon cannot find its companion. `

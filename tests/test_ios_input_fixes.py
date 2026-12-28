@@ -459,6 +459,32 @@ class NoProcessScanTests(EnvSandboxMixin, unittest.TestCase):
         # the registry now lists that live companion: the next call scans nothing
         self.assertEqual(self.ps_calls(), 0)
 
+    def test_only_a_call_that_starts_a_companion_gets_the_simulators_only_path(self) -> None:
+        self.fake_companion()
+        path = f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}"
+        self.set_env(PATH=path, AUTONOM_IDB=None)
+        wrapper = ["--companion-path", str(ios_idb.SIMULATOR_COMPANION)]
+        self.assertEqual(ios_idb._simulator_companion(), wrapper)
+        calls = []
+        real_run = subprocess.run
+
+        def run(command, *args, **kwargs):
+            if command[0] == str(FAKE_IDB):
+                calls.append(command[1:3])
+            return real_run(command, *args, **kwargs)
+
+        def read() -> None:
+            ios_idb.run_idb(str(FAKE_IDB), ["ui", "describe-all", "--json"], udid=self.udid)
+
+        self.write_registry([])
+        with mock.patch.object(ios_idb.subprocess, "run", run):
+            read()  # starts the companion
+            read()  # finds it registered
+            self.write_registry([])
+            self.set_env(AUTONOM_IDB=str(FAKE_IDB))
+            read()  # a pinned client keeps its own companion
+        self.assertEqual(calls, [wrapper, ["ui", "describe-all"], ["ui", "describe-all"]])
+
     def test_a_companion_spawned_by_the_recovery_retry_is_registered(self) -> None:
         # A dead registration fails the call before any connection; the prune
         # drops it, the retry spawns a fresh companion, and that companion is
@@ -550,6 +576,9 @@ class DeadCompanionCliTests(CliBase):
                 self.assertEqual(code, 0, payload)
                 self.assertGreaterEqual(payload["count"], 3)
                 self.assertEqual(self.count("ui", "describe-all"), 2)
+                # without the filter this listing waits 5 s for an iPhone
+                self.assertIn(["list-targets", "--only", "simulator"],
+                              [argv[:3] for argv in self.argv_log("idb")])
                 self.assertEqual(self.count("list-targets"), 1)
                 self.assertEqual(json.loads(self.registry.read_text(encoding="utf-8")), [])
 

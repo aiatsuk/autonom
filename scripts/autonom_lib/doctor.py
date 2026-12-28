@@ -194,7 +194,8 @@ def _idb_entry(explicit: str | None = None) -> dict[str, Any]:
     endpoint = ios_idb.companion_endpoint()
     try:
         completed = subprocess.run(
-            [path, *(["--companion", endpoint] if endpoint else []), "list-targets", "--json"],
+            [path, *(["--companion", endpoint] if endpoint else []),
+             *ios_idb.LIST_SIMULATORS, "--json"],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, check=False, timeout=40,
         )

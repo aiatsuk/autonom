@@ -388,11 +388,12 @@ screen take one round trip.
 
 **Device record and locks.** `<state>/android-helper/devices/<serial>.json`
 holds `serial`, `port`, `pid`, `build`, `started_at`, `last_request_at` and a
-remembered failure (`unavailable`, with the device's boot id), written under
-a per-serial lock. A process talks to the helper only while it holds the
-device's use lock (an exclusive `flock` on `<serial>.use.lock`, its pid in
-`<serial>.use.owner`) for the whole conversation. Another process holding it
-means busy: wait up to 20 s, then `helper_busy`, with nothing sent, stopped
+remembered failure (`unavailable`, with the device's boot id;
+`start_failures`: how many starts in a row failed in that boot and when the
+next is due), written under a per-serial lock. A process talks to the helper
+only while it holds the device's use lock (an exclusive `flock` on
+`<serial>.use.lock`, its pid in `<serial>.use.owner`) for the whole
+conversation. Another process holding it means busy: wait up to 20 s, then `helper_busy`, with nothing sent, stopped
 or dumped. No hello while this process holds it means stuck: the verified
 pid is stopped and the helper started once. The lock is per state directory;
 a second state directory forwarding to the same device's socket is noticed
@@ -437,10 +438,12 @@ build, device calls, so a host without a JDK or SDK sends the device nothing
 for the helper. In `auto` the rest of the invocation then reads with
 uiautomator and sends with adb, each reply carrying `fallback_reason` and
 `fallback_hint`; `--ui-backend helper` fails with
-`android_helper_unavailable` instead. A device where the helper cannot run
-(API below 26, `uiautomation_failed`, no hello within 5 s of its start) is
-remembered for its boot, `uiautomation_busy` for 60 s, so a failing device
-costs one attempt, not one per call.
+`android_helper_unavailable` instead. A device whose API is below 26 is
+remembered for its boot. A failed start (`uiautomation_failed`, no hello
+within 5 s) may be the moment's, on a device still booting or a loaded host:
+it is tried again after 60 s, then every 10 minutes, and after a reboot.
+`uiautomation_busy` is remembered for 60 s. So a failing device costs an
+attempt now and then, not one per call.
 
 ### Journal redaction
 

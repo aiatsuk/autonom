@@ -568,6 +568,8 @@ HINT_HELPER_READ = ("The helper answered but could not read this screen; Android
 
 _FLAG: str | None = None
 _STATE: dict[str, dict[str, Any]] = {}
+# How long a fallback holds in a process that serves many requests (`new_request`).
+FALLBACK_HOLD_S = 60.0
 _GEOMETRY: dict[str, dict[str, Any]] = {}
 _LOCAL = threading.local()
 
@@ -712,13 +714,35 @@ def invocation_fallback() -> dict[str, Any]:
     return {}
 
 
-def fall_back(target: Any, reason: str, hint: str | None) -> None:
+def fall_back(target: Any, reason: str, hint: str | None, *, answered: bool = True) -> None:
     """Auto mode: the rest of this invocation reads with uiautomator and sends
-    with adb, and each of those calls says why."""
+    with adb, and each of those calls says why. ``answered`` is False for a
+    helper that did not start or answer (`helper_answered`)."""
     state = _state(target)
     state["fallback_reason"] = str(reason)
     state["fallback_hint"] = str(hint) if hint else None
     state["fallen_back"] = True
+    state["fallen_back_at"] = time.monotonic()
+    state["helper_answered"] = answered
+
+
+def helper_answered(target: Any) -> bool:
+    """False when the latest fallback was for a helper that did not start or
+    answer, True when it answered (with an error) or nothing fell back."""
+    return bool(_state(target).get("helper_answered", True))
+
+
+def new_request() -> None:
+    """A request starts in a process that serves many without `reset` (the
+    Mobile Canvas bridge): a device that fell back FALLBACK_HOLD_S ago or
+    earlier may use the helper again. Its record still decides whether a
+    failed start is due for another try."""
+    now = time.monotonic()
+    for state in _STATE.values():
+        if state.get("fallen_back") and now - state["fallen_back_at"] >= FALLBACK_HOLD_S:
+            for key in ("fallen_back", "fallen_back_at", "fallback_reason", "fallback_hint",
+                        "helper_answered"):
+                state.pop(key, None)
 
 
 def helper_serves_reads(target: Any) -> bool:
@@ -767,7 +791,7 @@ def _helper_call(target: Any, op: str, *, wait_ms: int | None = None,
     except helper.HelperUnavailable as exc:
         if chosen == HELPER:
             raise
-        fall_back(target, exc.reason, exc.hint)
+        fall_back(target, exc.reason, exc.hint, answered=False)
         return None
 
 

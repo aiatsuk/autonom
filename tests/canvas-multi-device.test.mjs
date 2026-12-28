@@ -199,7 +199,9 @@ async function makeWorld(t, { devices = [A, B], env = {} } = {}) {
     for (const child of world.children) {
       if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
     }
-    await rm(directory, { recursive: true, force: true });
+    // A stopped Canvas leaves its `session stop` running detached: that may still write its
+    // log here while the directory is removed (ENOTEMPTY).
+    await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
   return world;
 }

@@ -237,9 +237,23 @@ def transport_of(udid: str | None) -> dict[str, Any]:
 
 
 def reset_transport() -> None:
-    """Forget what was recorded (tests)."""
+    """Forget what was recorded."""
     _TRANSPORT.clear()
     disarm_act()
+
+
+def new_command() -> None:
+    """A new Autonom command starts in this process (`mcp serve` runs many):
+    what the previous one armed, recorded or found unreachable is not its.
+    An act a failed tap left armed would otherwise hand its stale result to
+    the next command that observes; the daemon that missed one request is
+    asked again (`ios_daemon.new_command`)."""
+    from sys import modules
+
+    reset_transport()
+    daemon = modules.get(f"{__package__}.ios_daemon")
+    if daemon is not None:  # not imported only for this
+        daemon.new_command()
 
 
 def _note_transport(udid: str, args: Sequence[str], transport: str, *,
@@ -410,6 +424,21 @@ def xcuitest_session(udid: str) -> bool:
         return True
 
 
+def _daemon_may_serve(udid: str, companion: str | None) -> bool:
+    """Would `run_idb` put the next daemon verb of ``udid`` to the device
+    daemon, whatever the idb client itself can do? Finds or starts the
+    daemon, as that call would."""
+    from . import ios_daemon
+
+    if companion or xcuitest_session(udid):
+        return False
+    try:
+        ios_daemon.ensure(udid)
+    except ios_daemon.Unavailable:
+        return False
+    return True
+
+
 def _via_daemon(args: Sequence[str], udid: str, timeout: float | None,
                 binary: bool, spent: dict[str, Any] | None = None,
                 ) -> subprocess.CompletedProcess | None:
@@ -452,16 +481,23 @@ def _via_daemon(args: Sequence[str], udid: str, timeout: float | None,
     try:
         reply = ios_daemon.request(str(registry["socket"]), request, timeout_s=budget)
     except ios_daemon.Unavailable as exc:
+        quick = time.monotonic() - sent_at < ios_daemon.QUICK_REFUSAL_S
         if exc.stage == ios_daemon.AFTER_SEND and is_input:
+            if exc.silent:  # for the whole budget: the next input would wait as long
+                ios_daemon.remember(udid, exc.reason)
             _note_transport(udid, args, TRANSPORT_DAEMON)
             raise _after_send_error(args, exc.message) from exc
         # nothing was written, or only a read was: the idb process, once
         if exc.stage == ios_daemon.AFTER_SEND and spent is not None:
             spent["after_send_s"] = time.monotonic() - sent_at
             spent["message"] = exc.message
-        ios_daemon.remember(udid, exc.reason)
+        # one that took the request and stayed silent cost the call its budget:
+        # later commands leave it alone for a while too
+        ios_daemon.remember(udid, exc.reason,
+                            this_command=quick and exc.stage == ios_daemon.BEFORE_SEND)
         _note_transport(udid, args, TRANSPORT_SUBPROCESS, reason=exc.reason)
         return None
+    quick = time.monotonic() - sent_at < ios_daemon.QUICK_REFUSAL_S
     error = reply.get("error") if isinstance(reply.get("error"), dict) else {}
     if reply.get("ok") is not True:
         code = str(error.get("code") or errors.BACKEND_FAILED)
@@ -492,7 +528,10 @@ def _via_daemon(args: Sequence[str], udid: str, timeout: float | None,
             raise _after_send_error(args, message)
         reason = (ios_daemon.COMPANION_TOO_OLD if code == ios_daemon.COMPANION_TOO_OLD
                   else ios_daemon.DAEMON_UNREACHABLE)
-        ios_daemon.remember(udid, reason)
+        # it refused at once: the next command asks again. A refusal that took long
+        # (its companion cannot be replaced, say) would cost each command that wait
+        ios_daemon.remember(udid, reason,
+                            this_command=quick and reason == ios_daemon.DAEMON_UNREACHABLE)
         _note_transport(udid, args, TRANSPORT_SUBPROCESS, reason=reason)
         return None
     if act:
@@ -592,7 +631,12 @@ def run_idb(
                 # a read the daemon took and never answered: the idb process
                 # gets only what is left of the caller's budget
                 args, timeout = _remaining_budget(args, timeout, spent, resend)
-    command = [idb, *(["--companion", endpoint] if endpoint else []), *args]
+    # With no companion registered for the simulator idb first lists every
+    # target, which waits 5 s for a physical device (`_simulator_companion`).
+    listed = bool(udid) and _state_lists_live_companion(udid)
+    options = (["--companion", endpoint] if endpoint
+               else [] if listed else _simulator_companion())
+    command = [idb, *options, *args]
     if udid:
         command += ["--udid", udid]
     # A local idb call may spawn an idb_companion for the simulator; the
@@ -603,7 +647,7 @@ def run_idb(
     # registry already holds a live local companion for the simulator, idb
     # uses that one and spawns none, so there is nothing to find.
     tracker = (processes_mod.track_idb_companions(udid)
-               if udid and not endpoint and not _state_lists_live_companion(udid)
+               if udid and not endpoint and not listed
                else contextlib.nullcontext())
     try:
         with tracker:
@@ -664,6 +708,18 @@ def run_idb(
     return completed
 
 
+def _simulator_companion() -> list[str]:
+    """`--companion-path` with the script that starts the companion idb itself
+    would take and makes its target listing simulators only, as the device
+    daemon does for `idb connect`. Nothing for a pinned client (flag or
+    AUTONOM_IDB), which may not pair with the companion on PATH, or when
+    either program is missing."""
+    if (idb_is_overridden() or not shutil.which("idb_companion")
+            or not os.access(SIMULATOR_COMPANION, os.X_OK)):
+        return []
+    return ["--companion-path", str(SIMULATOR_COMPANION)]
+
+
 def _state_path() -> Path | None:
     """The fb-idb client's companion registry, when it is knowably this idb's.
 
@@ -718,13 +774,21 @@ def _state_lists_live_companion(udid: str) -> bool:
     return False
 
 
+# Every `idb list-targets` here asks for simulators only: with no iPhone attached
+# an unfiltered one waits 5 s for a physical device, which Autonom does not drive.
+LIST_SIMULATORS = ("list-targets", "--only", "simulator")
+SIMULATOR_COMPANION = (Path(__file__).resolve().parents[2] / "plugins/autonom/skills"
+                       "/android-emulator-browser/scripts/idb-companion-simulators.sh")
+
+
 def _prune_companions(idb: str) -> None:
     """`idb list-targets` drops companion registrations whose companion no
     longer answers, so the next call for that simulator spawns a fresh one.
+    It checks every registration whatever the listing's filter.
     Best effort: a prune that cannot run leaves the retry to fail on its own."""
     try:
         subprocess.run(
-            [idb, "list-targets"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            [idb, *LIST_SIMULATORS], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             check=False, timeout=30,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -740,7 +804,7 @@ def version(idb: str) -> str | None:
     """
     endpoint = companion_endpoint()
     completed = subprocess.run(
-        [idb, *(["--companion", endpoint] if endpoint else []), "list-targets", "--json"],
+        [idb, *(["--companion", endpoint] if endpoint else []), *LIST_SIMULATORS, "--json"],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, check=False, timeout=30,
     )
@@ -995,7 +1059,8 @@ def ui_quiet(target: Target, timeout_ms: int, quiet_ms: int, *,
     first; ``state`` is the last state idb reported (``busy``, ``settling``,
     ``quiet``) and ``signals`` the busy signals it named. Raises
     ``unsupported_on_platform`` when this idb or its companion has no such
-    command (remembered for the process), and the usual idb errors
+    command (remembered for the process, for calls the device daemon does
+    not serve), and the usual idb errors
     (``backend_failed``, ``idb_companion_unavailable``) for any other failure,
     including a call that outlives its timeout by more than QUIET_GRACE_S.
     A dead companion is pruned and the call retried once like any read
@@ -1010,7 +1075,7 @@ def ui_quiet(target: Target, timeout_ms: int, quiet_ms: int, *,
     idb = find_idb(idb_path)
     companion = target_companion(target)
     known = (idb, companion)
-    if known in _QUIET_UNSUPPORTED:
+    if known in _QUIET_UNSUPPORTED and not _daemon_may_serve(target.target_id, companion):
         raise _quiet_unsupported("it refused the command earlier in this process")
     window = str(max(int(quiet_ms), 0))
     # what the last call carried: idb's own timeout and the process timeout
