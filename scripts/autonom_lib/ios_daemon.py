@@ -19,8 +19,11 @@ daemon's files and protocol:
   take a screenshot through the daemon's companion (`screenshot`);
 - say why it was not used: `daemon_disabled` (AUTONOM_IOS_DAEMON=off),
   `node_missing`, `daemon_start_failed`, `companion_too_old` or
-  `daemon_unreachable`. A reason is remembered for the rest of this
-  process, so a daemon that cannot start is not started again per call.
+  `daemon_unreachable`. A reason is remembered, so a daemon that cannot
+  start is not started again per call: for UNAVAILABLE_TTL_S, or only for
+  the current command when the daemon refused quickly (`remember`).
+  A process that serves many commands (`mcp serve`) thus returns to the
+  daemon.
 
 Failures carry a stage. `before_send`: the request line was never written
 (nobody answered at the socket, or the daemon refused it before acting),
@@ -45,7 +48,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from .paths import ROOT
 
@@ -90,8 +93,20 @@ _SUPERVISOR = (
 )
 
 _REQUEST_IDS = itertools.count(1)
-# (state base, udid) -> reason the daemon is not used in this process.
-_UNAVAILABLE: dict[tuple[str, str], str] = {}
+# How long a remembered reason keeps this process off the daemon.
+UNAVAILABLE_TTL_S = 60.0
+# A start that failed may have taken all of START_TIMEOUT_S: tried again less often.
+START_FAILED_TTL_S = 600.0
+
+
+class _Remembered(NamedTuple):
+    reason: str
+    until: float  # time.monotonic()
+    this_command: bool
+
+
+# (state base, udid) -> why the daemon is not used now.
+_UNAVAILABLE: dict[tuple[str, str], _Remembered] = {}
 
 
 class Unavailable(Exception):
@@ -112,6 +127,24 @@ class Unavailable(Exception):
 def reset() -> None:
     """Forget the reasons remembered in this process (tests)."""
     _UNAVAILABLE.clear()
+
+
+def new_command() -> None:
+    """A new command starts in this process: ask again a daemon that only
+    the previous command was to leave alone (``remember``)."""
+    for key, held in list(_UNAVAILABLE.items()):
+        if held.this_command:
+            _UNAVAILABLE.pop(key, None)
+
+
+def _remembered(key: tuple[str, str]) -> str | None:
+    held = _UNAVAILABLE.get(key)
+    if held is None:
+        return None
+    if time.monotonic() >= held.until:
+        _UNAVAILABLE.pop(key, None)
+        return None
+    return held.reason
 
 
 def disabled() -> bool:
@@ -354,12 +387,12 @@ def _start(base: Path, udid: str, deadline: float) -> dict[str, Any]:
 def ensure(udid: str, *, timeout_s: float = START_TIMEOUT_S) -> dict[str, Any]:
     """The serving daemon of ``udid`` (its registry fields): a live one,
     else one started now. Raises ``Unavailable`` with the reason it cannot
-    be used; that reason is then remembered for this process."""
+    be used; that reason is then remembered (``remember``)."""
     base = state_base()
     key = (str(base), udid)
     if disabled():
         raise Unavailable(DAEMON_DISABLED, f"{ENV}=off")
-    remembered = _UNAVAILABLE.get(key)
+    remembered = _remembered(key)
     if remembered:
         raise Unavailable(remembered, f"the iOS device daemon was not usable earlier ({remembered})")
     try:
@@ -376,9 +409,13 @@ def ensure(udid: str, *, timeout_s: float = START_TIMEOUT_S) -> dict[str, Any]:
         raise
 
 
-def remember(udid: str, reason: str) -> None:
-    """Use no daemon for ``udid`` for the rest of this process."""
-    _UNAVAILABLE[(str(state_base()), udid)] = reason
+def remember(udid: str, reason: str, *, this_command: bool = False) -> None:
+    """Use no daemon for ``udid`` for UNAVAILABLE_TTL_S (START_FAILED_TTL_S
+    after a failed start), or, with ``this_command`` (it refused quickly, so asking again is cheap), at most
+    until the next command starts."""
+    ttl = START_FAILED_TTL_S if reason == DAEMON_START_FAILED else UNAVAILABLE_TTL_S
+    _UNAVAILABLE[(str(state_base()), udid)] = _Remembered(
+        reason, time.monotonic() + ttl, this_command)
 
 
 # --- one request ----------------------------------------------------------------
@@ -464,7 +501,7 @@ def screenshot(udid: str, *, image_format: str = "png", scale: float | None = No
     size in (0, 1]. Raises ``Unavailable`` with the reason, so the caller can
     take the picture another way and say why; a screenshot changes nothing
     on the device, so that is safe at either stage. A failed screenshot says
-    nothing of the next one, so it is not remembered for this process."""
+    nothing of the next one, so it is not remembered."""
     registry = ensure(udid)
     payload: dict[str, Any] = {"op": "screenshot", "format": image_format}
     if scale is not None:

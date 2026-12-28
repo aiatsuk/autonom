@@ -515,7 +515,30 @@ class StartTests(HelperCase):
         self.assertNotIn(["shell", "kill", "77"], calls)
         self.assertEqual(list(self.device()["helper_procs"]), ["77"])
 
-    def test_a_start_that_never_answers_is_remembered_for_the_boot(self) -> None:
+    def test_a_failed_start_is_tried_again_after_a_minute_then_every_ten(self) -> None:
+        self.helper.eof_on_hello = 10_000
+        clock = time.time()
+        with mock.patch.object(helper_mod, "START_BUDGET_S", 0.3), \
+                mock.patch.object(helper_mod.time, "time", lambda: clock):
+            for wait in (60, 600, 600):
+                started = len(self.starts())
+                with self.assertRaises(helper_mod.HelperUnavailable) as caught:
+                    helper_mod.ensure(self.target)
+                self.assertIn("did not answer hello", caught.exception.reason)
+                self.assertEqual(len(self.starts()), started + 1)
+                clock += wait - 1
+                with self.assertRaises(helper_mod.HelperUnavailable) as caught:
+                    helper_mod.ensure(self.target)
+                self.assertTrue(caught.exception.reason.startswith("remembered: "))
+                self.assertEqual(len(self.starts()), started + 1, "not started again yet")
+                clock += 2
+            self.helper.eof_on_hello = 0
+            helper = self.ensure()
+        self.assertTrue(helper.started)
+        self.assertNotIn("unavailable", self.record())
+        self.assertNotIn("start_failures", self.record())
+
+    def test_a_start_that_never_answers_is_remembered_until_a_reboot_at_most(self) -> None:
         self.helper.eof_on_hello = 10_000
         with mock.patch.object(helper_mod, "START_BUDGET_S", 0.6):
             with self.assertRaises(helper_mod.HelperUnavailable) as caught:
@@ -565,7 +588,7 @@ class StartTests(HelperCase):
         self.assertEqual(self.calls(), [])
         self.build.assert_not_called()
 
-    def test_uiautomation_failed_is_remembered_for_the_boot(self) -> None:
+    def test_uiautomation_failed_is_remembered(self) -> None:
         self.helper.failed_hellos = 1
         with self.assertRaises(helper_mod.HelperUnavailable) as caught:
             helper_mod.ensure(self.target)
@@ -1274,7 +1297,8 @@ class UnverifiedPidTests(HelperCase):
                 self.assertTrue(result["killed"], result)
                 self.assertNotIn(str(pid), self.device()["helper_procs"])
                 self.assertEqual(self.record(), {"serial": SERIAL,
-                                                 "unavailable": record["unavailable"]})
+                                                 "unavailable": record["unavailable"],
+                                                 "start_failures": record["start_failures"]})
                 self.helper.eof_on_hello = 0
 
     def next_pid(self) -> int:

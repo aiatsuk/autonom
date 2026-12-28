@@ -9507,6 +9507,7 @@ def main(argv: list[str] | None = None) -> int:
             except Exception:  # noqa: BLE001
                 before_session = None
             from autonom_lib import ui_android, ui_ios
+            ios_idb.new_command()
             ui_ios.set_preference(getattr(args, "ui_backend", None))
             ui_android.set_preference(getattr(args, "ui_backend", None))
             code = args.func(args)

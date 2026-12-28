@@ -437,10 +437,12 @@ build, device calls, so a host without a JDK or SDK sends the device nothing
 for the helper. In `auto` the rest of the invocation then reads with
 uiautomator and sends with adb, each reply carrying `fallback_reason` and
 `fallback_hint`; `--ui-backend helper` fails with
-`android_helper_unavailable` instead. A device where the helper cannot run
-(API below 26, `uiautomation_failed`, no hello within 5 s of its start) is
-remembered for its boot, `uiautomation_busy` for 60 s, so a failing device
-costs one attempt, not one per call.
+`android_helper_unavailable` instead. A device whose API is below 26 is
+remembered for its boot. A failed start (`uiautomation_failed`, no hello
+within 5 s) may be the moment's, on a device still booting or a loaded host:
+it is tried again after 60 s, then every 10 minutes, and after a reboot.
+`uiautomation_busy` is remembered for 60 s. So a failing device costs an
+attempt now and then, not one per call.
 
 ### Journal redaction
 

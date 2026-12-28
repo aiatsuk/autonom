@@ -35,6 +35,7 @@ Config keys (all optional):
   without a reply (a daemon that died after the request was written);
 - ``replies``: op -> reply fields merged over the default reply
   (``{"ok": false, "error": {...}}`` makes it a failure);
+- ``first_replies``: the same for the first request of that op only;
 - ``max_seconds``: the fake exits after this long whatever happens
   (default 120), so a test that forgets it leaves nothing behind.
 """
@@ -130,6 +131,8 @@ class Fake:
         }
         base = defaults.get(op, {"ok": True, "sent": True})
         override = (self.config.get("replies") or {}).get(op) or {}
+        with self.lock:
+            override = (self.config.get("first_replies") or {}).pop(op, None) or override
         if override.get("ok") is False:
             return dict(override)  # a failure carries only what the test gave it
         return {**base, **override}

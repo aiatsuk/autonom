@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { connect as netConnect } from "node:net";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import test, { describe } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 
@@ -541,6 +541,11 @@ const size = (width, height) => Buffer.concat([uintField(1, width), uintField(2,
 const log = (record) => appendFileSync(${JSON.stringify(paths.events)}, JSON.stringify({ pid: process.pid, ...record }) + "\\n");
 process.stdout.on("error", () => {});
 const args = process.argv.slice(2);
+if (args.includes("--list")) {
+  log({ k: "list", argv: args });
+  console.log(JSON.stringify({ udid: ${JSON.stringify(UDID)}, type: "simulator", state: "Booted" }));
+  process.exit(0);
+}
 if (args.includes("--version")) {
   console.log(JSON.stringify({ version: config.version ?? "1.6.4", build_date: "Oct 1 2026" }));
   process.exit(0);
@@ -849,11 +854,13 @@ process.on("SIGTERM", () => { log({ k: "sigterm" }); process.exit(0); });
 `;
 
 const FAKE_IDB = (paths) => `#!${process.execPath}
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 const args = process.argv.slice(2);
-appendFileSync(${JSON.stringify(paths.idbLog)}, JSON.stringify({ argv: args, env: Object.keys(process.env).sort() }) + "\\n");
+// Like idb: --companion-path names the binary it lists targets and starts companions with.
+const companionPath = args[0] === "--companion-path" ? args.splice(0, 2)[1] : null;
+appendFileSync(${JSON.stringify(paths.idbLog)}, JSON.stringify({ argv: args, companionPath, env: Object.keys(process.env).sort() }) + "\\n");
 const state = ${JSON.stringify(paths.state)};
 const read = () => { try { return JSON.parse(readFileSync(state, "utf8")); } catch { return []; } };
 const write = (list) => { writeFileSync(state + ".tmp", JSON.stringify(list)); renameSync(state + ".tmp", state); };
@@ -862,10 +869,14 @@ const config = JSON.parse(readFileSync(${JSON.stringify(paths.config)}, "utf8"))
 const [command, udid] = args;
 if (command === "connect") {
   if (config.failConnect) process.exit(1);
+  if (config.noCompanionPath && companionPath) process.exit(2);
   if (read().some((entry) => entry.udid === udid && alive(entry.pid))) process.exit(0);
+  const binary = companionPath ?? ${JSON.stringify(paths.companion)};
+  // Like idb: the target must be in the companion's listing.
+  if (!execFileSync(binary, ["--list", "1"], { encoding: "utf8" }).includes(udid)) process.exit(1);
   // Like idb: <dir>/<UDID>_companion.sock (idb uses /tmp/idb).
   const sock = join(${JSON.stringify(paths.sockets)}, udid + "_companion.sock");
-  const child = spawn(${JSON.stringify(paths.companion)}, ["--udid", udid, "--grpc-domain-sock", sock, "--only", "simulator"], {
+  const child = spawn(binary, ["--udid", udid, "--grpc-domain-sock", sock, "--only", "simulator"], {
     detached: true, stdio: ["ignore", "pipe", "ignore"],
   });
   const timer = setTimeout(() => process.exit(3), 10000);
@@ -987,6 +998,8 @@ function daemonProcesses(base) {
     .map((line) => Number.parseInt(line.trim(), 10));
 }
 
+const SIMULATOR_COMPANION = join(dirname(DAEMON_SCRIPT), "idb-companion-simulators.sh");
+
 /** One temporary world: state base, fakes, their logs, and cleanup of every process it started. */
 function harness(t, config = {}, { idleMs = 60_000 } = {}) {
   const root = mkdtempSync(join(tmpdir(), "iosd-"));
@@ -1043,6 +1056,7 @@ function harness(t, config = {}, { idleMs = 60_000 } = {}) {
     screenshots: () => jsonLines(paths.events).filter((r) => r.k === "screenshot"),
     companionPids: () => [...new Set(jsonLines(paths.events).filter((r) => r.k === "start").map((r) => r.pid))],
     idbCalls: () => jsonLines(paths.idbLog),
+    listings: () => jsonLines(paths.events).filter((r) => r.k === "list").map((r) => r.argv),
     xcrunCalls: () => jsonLines(paths.xcrunLog),
     registryPath: daemonPaths(paths.base, UDID).registry,
     registry: () => {
@@ -1264,6 +1278,42 @@ test("idb connect runs under the companion environment allowlist only", async (t
   }
   assert.ok(!connect.env.includes("CUSTOM_SECRET"));
   assert.ok(!connect.env.includes("AUTONOM_IOSD_IDLE_MS"));
+});
+
+test("idb connect lists simulators only, so it does not wait for a physical iPhone, and registers the companion itself", async (t) => {
+  const world = harness(t);
+  const status = await world.start();
+  const [connect] = world.idbCalls();
+  assert.equal(connect.companionPath, SIMULATOR_COMPANION);
+  assert.deepEqual(world.listings(), [["--list", "1", "--only", "simulator"]]);
+  // The script execs the companion: its pid is the one idb registered and the daemon owns.
+  assert.deepEqual(JSON.parse(readFileSync(world.paths.state, "utf8")).map((entry) => entry.pid), [status.companion.pid]);
+  assert.deepEqual(world.companionPids(), [status.companion.pid]);
+  assert.equal(status.companion.owned, true);
+  assert.match(readFileSync(daemonPaths(world.paths.base, UDID).log, "utf8"), /"event":"idb_connect","code":0,.*"simulators_only":true/);
+});
+
+test("an idb that refuses --companion-path is asked once more without it", async (t) => {
+  const world = harness(t, { idb: { noCompanionPath: true } });
+  const status = await world.start();
+  assert.equal(status.status, "serving");
+  assert.equal(status.companion.owned, true);
+  assert.deepEqual(world.idbCalls().map((c) => [c.argv[0], c.companionPath]), [["connect", SIMULATOR_COMPANION], ["connect", null]]);
+  assert.deepEqual(world.listings(), [["--list", "1"]]);
+  const log = readFileSync(daemonPaths(world.paths.base, UDID).log, "utf8");
+  assert.match(log, /"event":"idb_connect_simulators_failed","code":2/);
+  assert.match(log, /"event":"idb_connect","code":0,.*"simulators_only":false/);
+});
+
+test("idb-companion-simulators.sh adds its filter to an unfiltered listing only", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "iosd-companion-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  script(join(dir, "idb_companion"), '#!/bin/sh\nfor word in "$@"; do printf "[%s]" "$word"; done\n');
+  const words = (...argv) => execFileSync(SIMULATOR_COMPANION, argv, { encoding: "utf8", env: { PATH: `${dir}:/usr/bin:/bin` } });
+  assert.equal(words("--list", "1"), "[--list][1][--only][simulator]");
+  assert.equal(words("--list", "1", "--only", "device"), "[--list][1][--only][device]");
+  assert.equal(words("--udid", UDID, "--grpc-domain-sock", "/a b/c.sock"), `[--udid][${UDID}][--grpc-domain-sock][/a b/c.sock]`);
+  assert.throws(() => execFileSync(SIMULATOR_COMPANION, ["--list", "1"], { env: { PATH: "/usr/bin:/bin" }, stdio: "pipe" }), { status: 127 });
 });
 
 test("a companion idb already started (found in the process table) is used, not owned, and left running on stop", async (t) => {

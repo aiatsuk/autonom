@@ -63,9 +63,13 @@ Order of checks (`ensure`)
        time) is stopped and restarted once.
 
     So a host without the tools makes no adb call for the helper, and a
-    device where the helper cannot run costs one attempt per boot (60 s for
-    ``uiautomation_busy``), not one per call. ``force=True`` (``--ui-backend
-    helper``) and `status` ignore the remembered entry and try again.
+    device where the helper cannot run costs no attempt per call: none again
+    in that boot when its API is too low; after a start that got no hello in
+    time or ``uiautomation_failed`` (a device still booting or under load
+    gives both, and is fine a minute later) one after 60 s, then one per
+    10 minutes, or the next after a reboot; 60 s for ``uiautomation_busy``.
+    ``force=True`` (``--ui-backend helper``) and `status` ignore the
+    remembered entry and try again.
 
 Start
     ``adb push <dex> /data/local/tmp/autonom-helper-<build>.dex``; every other
@@ -184,6 +188,10 @@ USE_POLL_S = 0.05
 BUSY_TTL_S = 60.0
 # A per-boot entry whose boot id could not be read lasts this long instead.
 NO_BOOT_ID_TTL_S = 600.0
+# A failed start may have been the moment's (a device still booting, a loaded
+# host): it is tried again this long after the first failure in a row, and
+# after each later one.
+START_RETRY_S = (60.0, 600.0)
 QUIT_EXIT_WAIT_S = 1.0
 ADB_TIMEOUT_S = 30
 PUSH_TIMEOUT_S = 120
@@ -212,6 +220,10 @@ HINT_BUSY = ("Another UiAutomation user (uiautomator2, Appium, an instrumentatio
 HINT_DEVICE = ("The helper cannot run on this device; Android calls use uiautomator and adb "
                "input until it reboots. Pass --ui-backend helper (or set "
                "AUTONOM_ANDROID_UI_BACKEND=helper) to try again now.")
+HINT_NOT_STARTED = ("The helper did not start on this device; Autonom tries it again after "
+                    "a minute (then every 10 minutes, and after a reboot). Until then Android "
+                    "calls use uiautomator and adb input. Pass --ui-backend helper (or set "
+                    "AUTONOM_ANDROID_UI_BACKEND=helper) to try again now.")
 HINT_TRANSIENT = ("Check the device with 'autonom devices' and retry; 'autonom ui helper "
                   "status' shows the helper. Until then Android calls use uiautomator and adb "
                   "input.")
@@ -384,13 +396,16 @@ def _save_record(record: dict[str, Any], env: Mapping[str, str] | None) -> None:
 
 
 def _live_cleared(record: dict[str, Any], unchecked: int | None = None) -> dict[str, Any]:
-    """The record without a running helper: only a remembered `unavailable`,
-    and `unchecked`, a helper pid that `_cleanup_after_failure` could not
-    check (adb could not tell whether it still runs), with this record's
-    port: it stays named, and the next call checks it again."""
+    """The record without a running helper: only a remembered `unavailable`
+    (with `start_failures`, how many starts in a row failed), and
+    `unchecked`, a helper pid that `_cleanup_after_failure` could not check
+    (adb could not tell whether it still runs), with this record's port: it
+    stays named, and the next call checks it again."""
     kept = {"serial": record["serial"]}
     if record.get("unavailable"):
         kept["unavailable"] = record["unavailable"]
+    if record.get("start_failures"):
+        kept["start_failures"] = record["start_failures"]
     if isinstance(unchecked, int):
         kept["pid"] = unchecked
         if isinstance(record.get("port"), int):
@@ -1028,13 +1043,23 @@ def _after_silence(target: Any, port: int, expected: str | None, first: _Hello, 
 # --- Negative cache -----------------------------------------------------------------
 
 def _remember(record: dict[str, Any], target: Any, code: str, reason: str, hint: str, *,
-              per_boot: bool) -> dict[str, Any]:
+              per_boot: bool, retry: bool = False) -> dict[str, Any]:
+    """Keep a failure in the record: for BUSY_TTL_S, with ``per_boot`` until
+    the device reboots, and with ``retry`` as well (a start that failed) no
+    longer than START_RETRY_S allows for this many failures in a row."""
     entry: dict[str, Any] = {"code": code, "reason": reason, "hint": hint, "at": _now_iso()}
     if per_boot:
         boot = _boot_id(target)
         entry["boot_id"] = boot
         if boot is None:
             entry["until"] = time.time() + NO_BOOT_ID_TTL_S
+        if retry:
+            earlier = record.get("start_failures")
+            count = earlier.get("count") if isinstance(earlier, dict) \
+                and earlier.get("boot_id") == boot else None
+            failures = count + 1 if isinstance(count, int) else 1
+            record["start_failures"] = {"boot_id": boot, "count": failures}
+            entry["until"] = time.time() + START_RETRY_S[min(failures, len(START_RETRY_S)) - 1]
     else:
         entry["until"] = time.time() + BUSY_TTL_S
     record["unavailable"] = entry
@@ -1044,7 +1069,7 @@ def _remember(record: dict[str, Any], target: Any, code: str, reason: str, hint:
 def _remembered_without_device(record: dict[str, Any]) -> dict[str, Any] | None:
     """A remembered entry that holds by time alone (busy, or no boot id)."""
     entry = record.get("unavailable")
-    if not isinstance(entry, dict):
+    if not isinstance(entry, dict) or entry.get("boot_id"):
         return None
     until = entry.get("until")
     if isinstance(until, (int, float)):
@@ -1056,6 +1081,9 @@ def _remembered_for_boot(record: dict[str, Any], target: Any) -> dict[str, Any] 
     entry = record.get("unavailable")
     if not isinstance(entry, dict) or not entry.get("boot_id"):
         return None
+    until = entry.get("until")
+    if isinstance(until, (int, float)) and until <= time.time():
+        return None  # a failed start, long enough ago to try once more
     return entry if _boot_id(target) == entry["boot_id"] else None
 
 
@@ -1171,6 +1199,7 @@ def _ready(target: Any, record: dict[str, Any], outcome: _Hello, *, started: boo
     record["port"] = outcome.connection.port
     record["last_request_at"] = time.time()
     record.pop("unavailable", None)
+    record.pop("start_failures", None)
     try:
         _save_record(record, env)
     except BaseException:
@@ -1188,14 +1217,14 @@ def _give_up(target: Any, record: dict[str, Any], outcome: _Hello,
     outside a start the helper is the one its hello named, else the
     recorded one."""
     busy = outcome.state == "busy"
-    hint = HINT_BUSY if busy else HINT_DEVICE
+    hint = HINT_BUSY if busy else HINT_NOT_STARTED
     reason = outcome.why or ("uiautomation_busy" if busy else "uiautomation_failed")
     pid = outcome.reply.get("pid")
     if before is None and not isinstance(pid, int):
         pid = record.get("pid")
     _survivors, unchecked = _cleanup_after_failure(target, record, pid, before, env)
     _remember(record, target, "uiautomation_busy" if busy else "uiautomation_failed",
-              reason, hint, per_boot=not busy)
+              reason, hint, per_boot=not busy, retry=not busy)
     _store(_live_cleared(record, unchecked), env)
     raise _cleaned_up(HelperUnavailable(reason, hint))
 
@@ -1428,9 +1457,10 @@ def _launch_and_greet(target: Any, record: dict[str, Any], build: str, dex_devic
         _store(_live_cleared(record, unchecked), env)
         raise _cleaned_up(HelperBusy(START_BUDGET_S, None, foreign_pids=survivors))
     reason = f"the helper did not answer hello within {START_BUDGET_S:g} s of its start ({last.why})"
-    _remember(record, target, "start_timeout", reason, HINT_DEVICE, per_boot=True)
+    _remember(record, target, "start_timeout", reason, HINT_NOT_STARTED,
+              per_boot=True, retry=True)
     _store(_live_cleared(record, unchecked), env)
-    raise _cleaned_up(HelperUnavailable(reason, HINT_DEVICE))
+    raise _cleaned_up(HelperUnavailable(reason, HINT_NOT_STARTED))
 
 
 def _launch(target: Any, dex_device: str, build: str) -> None:
