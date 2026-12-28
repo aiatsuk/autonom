@@ -9,8 +9,10 @@ from __future__ import annotations
 from contextlib import contextmanager
 import hashlib
 import json
+import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import time
@@ -180,6 +182,32 @@ def _test_entry(configuration: dict) -> dict:
                               f"Delete the cached builds under {root() / 'builds'} and retry.")
 
 
+def _refuse_foreign_runner(target: Target) -> None:
+    """Refuse to start beside a runner of another Autonom home.
+
+    State and locks are kept per home, but every runner installs the same app
+    on the simulator, so a second one ends the first and then fails itself.
+    The process list shows them all. A live `xcodebuild` counts on its own,
+    also before its runner wrote `ready.json` and while it is ending: a start
+    would break it then too. Files a dead one left in the simulator do not
+    count. Nothing is ever sent to the other runner.
+    """
+    own = state_dir(target, create=False)
+    runner = re.compile(
+        r"(?:/.*/)?xcodebuild test-without-building "
+        rf"-xctestrun (.+)/xcuitest/{own.name}/runner\.xctestrun "
+        rf"-destination platform=iOS Simulator,id={re.escape(target.target_id)}(?: |$)")
+    for pid, command in processes._running_processes():  # noqa: SLF001
+        found = runner.match(command)
+        if found and os.path.realpath(found[1]) != os.path.realpath(own.parents[1]):
+            raise errors.AutonomError(
+                errors.UI_BRIDGE_IN_USE,
+                f"The XCUITest runner of another Autonom home ({found[1]}) is using this simulator",
+                "Its session cannot be selected from this home. Stop it in its own home "
+                "(runner_home), or use --ui-backend idb or another simulator here.",
+                runner_pid=pid, runner_home=found[1])
+
+
 def _ensure(target: Target, directory: Path, owner: dict | None = None) -> dict:
     """The live runner for this simulator, started when there is none.
     `owner` is the session record the request began with; it is read again
@@ -190,9 +218,11 @@ def _ensure(target: Target, directory: Path, owner: dict | None = None) -> dict:
         if state.get("session_id") not in (None, current.get("session_id")):
             raise errors.AutonomError(errors.UI_BRIDGE_IN_USE,
                                       "Another session owns this simulator UI bridge",
-                                      "Select its session ID or stop that session before attaching.",
+                                      f"Select its session ID ({state['session_id']}) or stop that "
+                                      "session before attaching.",
                                       session_id=state["session_id"])
         return state
+    _refuse_foreign_runner(target)
     # The previous runner ended (idle timeout, crash, failed start): its
     # bundles go before a new token starts. One still exiting keeps its own.
     old_token = state.get("token") if _pid_alive(state.get("pid")) else None
@@ -214,10 +244,12 @@ def _ensure(target: Target, directory: Path, owner: dict | None = None) -> dict:
     test.setdefault("EnvironmentVariables", {})["AUTONOM_RUNNER_TOKEN"] = token
     test["OnlyTestIdentifiers"] = ["BridgeTests/testServe"]
     test["SystemAttachmentLifetime"] = "deleteAlways"
-    runfile = directory / "runner.xctestrun"
+    # Absolute: its path in the process list tells other homes whose runner it is.
+    runfile = Path(os.path.abspath(directory / "runner.xctestrun"))
     runfile.write_bytes(plistlib.dumps(configuration))
     runfile.chmod(0o600)
     log = directory / "runner.log"
+    _refuse_foreign_runner(target)  # again: the build may have taken minutes
     # A `session stop` that began while the runner was being built must not
     # find a new runner after it returns: checked last, right before Popen,
     # still under request.lock.
@@ -240,7 +272,8 @@ def _ensure(target: Target, directory: Path, owner: dict | None = None) -> dict:
                        session_id=current.get("session_id"),
                        artifacts_dir=current.get("artifacts_dir", str(directory)),
                        signature=_signature(runfile), process_group=child.pid)
-    deadline = time.monotonic() + READY_TIMEOUT
+    started = time.monotonic()
+    deadline = started + READY_TIMEOUT
     while time.monotonic() < deadline and child.poll() is None:
         container = ios_simctl.run_simctl(target.tool, ["get_app_container", target.target_id,
                                                        RUNNER_ID, "data"], check=False, timeout=10)
@@ -253,16 +286,26 @@ def _ensure(target: Target, directory: Path, owner: dict | None = None) -> dict:
                 _write(directory / "state.json", state)
                 return state
         time.sleep(0.3)
-    if child.poll() is None:
+    exit_status = child.poll()
+    waited = round(time.monotonic() - started, 1)
+    if exit_status is None:
+        why = f" within {waited:g} s"
         processes.terminate_group(child.pid)
         child.wait(timeout=10)
+    elif exit_status < 0:
+        why = f": its process was ended by signal {-exit_status} after {waited:g} s"
+    else:
+        why = f": its process exited with status {exit_status} after {waited:g} s"
     processes.deregister(child.pid)
     shutil.rmtree(directory / f"run-{token}.xcresult", ignore_errors=True)
     # The log may hold typed text from an earlier runner; it goes with the run.
     _remove_log(directory)
-    raise errors.AutonomError(errors.XCUITEST_START_FAILED, "XCUITest bridge did not become ready",
+    raise errors.AutonomError(errors.XCUITEST_START_FAILED,
+                              f"XCUITest bridge did not become ready{why}",
                               "Check that the Simulator is booted and responsive, then retry, "
-                              "or use --ui-backend idb.")
+                              "or use --ui-backend idb.",
+                              runner_exited=exit_status is not None, exit_status=exit_status,
+                              waited_s=waited)
 
 
 def _refuse_stopped(record: dict) -> None:

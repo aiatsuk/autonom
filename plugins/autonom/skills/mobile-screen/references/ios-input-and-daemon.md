@@ -47,6 +47,8 @@ Each iOS reply on the idb route says how it was served:
   screens), or `axbridge` for web content (Safari, a web view, or a native
   read that covered too little of the screen). Web page text shows up only
   in `axbridge` reads. `backend` still names the input route (`idb`, `axe`).
+  While an app starts or a sheet opens, a read can take up to a second
+  longer: the daemon waits for `ax` to fill.
 - On an observed action: `input_confirmed` (the app reported the touch) and
   `method: quiet-stream`; `ui wait --settled` also answers
   `method: quiet-stream`.

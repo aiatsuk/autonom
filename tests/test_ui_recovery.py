@@ -512,6 +512,10 @@ class RunnerLifecycleTests(unittest.TestCase):
         self.token = session.select(None)
         self.record = session.start_session(TARGET.tool, platform="ios",
                                             target_id=TARGET.target_id, app_id="com.example.app")
+        # `ps` is a subprocess too: these tests replace Popen and count its calls.
+        others = patch.object(ios_xctest.processes, "_running_processes", return_value=[])
+        others.start()
+        self.addCleanup(others.stop)
 
     def tearDown(self):
         session._SELECTED.reset(self.token)
@@ -763,6 +767,141 @@ class RunnerLifecycleTests(unittest.TestCase):
         self.assertFalse((directory / "runner.log").exists())
         self.assertNotIn("log", caught.exception.extra)
 
+    def _start(self, *, exit_status=65, ready_timeout=ios_xctest.READY_TIMEOUT):
+        """_ensure with a runner process that ends with `exit_status` (None:
+        it lives on and never gets ready); the error it raises."""
+        template = Path(self.tmp.name) / "Build" / "Products" / "runner.xctestrun"
+        template.parent.mkdir(parents=True)
+        template.write_bytes(plistlib.dumps({"AutonomUITests": {}}))
+
+        def popen(argv, stdout=None, **_):
+            stdout.write("Type 'secret' into TextField\n")
+            child = Mock(pid=999999)
+            child.poll.return_value = exit_status
+            return child
+
+        with patch.object(ios_xctest, "_build", return_value=template), \
+                patch.object(ios_xctest, "READY_TIMEOUT", ready_timeout), \
+                patch.object(ios_xctest.subprocess, "Popen", side_effect=popen), \
+                patch.object(ios_xctest.processes, "register"), \
+                patch.object(ios_xctest.processes, "deregister"), \
+                patch.object(ios_xctest.processes, "terminate_group") as terminate:
+            with self.assertRaises(errors.AutonomError) as caught:
+                ios_xctest._ensure(TARGET, ios_xctest.state_dir(TARGET))
+        self.assertEqual(terminate.called, exit_status is None)
+        reply = caught.exception.as_dict()
+        self.assertEqual(reply["error_code"], errors.XCUITEST_START_FAILED)
+        self.assertNotIn("secret", json.dumps(reply))
+        self.assertIsInstance(reply["waited_s"], float)
+        self.assertIn(f"{reply['waited_s']:g} s", reply["error"])
+        return reply
+
+    def test_a_runner_that_exits_says_so_with_its_status(self):
+        reply = self._start(exit_status=65)
+        self.assertEqual((reply["runner_exited"], reply["exit_status"]), (True, 65))
+        self.assertIn("exited with status 65", reply["error"])
+
+    def test_a_runner_ended_by_a_signal_names_the_signal(self):
+        reply = self._start(exit_status=-9)
+        self.assertEqual((reply["runner_exited"], reply["exit_status"]), (True, -9))
+        self.assertIn("ended by signal 9", reply["error"])
+
+    def test_a_runner_that_is_not_ready_in_time_says_so(self):
+        reply = self._start(exit_status=None, ready_timeout=0)
+        self.assertEqual((reply["runner_exited"], reply["exit_status"]), (False, None))
+        self.assertIn("did not become ready within", reply["error"])
+
+    def _runner_line(self, home, udid=TARGET.target_id, simulator=None):
+        """What `ps` shows for a runner of the Autonom home `home`."""
+        name = ios_xctest.state_dir(Target("ios", udid, "xcrun"), create=False).name
+        directory = f"{home}/xcuitest/{name}"
+        return ("/Applications/Xcode 27.app/Contents/Developer/usr/bin/xcodebuild test-without-building "
+                f"-xctestrun {directory}/runner.xctestrun -destination platform=iOS Simulator,"
+                f"id={simulator or udid} -parallel-testing-enabled NO "
+                "-maximum-concurrent-test-simulator-destinations 1 "
+                f"-resultBundlePath {directory}/run-0123.xcresult")
+
+    @contextlib.contextmanager
+    def _running(self, *listings):
+        """`ps` showing each of `listings` in turn; nothing may be started,
+        signalled or stopped."""
+        lines = [[(4300 + n, line) for n, line in enumerate(listing)] for listing in listings]
+        with patch.object(ios_xctest.processes, "_running_processes", side_effect=lines), \
+                patch.object(ios_xctest, "_build", return_value=self._template()) as build, \
+                patch.object(ios_xctest.subprocess, "Popen", side_effect=OSError("started")) as popen, \
+                patch("os.kill") as kill, patch("os.killpg") as killpg:
+            yield build, popen
+        kill.assert_not_called()
+        killpg.assert_not_called()
+
+    def _template(self):
+        template = Path(self.tmp.name) / "Build" / "Products" / "runner.xctestrun"
+        template.parent.mkdir(parents=True, exist_ok=True)
+        template.write_bytes(plistlib.dumps({"AutonomUITests": {}}))
+        return template
+
+    def _assert_in_use(self, caught, home):
+        reply = caught.exception.as_dict()
+        self.assertIn(home, reply["error"])  # a text reply shows only the message and the hint
+        self.assertEqual(reply["error_code"], errors.UI_BRIDGE_IN_USE)
+        self.assertEqual((reply["runner_pid"], reply["runner_home"]), (4300, home))
+        self.assertNotIn("Select its session ID", reply["hint"])
+        self.assertNotIn("session_id", reply)
+
+    def test_a_runner_of_another_home_is_not_fought_over_the_simulator(self):
+        # Both runners have one bundle id: the second start ended the first.
+        with self._running([self._runner_line("/Users/me/my other home")]) as (build, popen):
+            with self.assertRaises(errors.AutonomError) as caught:
+                ios_xctest.request(TARGET, "snapshot")
+        self._assert_in_use(caught, "/Users/me/my other home")
+        build.assert_not_called()
+        popen.assert_not_called()
+
+    def test_a_runner_another_home_started_during_the_build_is_found(self):
+        with self._running([], [self._runner_line("/other")]) as (build, popen):
+            with self.assertRaises(errors.AutonomError) as caught:
+                ios_xctest.request(TARGET, "snapshot")
+        self._assert_in_use(caught, "/other")
+        build.assert_called_once()
+        popen.assert_not_called()
+
+    def test_only_a_live_runner_of_another_home_on_this_simulator_counts(self):
+        other = "CCCCCCCC-1111-2222-3333-DDDDDDDDDDDD"
+        linked = Path(self.tmp.name) / "link"
+        linked.symlink_to(self.tmp.name)
+        harmless = [
+            self._runner_line(self.tmp.name),  # an ending one of this home
+            self._runner_line(linked),  # and the same home by another path
+            self._runner_line("/other", other),
+            self._runner_line("/other", simulator=TARGET.target_id + "-2"),
+            "grep " + self._runner_line("/other"),
+            self._runner_line("/other").replace("/xcuitest/", "/tests/"),
+            f"xcodebuild test -destination platform=iOS Simulator,id={TARGET.target_id}",
+        ]
+        with self._running(harmless, harmless) as (_, popen):
+            with self.assertRaises(OSError):
+                ios_xctest.request(TARGET, "snapshot")
+        popen.assert_called_once()
+
+    def test_the_run_file_path_names_this_home_even_when_the_home_is_relative(self):
+        # Another home reads this path in the process list to tell whose runner it is.
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.tmp.name)
+        with patch.dict(os.environ, {"AUTONOM_HOME": "home"}), self._running([], []) as (_, popen):
+            with self.assertRaises(OSError):
+                ios_xctest._ensure(TARGET, ios_xctest.state_dir(TARGET))
+        argv = popen.call_args.args[0]
+        runfile = argv[argv.index("-xctestrun") + 1]
+        self.assertTrue(os.path.isabs(runfile), runfile)
+        self.assertIn("/home/xcuitest/", runfile)
+
+    def test_a_live_runner_of_this_home_is_used_without_looking_for_others(self):
+        directory = self._state()
+        with patch.object(ios_xctest, "_alive", return_value=True), \
+                patch.object(ios_xctest.processes, "_running_processes") as listing:
+            self.assertEqual(ios_xctest._ensure(TARGET, directory)["token"], "t")
+        listing.assert_not_called()
+
     def test_another_simulator_never_claims_or_stops_the_sessions_runner(self):
         other = Target("ios", "CCCCCCCC-1111-2222-3333-DDDDDDDDDDDD", "/usr/bin/xcrun")
         self.assertEqual(ios_xctest._owner(TARGET)["session_id"], self.record["session_id"])
@@ -854,6 +993,10 @@ class StoppingMarkTests(unittest.TestCase):
         self.token = session.select(None)
         self.record = session.start_session(TARGET.tool, platform="ios",
                                             target_id=TARGET.target_id, app_id="com.example.app")
+        # `ps` is a subprocess too: these tests replace Popen and count its calls.
+        others = patch.object(ios_xctest.processes, "_running_processes", return_value=[])
+        others.start()
+        self.addCleanup(others.stop)
         self.session_json = Path(self.record["artifacts_dir"]) / "session.json"
         self.current_json = session.artifacts_root() / "current.json"
 
