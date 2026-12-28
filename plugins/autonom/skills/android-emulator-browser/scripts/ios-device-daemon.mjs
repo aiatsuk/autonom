@@ -328,6 +328,18 @@ export const DEVICE_HUB_PROCESS = /(^|\/)Device ?Hub$/i;
 /** The display a read hit is not lit yet (foldable or a display change in progress). */
 export const UNLIT_MESSAGE = /display that is not lit yet/i;
 export const NO_TRANSLATION_MESSAGE = /no translation object/i;
+/**
+ * How long an `ax` read that covers too little is made again before `axbridge` is asked.
+ * While a sheet opens, closes or changes page, `ax` answers the app alone for up to 0.7 s,
+ * or a few elements for up to 0.15 s (measured on iOS 27.3), and is then complete. For up
+ * to 0.75 s after its start an app is alone too, without a frame. AX_REFILL_PART_MS counts
+ * from the first read that holds more than the app.
+ */
+export const AX_REFILL_MS = 1000;
+export const AX_REFILL_PART_MS = 400;
+export const AX_REFILL_POLL_MS = 50;
+/** One such repeat; a longer one is given up. */
+export const AX_REFILL_READ_MS = 2000;
 /** Wait for a client's start lock, and for a starting daemon's registry. */
 export const LOCK_TIMEOUT_MS = 20_000;
 export const START_TIMEOUT_MS = 40_000;
@@ -624,6 +636,17 @@ export function chooseReadBackend(elements) {
   if (webView) return { axbridge: true, reason: "web_view", coverage };
   if (coverage !== null && coverage < COVERAGE_THRESHOLD) return { axbridge: true, reason: "low_coverage", coverage };
   return { axbridge: false, reason: null, coverage };
+}
+
+/**
+ * The app and how little of it an `ax` read holds (no frame, the app alone, a few elements),
+ * or null for a read that is not waited for: one that covers enough, an empty list, or web
+ * content that the read itself names.
+ */
+function sparseAx({ elements, reason }) {
+  const noFrame = reason === null && Array.isArray(elements) && elements.length > 0 && !elements.some(frameOf);
+  if (!noFrame && reason !== "low_coverage") return null;
+  return `${elements[0]?.pid} ${noFrame ? "no frame" : elements.length > 1 ? "few" : "alone"}`;
 }
 
 function finiteNumber(value, name, { min = 0 } = {}) {
@@ -1291,6 +1314,8 @@ export class IosDeviceDaemon {
   #targetTimer = null;
   #targetPolling = false;
   #targetPolls = 0;
+  /** What `ax` still answered after a whole wait (sparseAx), until a read covers enough. */
+  #sparse = new Set();
   #targetReadAt = -Infinity;
   /** The last number given to a `describe`, in the order they were sent. */
   #describesSent = 0;
@@ -2660,27 +2685,71 @@ export class IosDeviceDaemon {
 
   // --- reads ------------------------------------------------------------------
 
-  async #readOnce(options, counter) {
+  async #readOnce(options, counter, timeoutMs) {
     const client = this.#client;
     if (!client) throw new DaemonError(CODE.DAEMON_UNREACHABLE, "No companion connection.");
     counter.reads += 1;
-    return client.accessibilityInfo(options);
+    return client.accessibilityInfo(options, { timeoutMs });
   }
 
   /** One read: an unlit display is retried once, then reported. */
-  async #read(options, counter) {
+  async #read(options, counter, timeoutMs) {
     try {
-      return await this.#readOnce(options, counter);
+      return await this.#readOnce(options, counter, timeoutMs);
     } catch (error) {
       if (classifyReadError(error) !== "unlit") throw error;
       await sleep(UNLIT_RETRY_MS);
       try {
-        return await this.#readOnce(options, counter);
+        return await this.#readOnce(options, counter, timeoutMs);
       } catch (again) {
         if (classifyReadError(again) === "unlit") {
           throw new DaemonError(CODE.DISPLAY_NOT_LIT, "The accessibility read hit a display that is not lit yet.", { stage: STAGE.AFTER_SEND, reads: counter.reads });
         }
         throw again;
+      }
+    }
+  }
+
+  /** One `ax` read with what it says about the backend to use. */
+  async #readAx(filter, counter, timeoutMs) {
+    const json = await this.#read({ backend: "AX", filter }, counter, timeoutMs);
+    let elements = null;
+    try {
+      elements = JSON.parse(json);
+    } catch {
+      // Not a legacy array: keep the ax read.
+    }
+    return { json, elements, ...chooseReadBackend(elements) };
+  }
+
+  /**
+   * `#readAx`, made again while it is nearly empty (sparseAx) for up to AX_REFILL_MS, or
+   * AX_REFILL_PART_MS when it holds a few elements: between two screens, and right after an
+   * app started, `ax` is so for a moment. A map, a game or a web form in an app stays so, also
+   * when it is tapped. What is left after a whole wait is therefore remembered and not waited
+   * for until `ax` has covered a screen again. A repeat that fails or takes longer than
+   * AX_REFILL_READ_MS leaves the read before it.
+   */
+  async #refilledAx(filter, counter) {
+    const since = performance.now();
+    let read = await this.#readAx(filter, counter);
+    let fewSince = null;
+    for (;;) {
+      const sparse = sparseAx(read);
+      if (!sparse) this.#sparse.clear();
+      if (!sparse || this.#sparse.has(sparse)) return read;
+      const now = performance.now();
+      const few = read.elements.length > 1;
+      if (few) fewSince ??= now;
+      if (now - since >= AX_REFILL_MS || (few && now - fewSince >= AX_REFILL_PART_MS)) {
+        this.#sparse.add(sparse);
+        return read;
+      }
+      await sleep(AX_REFILL_POLL_MS);
+      try {
+        read = await this.#readAx(filter, counter, AX_REFILL_READ_MS);
+      } catch {
+        // The next one may succeed.
       }
     }
   }
@@ -2696,9 +2765,10 @@ export class IosDeviceDaemon {
         const json = await this.#read({ backend: "AXBRIDGE", filter: (filter ?? "all").toUpperCase() }, counter);
         return { json, ax_backend: "axbridge", coverage: null, reads: counter.reads };
       }
-      let json;
+      const asked = (filter ?? "all").toUpperCase();
+      let ax;
       try {
-        json = await this.#read({ backend: "AX", filter: (filter ?? "all").toUpperCase() }, counter);
+        ax = await (choice === "auto" ? this.#refilledAx(asked, counter) : this.#readAx(asked, counter));
       } catch (error) {
         if (choice === "auto" && classifyReadError(error) === "no_translation") {
           const bridged = await this.#read({ backend: "AXBRIDGE", filter: "INTERACTABLE" }, counter);
@@ -2706,18 +2776,11 @@ export class IosDeviceDaemon {
         }
         throw error;
       }
-      let elements = null;
-      try {
-        elements = JSON.parse(json);
-      } catch {
-        // Not a legacy array: keep the ax read.
-      }
-      const decision = chooseReadBackend(elements);
-      if (choice === "auto" && decision.axbridge) {
+      if (choice === "auto" && ax.axbridge) {
         const bridged = await this.#read({ backend: "AXBRIDGE", filter: "INTERACTABLE" }, counter);
-        return { json: bridged, ax_backend: "axbridge", ax_reason: decision.reason, coverage: decision.coverage, reads: counter.reads };
+        return { json: bridged, ax_backend: "axbridge", ax_reason: ax.reason, coverage: ax.coverage, reads: counter.reads };
       }
-      return { json, ax_backend: "ax", coverage: decision.coverage, reads: counter.reads };
+      return { json: ax.json, ax_backend: "ax", coverage: ax.coverage, reads: counter.reads };
     } catch (error) {
       if (error instanceof DaemonError) throw error;
       const stage = unreachable(error) ? STAGE.BEFORE_SEND : STAGE.AFTER_SEND;
